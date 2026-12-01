@@ -1,4 +1,5 @@
 import { PlusOutlined } from '@ant-design/icons';
+import { FieldContext, ListContext } from '@rc-component/form';
 import { omit } from '@rc-component/util';
 import { Button } from 'antd';
 import type { FormListOperation } from 'antd/lib/form/FormList';
@@ -58,6 +59,8 @@ const ProFormListContainer: React.FC<ProFormListItemProps> = (props) => {
   } = props;
   const { hashId } = useContext(ProProvider);
   const fieldKeyMap = useRef(new Map<string, string>());
+  const { getKey } = useContext(ListContext);
+  const { getFieldValue, prefixName = [] } = useContext(FieldContext);
   const countRef = useRef(fields.length);
   countRef.current = fields.length;
   const [loading, setLoading] = useState(false);
@@ -75,9 +78,6 @@ const ProFormListContainer: React.FC<ProFormListItemProps> = (props) => {
     });
   }, [fields]);
 
-  /**
-   * 根据行为守卫包装 action 函数，复用 wrapWithGuard 消除 add/remove 分支重复
-   */
   const wrapperAction = useMemo(() => {
     const wrapAction = { ...action };
     wrapAction.add = (...args) => {
@@ -96,23 +96,32 @@ const ProFormListContainer: React.FC<ProFormListItemProps> = (props) => {
       );
     };
 
-    wrapAction.remove = (...args) =>
-      wrapWithGuard(
-        args,
-        actionGuard?.beforeRemoveRow,
-        countRef,
-        action.remove,
-        (count, [index]) => {
-          const indexes = Array.isArray(index) ? index : [index];
-          const removedCount = new Set(
-            indexes.filter(
-              (item) => Number.isInteger(item) && item >= 0 && item < count,
-            ),
-          ).size;
-          return Math.max(0, count - removedCount);
-        },
-        onAfterRemove,
-      );
+    wrapAction.remove = async (index) => {
+      let removeIndex = index;
+      if (actionGuard?.beforeRemoveRow) {
+        const indexes = Array.isArray(index) ? index : [index];
+        const keyAt = (i: number) => getKey([...prefixName, i])[0];
+        const targetKeys = new Set(
+          indexes.map(keyAt).filter((key) => key !== undefined),
+        );
+        if (!(await actionGuard.beforeRemoveRow(index, countRef.current))) {
+          return false;
+        }
+
+        // List operations update these keys even before React renders the new order.
+        const currentValues: unknown[] = getFieldValue(prefixName) ?? [];
+        const currentIndexes = currentValues.flatMap((_, i) =>
+          targetKeys.has(keyAt(i)) ? [i] : [],
+        );
+        if (!currentIndexes.length) return false;
+        removeIndex = Array.isArray(index) ? currentIndexes : currentIndexes[0];
+      }
+
+      const result = action.remove(removeIndex);
+      countRef.current = (getFieldValue(prefixName) ?? []).length;
+      onAfterRemove?.(index, countRef.current);
+      return result;
+    };
 
     // 同步给外层 ProFormList 的 actionRef，保证 actionRef.add/remove
     // 与内置按钮走同一套 guard 与回调（#8939）
@@ -131,6 +140,9 @@ const ProFormListContainer: React.FC<ProFormListItemProps> = (props) => {
     action,
     actionGuard?.beforeAddRow,
     actionGuard?.beforeRemoveRow,
+    getKey,
+    getFieldValue,
+    prefixName,
     onAfterAdd,
     onAfterRemove,
     uuidFields.length,

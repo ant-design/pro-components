@@ -1,6 +1,6 @@
 import type { FormListActionType } from '@ant-design/pro-components';
 import { ProForm, ProFormList, ProFormText } from '@ant-design/pro-components';
-import { render } from '@testing-library/react';
+import { act, render } from '@testing-library/react';
 import React from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { waitForWaitTime } from '../util';
@@ -59,6 +59,42 @@ describe('ProFormList actionRef guards & callbacks (#8939)', () => {
     await actionRef.current?.remove([1, 2, 99, 99]);
     expect(beforeRemoveRow).toHaveBeenLastCalledWith([1, 2, 99, 99], 3);
     expect(onAfterRemove).toHaveBeenLastCalledWith([1, 2, 99, 99], 1);
+  });
+
+  it('removes the confirmed row after another row moves into its position', async () => {
+    const actions: React.MutableRefObject<
+      FormListActionType<{ name: string }> | undefined
+    > = { current: undefined };
+    const onAfterRemove = vi.fn();
+    let confirm!: (approved: boolean) => void;
+    const confirmation = new Promise<boolean>((resolve) => {
+      confirm = resolve;
+    });
+    render(
+      <ProForm>
+        <ProFormList
+          name="users"
+          actionRef={actions}
+          onAfterRemove={onAfterRemove}
+          initialValue={[{ name: 'Alice' }, { name: 'Bob' }]}
+          actionGuard={{ beforeRemoveRow: () => confirmation }}
+        >
+          <ProFormText name="name" />
+        </ProFormList>
+      </ProForm>,
+    );
+
+    const removing = actions.current!.remove(0);
+    const duplicate = actions.current!.remove(0);
+    act(() => actions.current!.move(0, 1));
+    await act(async () => {
+      confirm(true);
+      await Promise.all([removing, duplicate]);
+    });
+
+    expect(actions.current!.getList()).toEqual([{ name: 'Bob' }]);
+    expect(onAfterRemove).toHaveBeenCalledTimes(1);
+    expect(onAfterRemove).toHaveBeenCalledWith(0, 1);
   });
 
   it('actionRef.add 被 beforeAddRow 拦截时不新增也不触发 onAfterAdd', async () => {
