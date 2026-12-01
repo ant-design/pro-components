@@ -204,6 +204,32 @@ describe('descriptions', () => {
     });
   });
 
+  it('shows the current record when params change during a request', async () => {
+    let resolveFirst!: (value: { data: { name: string } }) => void;
+    const first = new Promise<{ data: { name: string } }>((resolve) => {
+      resolveFirst = resolve;
+    });
+    const request = vi.fn(
+      async (params: Record<string, unknown> | undefined) =>
+        params?.id === 1 ? first : { data: { name: 'Second account' } },
+    );
+    const renderAccount = (id: number) => (
+      <ProDescriptions
+        params={{ id }}
+        request={request}
+        columns={[{ title: 'Account', dataIndex: 'name' }]}
+      />
+    );
+    const view = render(renderAccount(1));
+    await waitFor(() => expect(request).toHaveBeenCalledWith({ id: 1 }));
+    view.rerender(renderAccount(2));
+    expect(await view.findByText('Second account')).toBeInTheDocument();
+
+    await act(async () => resolveFirst({ data: { name: 'First account' } }));
+    expect(view.queryByText('First account')).not.toBeInTheDocument();
+    expect(view.getByText('Second account')).toBeInTheDocument();
+  });
+
   it('🥩 test reload by params', async () => {
     const fn = vi.fn();
 

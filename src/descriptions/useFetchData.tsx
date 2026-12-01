@@ -17,10 +17,13 @@ export type UseProDescriptionsFetchAction<TData> = {
   reload: () => Promise<void>;
 };
 
-const useFetchData = <TData, TResponse extends ProDescriptionsRequestResult<TData>>(
+const useFetchData = <
+  TData,
+  TResponse extends ProDescriptionsRequestResult<TData>,
+>(
   getData: () => Promise<TResponse>,
   options?: {
-    effects?: unknown[];
+    paramsKey?: string;
     manual: boolean;
     loading?: boolean;
     onLoadingChange?: (loading?: boolean) => void;
@@ -32,7 +35,7 @@ const useFetchData = <TData, TResponse extends ProDescriptionsRequestResult<TDat
 ): UseProDescriptionsFetchAction<TData> => {
   const {
     onRequestError,
-    effects,
+    paramsKey,
     manual,
     dataSource,
     defaultDataSource,
@@ -45,9 +48,7 @@ const useFetchData = <TData, TResponse extends ProDescriptionsRequestResult<TDat
   const setEntity = useCallback(
     (
       updater:
-        | TData
-        | undefined
-        | ((prev: TData | undefined) => TData | undefined),
+        TData | undefined | ((prev: TData | undefined) => TData | undefined),
     ) => {
       setEntityInner((prev) => {
         const next =
@@ -97,48 +98,45 @@ const useFetchData = <TData, TResponse extends ProDescriptionsRequestResult<TDat
     [onLoadingChange],
   );
 
-  const updateDataAndLoading = (data: TData | undefined) => {
-    setEntity(data);
-    setLoading(false);
-  };
+  const pendingRequest = useRef<{ paramsKey?: string }>();
 
-  const getDataRef = useRef(getData);
-  getDataRef.current = getData;
-
-  const fetchingRef = useRef(false);
-
-  /** 请求数据（稳定引用，始终读取最新的 getData） */
   const fetchList = useRefFunction(async () => {
-    if (fetchingRef.current) {
+    if (
+      pendingRequest.current &&
+      pendingRequest.current.paramsKey === paramsKey
+    ) {
       return;
     }
-    fetchingRef.current = true;
+    const request = { paramsKey };
+    pendingRequest.current = request;
     setLoading(true);
 
     try {
-      const { data, success } = (await getDataRef.current()) || {};
-      if (success !== false) {
-        updateDataAndLoading(data);
+      const { data, success } = (await getData()) || {};
+      if (pendingRequest.current === request && success !== false) {
+        setEntity(data);
       }
     } catch (e) {
-      // 如果没有传递这个方法的话，需要把错误抛出去，以免吞掉错误
-      if (onRequestError === undefined) {
-        throw e instanceof Error ? e : new Error(String(e));
-      }
-      onRequestError(e instanceof Error ? e : new Error(String(e)));
-      setLoading(false);
+      if (pendingRequest.current !== request) return;
+      const error = e instanceof Error ? e : new Error(String(e));
+      if (!onRequestError) throw error;
+      onRequestError(error);
     } finally {
-      fetchingRef.current = false;
-      setLoading(false);
+      if (pendingRequest.current === request) {
+        pendingRequest.current = undefined;
+        setLoading(false);
+      }
     }
   });
 
   useEffect(() => {
-    if (manual) {
-      return;
+    if (!manual) {
+      fetchList();
+    } else if (pendingRequest.current) {
+      pendingRequest.current = undefined;
+      setLoading(false);
     }
-    fetchList();
-  }, [...(effects || []), manual, fetchList]);
+  }, [paramsKey, manual, fetchList, setLoading]);
 
   return useMemo(
     () => ({
