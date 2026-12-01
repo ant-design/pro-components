@@ -95,6 +95,38 @@ describe('ProConfigProvider', () => {
     );
   });
 
+  it('keeps antd component overrides scoped when generating Pro styles', () => {
+    const ReadStyle = () => {
+      useStyle('ScopedComponentTokens', (token) => {
+        expect(token.colorBgContainer).toBe('#ffffff');
+        expect(token.fontSizeLG).toBe(18);
+        expect(token.components?.Card).toMatchObject({
+          headerFontSize: 24,
+          bodyPadding: 8,
+        });
+        return {};
+      });
+      return null;
+    };
+
+    render(
+      <ConfigProvider
+        theme={{
+          token: { colorBgContainer: '#ffffff', fontSizeLG: 18 },
+          components: {
+            Tree: { colorBgContainer: 'transparent' },
+            Select: { fontSizeLG: 12 },
+            Card: { headerFontSize: 24 },
+          },
+        }}
+      >
+        <ProConfigProvider token={{ components: { Card: { bodyPadding: 8 } } }}>
+          <ReadStyle />
+        </ProConfigProvider>
+      </ConfigProvider>,
+    );
+  });
+
   it('custom translations should be respected', () => {
     const { container } = render(
       <ConfigProvider>
