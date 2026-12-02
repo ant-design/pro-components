@@ -791,33 +791,21 @@ export function BaseForm<T = Record<string, any>, U = Record<string, any>>(
     return undefined;
   }, [formComponentType]);
 
+  const submittingRef = useRef(false);
   const onFinish = useRefFunction(async () => {
     // 没设置 onFinish 就不执行
     if (!propRest.onFinish) return;
     // 防止重复提交
-    if (loading) return;
+    if (loading || submittingRef.current) return;
+    submittingRef.current = true;
     try {
       setLoading(true);
       const finalValues = formRef?.current?.getFieldsFormatValue?.() || {};
       const response = propRest.onFinish(finalValues);
-      let responseResult: any;
-      if (
-        response &&
-        typeof response === 'object' &&
-        typeof response.then === 'function'
-      ) {
-        try {
-          responseResult = await response;
-        } catch (error) {
-          // Promise 被拒绝时重置 loading 并向上抛出，不同步 URL
-          setLoading(false);
-          throw error;
-        }
-        setLoading(false);
-      } else {
-        responseResult = response;
-        setLoading(false);
-      }
+      const responseResult =
+        response && typeof response.then === 'function'
+          ? await response
+          : response;
       // 仅在 onFinish 返回 truthy 时才同步 URL，失败时不更新
       if (responseResult) {
         const allFieldKeys = Object.keys(
@@ -826,12 +814,14 @@ export function BaseForm<T = Record<string, any>, U = Record<string, any>>(
         onUrlSyncFinish(finalValues, allFieldKeys, extraUrlParams);
       }
     } catch (error) {
-      setLoading(false);
       // #9019 不再静默吞掉 onFinish 的异常：
       // 保留错误可见性（console.error），同时避免 async 事件回调里 re-throw
       // 造成的 unhandled rejection（会中断用户页面）。若需要感知失败，
       // 推荐在 onFinish 内部自行 try/catch。
       console.error('[ProForm] onFinish error:', error);
+    } finally {
+      submittingRef.current = false;
+      setLoading(false);
     }
   });
 
