@@ -6,7 +6,7 @@ export const StepsFormProvide = React.createContext<
   | {
       regForm: (name: string, props: StepFormProps<any>) => void;
       unRegForm: (name: string) => void;
-      onFormFinish: (name: string, formData: any) => void;
+      onFormFinish: (name: string, formData: any) => Promise<void>;
       onFormInit: () => void;
       keyArray: string[];
       formArrayRef: React.MutableRefObject<
