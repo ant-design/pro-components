@@ -8,6 +8,22 @@ afterEach(() => {
 });
 
 describe('useUrlSearchParams', () => {
+  it.each(['/orders', '/#/orders'])(
+    'preserves navigation state when updating %s',
+    (path) => {
+      const state = { idx: 3, key: 'orders', usr: { from: '/customers' } };
+      window.history.replaceState(state, '', path);
+      const Demo = () => {
+        const [, setParams] = useUrlSearchParams();
+        return <button onClick={() => setParams({ page: 2 })}>Next</button>;
+      };
+      const view = render(<Demo />);
+      fireEvent.click(view.getByText('Next'));
+      expect(window.location.href).toContain('page=2');
+      expect(window.history.state).toEqual(state);
+    },
+  );
+
   it('stores parameters inside a hash route (#8649)', async () => {
     window.history.replaceState({}, '', '/#/home');
     const Demo = () => {

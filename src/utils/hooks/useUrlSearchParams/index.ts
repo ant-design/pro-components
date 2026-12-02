@@ -166,7 +166,7 @@ export function useUrlSearchParams(
     const currentSearch = readLocationSearchString();
     const nextSearch = getSearchString(url);
     if (currentSearch !== nextSearch) {
-      window.history.replaceState({}, '', url.toString());
+      window.history.replaceState(window.history.state, '', url.toString());
     }
     const prev =
       urlSearchParams instanceof URLSearchParams
