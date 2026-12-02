@@ -407,6 +407,13 @@ describe('CheckCard', () => {
           title: 'number-1',
           children: [{ title: 'Child B', value: 'b' }],
         },
+        {
+          children: [{ title: 'Child C', value: 'c' }],
+        },
+        {
+          title: 'undefined',
+          children: [{ title: 'Child D', value: 'd' }],
+        },
       ] as unknown as ComponentProps<typeof CheckCard.Group>['options'];
 
       render(<CheckCard.Group options={options} />);

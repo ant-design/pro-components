@@ -369,7 +369,7 @@ const CheckCardGroup: React.FC<CheckCardGroupProps> = (props) => {
           const optionKey =
             option.value != null
               ? `${typeof option.value}-${String(option.value)}`
-              : `title-${String(option.title)}`;
+              : `title-${typeof option.title}-${String(option.title)}`;
           if (option.children && option.children.length > 0) {
             return (
               <SubCheckCardGroup
