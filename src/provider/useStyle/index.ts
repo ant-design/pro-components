@@ -13,6 +13,7 @@ import {
 } from 'react';
 import { ProConfigContext as ProProvider } from '../context';
 import type { ProAliasToken } from '../typing/aliasToken';
+import { mergeComponentTokens } from '../utils/merge';
 export type { ProAliasToken } from '../typing/aliasToken';
 
 // Style tags can be shared by separate cssinjs caches in the same container.
@@ -144,25 +145,16 @@ export function useStyle(
   // Changing this flag later requires remounting the styled subtree.
   const zeroRuntime = useMemo(() => !!antdThemeConfig?.zeroRuntime, []);
 
-  // #8929: 透传 antd 组件级 token（theme.components.*）进 pro token。
-  // antd 的 theme.useToken() 只返回全局 token，Pro 组件（如 ProCard 标题
-  // 消费 components.Card.headerFontSize）需要在这里补齐组件 token 才能生效。
   const componentTokens = antdThemeConfig?.components;
   const token = useMemo(() => {
     const resolvedToken = {
       ...(contextToken.layout ? contextToken : antdToken),
     } as ProAliasToken;
-    const mergedComponentTokens: Record<string, unknown> = {};
-    if (componentTokens) {
-      Object.values(componentTokens).forEach((componentToken) => {
-        if (componentToken && typeof componentToken === 'object') {
-          Object.assign(mergedComponentTokens, componentToken);
-        }
-      });
-    }
     return {
       ...resolvedToken,
-      ...mergedComponentTokens,
+      components: componentTokens
+        ? mergeComponentTokens(resolvedToken.components, componentTokens)
+        : resolvedToken.components,
       proComponentsCls:
         resolvedToken.proComponentsCls ?? `.${getPrefixCls('pro')}`,
       antCls: `.${getPrefixCls()}`,
