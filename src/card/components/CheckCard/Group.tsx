@@ -364,12 +364,16 @@ const CheckCardGroup: React.FC<CheckCardGroupProps> = (props) => {
 
       const renderOptions = (list: CheckCardOptionType[]) => {
         return list.map((option) => {
+          const optionKey =
+            option.value != null
+              ? `${typeof option.value}-${String(option.value)}`
+              : option.title?.toString();
           if (option.children && option.children.length > 0) {
             return (
               <SubCheckCardGroup
                 title={option.title}
                 prefix={groupPrefixCls}
-                key={option.value?.toString() || option.title?.toString()}
+                key={optionKey}
               >
                 {renderOptions(option.children)}
               </SubCheckCardGroup>
@@ -377,7 +381,7 @@ const CheckCardGroup: React.FC<CheckCardGroupProps> = (props) => {
           }
           return (
             <CheckCard
-              key={option.value.toString()}
+              key={optionKey}
               disabled={option.disabled}
               size={option.size ?? props.size}
               value={option.value}

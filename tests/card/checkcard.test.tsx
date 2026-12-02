@@ -311,4 +311,84 @@ describe('CheckCard', () => {
     expect(body).toBeTruthy();
     expect(body!.style.padding).toBe('12px');
   });
+
+  it('should distinguish option keys by value type in CheckCard.Group', () => {
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    try {
+      const { container, rerender } = render(
+        <CheckCard.Group
+          options={[
+            { title: 'Number 1', value: 1 },
+            { title: 'String 1', value: '1' },
+            { title: 'Boolean true', value: true },
+            { title: 'String true', value: 'true' },
+          ]}
+        />,
+      );
+
+      rerender(<CheckCard.Group options={[{ title: 'Number 2', value: 2 }]} />);
+
+      const titles = Array.from(
+        container.querySelectorAll('.ant-pro-checkcard-title'),
+      ).map((el) => el.textContent);
+      expect(titles).toEqual(['Number 2']);
+
+      const keyWarnings = errorSpy.mock.calls.filter((args) =>
+        String(args[0]).includes('same key'),
+      );
+      expect(keyWarnings).toHaveLength(0);
+    } finally {
+      errorSpy.mockRestore();
+    }
+  });
+
+  it('should distinguish nested group option keys by value type in CheckCard.Group', () => {
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    try {
+      const { container, rerender } = render(
+        <CheckCard.Group
+          options={[
+            {
+              title: 'Group Number 1',
+              value: 1,
+              children: [{ title: 'Child A', value: 'a' }],
+            },
+            {
+              title: 'Group String 1',
+              value: '1',
+              children: [{ title: 'Child B', value: 'b' }],
+            },
+          ]}
+        />,
+      );
+
+      rerender(
+        <CheckCard.Group
+          options={[
+            {
+              title: 'Group 2',
+              value: 2,
+              children: [{ title: 'Child C', value: 'c' }],
+            },
+          ]}
+        />,
+      );
+
+      const groupTitles = Array.from(
+        container.querySelectorAll(
+          '.ant-pro-checkcard-group-sub-check-card-title',
+        ),
+      ).map((el) => el.textContent);
+      expect(groupTitles).toEqual(['Group 2']);
+
+      const keyWarnings = errorSpy.mock.calls.filter((args) =>
+        String(args[0]).includes('same key'),
+      );
+      expect(keyWarnings).toHaveLength(0);
+    } finally {
+      errorSpy.mockRestore();
+    }
+  });
 });
