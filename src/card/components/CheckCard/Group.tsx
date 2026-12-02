@@ -364,10 +364,12 @@ const CheckCardGroup: React.FC<CheckCardGroupProps> = (props) => {
 
       const renderOptions = (list: CheckCardOptionType[]) => {
         return list.map((option) => {
+          // The title fallback has its own prefix so it can not collide with a value key
+          // such as `number-1`.
           const optionKey =
             option.value != null
               ? `${typeof option.value}-${String(option.value)}`
-              : option.title?.toString();
+              : `title-${String(option.title)}`;
           if (option.children && option.children.length > 0) {
             return (
               <SubCheckCardGroup

@@ -391,4 +391,33 @@ describe('CheckCard', () => {
       errorSpy.mockRestore();
     }
   });
+
+  it('should not collide a title fallback key with a value key in CheckCard.Group', () => {
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    try {
+      render(
+        <CheckCard.Group
+          options={[
+            {
+              title: 'Group with value',
+              value: 1,
+              children: [{ title: 'Child A', value: 'a' }],
+            },
+            {
+              title: 'number-1',
+              children: [{ title: 'Child B', value: 'b' }],
+            },
+          ]}
+        />,
+      );
+
+      const keyWarnings = errorSpy.mock.calls.filter((args) =>
+        String(args[0]).includes('same key'),
+      );
+      expect(keyWarnings).toHaveLength(0);
+    } finally {
+      errorSpy.mockRestore();
+    }
+  });
 });
