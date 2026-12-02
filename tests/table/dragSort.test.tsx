@@ -2,6 +2,7 @@ import { MenuOutlined } from '@ant-design/icons';
 import { DragSortTable } from '@ant-design/pro-components';
 import { DRAG_SORT_AUTO_SCROLL } from '../../src/table/utils/useDragSort';
 import { cleanup, fireEvent, render } from '@testing-library/react';
+import { ConfigProvider } from 'antd';
 import { act } from 'react';
 import {
   afterAll,
@@ -92,6 +93,41 @@ describe('dragSort', () => {
       originalOffsetWidth,
     );
   });
+
+  const rows = [
+    { key: 'A', code: 'order-1', order: { id: 'first' } },
+    { key: 'B', code: 'order-2', order: { id: 'second' } },
+  ];
+  const orderKey = (row: (typeof rows)[number]) => row.order.id;
+  it.each([
+    { name: 'functional', rowKey: orderKey, keys: ['first', 'second'] },
+    { name: 'configured', configKey: 'code', keys: ['order-1', 'order-2'] },
+    { name: 'default', keys: ['A', 'B'] },
+  ])(
+    'maps $name row keys to their sortable positions',
+    ({ rowKey, configKey, keys }) => {
+      const { container } = render(
+        <ConfigProvider table={{ rowKey: configKey }}>
+          <DragSortTable
+            rowKey={rowKey}
+            dragSortKey="sort"
+            columns={[{ dataIndex: 'sort', title: 'Sort' }]}
+            dataSource={rows}
+            search={false}
+            pagination={false}
+            toolBarRender={false}
+          />
+        </ConfigProvider>,
+      );
+      const tableRows = Array.from(
+        container.querySelectorAll('tbody tr[data-row-key]'),
+      );
+      expect(tableRows.map((row) => row.getAttribute('data-row-key'))).toEqual(
+        keys,
+      );
+      expect(tableRows.map((row) => row.id)).toEqual(['0', '1']);
+    },
+  );
 
   it('🔥 [dragSort] render drag sort default handle by dragSortKey', async () => {
     const onDragSortEndFn = vi.fn();

@@ -44,7 +44,7 @@ function DragSortTable<
     tableViewRender,
     ...otherProps
   } = props;
-  const { getPrefixCls } = useContext(ConfigProvider.ConfigContext);
+  const { getPrefixCls, table } = useContext(ConfigProvider.ConfigContext);
   const [dataSource, setDataSourceInner] = useControlledState<T[]>(
     () => defaultData || [],
     originDataSource as T[],
@@ -108,7 +108,7 @@ function DragSortTable<
     dragSortKey,
     onDragSortEnd,
     components: props.components,
-    rowKey,
+    rowKey: rowKey || table?.rowKey || 'key',
     DragHandle,
   });
 

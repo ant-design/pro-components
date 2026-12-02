@@ -14,7 +14,7 @@ import {
   verticalListSortingStrategy,
 } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import type { TableComponents } from '@rc-component/table/es/interface';
+import type { GetRowKey, TableComponents } from '@rc-component/table/es/interface';
 import React, { createContext, useContext, useMemo } from 'react';
 import { useRefFunction } from '../../utils';
 
@@ -118,13 +118,15 @@ export interface UseDragSortOptions<T> {
   ) => Promise<void> | void;
   dragSortKey?: string;
   components?: TableComponents<T>;
-  rowKey: any;
+  rowKey: PropertyKey | GetRowKey<T>;
   DragHandle: React.FC<any>;
 }
 
 const SortContainer = (p: any) => <tbody {...p} />;
 
-export function useDragSort<T>(props: UseDragSortOptions<T>) {
+export function useDragSort<T extends Record<PropertyKey, any>>(
+  props: UseDragSortOptions<T>,
+) {
   const { dataSource = [], onDragSortEnd, DragHandle, dragSortKey } = props;
   // PointerSensor already handles mouse input. Registering MouseSensor as well
   // can activate two sensor lifecycles for the same mouse gesture.
@@ -160,13 +162,14 @@ export function useDragSort<T>(props: UseDragSortOptions<T>) {
 
   const DraggableBodyRow = useRefFunction((p: any) => {
     const { ...restProps } = p;
-    // function findIndex base on Table rowKey props and should always be a right array index
+    const { rowKey } = props;
     const index = dataSource
-      .findIndex(
-        (item: any) =>
-          item[props.rowKey ?? 'index'] === restProps['data-row-key'],
-      )
-      ?.toString();
+      .findIndex((item, position) => {
+        const key =
+          typeof rowKey === 'function' ? rowKey(item, position) : item[rowKey];
+        return key === restProps['data-row-key'];
+      })
+      .toString();
 
     return (
       <SortableRow
