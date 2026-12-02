@@ -1,6 +1,6 @@
 import { CheckCard, ProConfigProvider } from '@ant-design/pro-components';
 import { cleanup, render, waitFor } from '@testing-library/react';
-import { act } from 'react';
+import { act, type ComponentProps } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 afterEach(() => {
@@ -396,21 +396,20 @@ describe('CheckCard', () => {
     const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
 
     try {
-      render(
-        <CheckCard.Group
-          options={[
-            {
-              title: 'Group with value',
-              value: 1,
-              children: [{ title: 'Child A', value: 'a' }],
-            },
-            {
-              title: 'number-1',
-              children: [{ title: 'Child B', value: 'b' }],
-            },
-          ]}
-        />,
-      );
+      // `value` is required by the type, but a group without one is accepted at runtime
+      const options = [
+        {
+          title: 'Group with value',
+          value: 1,
+          children: [{ title: 'Child A', value: 'a' }],
+        },
+        {
+          title: 'number-1',
+          children: [{ title: 'Child B', value: 'b' }],
+        },
+      ] as unknown as ComponentProps<typeof CheckCard.Group>['options'];
+
+      render(<CheckCard.Group options={options} />);
 
       const keyWarnings = errorSpy.mock.calls.filter((args) =>
         String(args[0]).includes('same key'),
