@@ -11,6 +11,24 @@ import { ModalForm, ProFormText } from '../../src';
  * 场景 B:传 form + initialValues 每次变化(用户反馈的场景)
  */
 describe('#8834 ModalForm initialValues across opens', () => {
+  it('clears omitted nested fields when switching records', () => {
+    const editor = (profile: { name: string; phone?: string }) => (
+      <ModalForm
+        open
+        initialValues={{ profile }}
+        modalProps={{ getContainer: false }}
+      >
+        <ProFormText name={['profile', 'name']} label="Name" />
+        <ProFormText name={['profile', 'phone']} label="Phone" />
+      </ModalForm>
+    );
+    const view = render(editor({ name: 'Alice', phone: '555-0100' }));
+    expect(view.getByLabelText('Phone')).toHaveValue('555-0100');
+    view.rerender(editor({ name: 'Bob' }));
+    expect(view.getByLabelText('Name')).toHaveValue('Bob');
+    expect(view.getByLabelText('Phone')).toHaveValue('');
+  });
+
   it('applies initialValues supplied after the first mount', async () => {
     let setValues: (v: { name: string } | undefined) => void;
 

@@ -11,9 +11,12 @@ import { ModalForm, ProFormText } from '../../src';
  */
 describe('#8624 ModalForm request + Form.useWatch', () => {
   it('watched value converges to the latest request data on each open', async () => {
-    const records: Record<string, { name: string }> = {
-      a: { name: 'record-a' },
-      b: { name: 'record-b' },
+    const records: Record<
+      string,
+      { name: string; profile: { phone?: string } }
+    > = {
+      a: { name: 'record-a', profile: { phone: '555-0100' } },
+      b: { name: 'record-b', profile: {} },
     };
     let watchValue: string | undefined;
 
@@ -56,12 +59,13 @@ describe('#8624 ModalForm request + Form.useWatch', () => {
             modalProps={{ getContainer: false }}
           >
             <ProFormText name="name" label="Name" />
+            <ProFormText name={['profile', 'phone']} label="Phone" />
           </ModalForm>
         </>
       );
     };
 
-    render(<Demo />);
+    const view = render(<Demo />);
 
     // 打开记录 a
     await act(async () => {
@@ -72,6 +76,7 @@ describe('#8624 ModalForm request + Form.useWatch', () => {
         'input[id$="_name"]',
       ) as HTMLInputElement;
       expect(input?.value).toBe('record-a');
+      expect(view.getByLabelText('Phone')).toHaveValue('555-0100');
     });
 
     // 关闭
@@ -91,6 +96,7 @@ describe('#8624 ModalForm request + Form.useWatch', () => {
         'input[id$="_name"]',
       ) as HTMLInputElement;
       expect(input?.value).toBe('record-b');
+      expect(view.getByLabelText('Phone')).toHaveValue('');
       expect(watchValue).toBe('record-b');
     });
   });
