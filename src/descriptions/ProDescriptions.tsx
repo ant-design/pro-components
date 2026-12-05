@@ -54,7 +54,7 @@ const ProDescriptions = <
     },
     {
       onRequestError,
-      effects: [stringify(params)],
+      paramsKey: stringify(params),
       manual: !request,
       dataSource,
       loading,

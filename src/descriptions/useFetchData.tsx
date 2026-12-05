@@ -1,6 +1,11 @@
 import { useControlledState } from '@rc-component/util';
-import { useCallback, useEffect, useMemo, useRef } from 'react';
-import { useRefFunction } from '../utils';
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+} from 'react';
 
 export type ProDescriptionsRequestResult<T = unknown> = {
   data?: T;
@@ -10,6 +15,10 @@ export type ProDescriptionsRequestResult<T = unknown> = {
 /** @deprecated 使用 {@link ProDescriptionsRequestResult} */
 export type RequestData<T = unknown> = ProDescriptionsRequestResult<T>;
 
+// SSR 下 useLayoutEffect 不会执行，退回 useEffect
+const useIsomorphicLayoutEffect =
+  typeof window !== 'undefined' ? useLayoutEffect : useEffect;
+
 export type UseProDescriptionsFetchAction<TData> = {
   dataSource: TData | undefined;
   setDataSource: (value: TData | undefined) => void;
@@ -17,10 +26,13 @@ export type UseProDescriptionsFetchAction<TData> = {
   reload: () => Promise<void>;
 };
 
-const useFetchData = <TData, TResponse extends ProDescriptionsRequestResult<TData>>(
+const useFetchData = <
+  TData,
+  TResponse extends ProDescriptionsRequestResult<TData>,
+>(
   getData: () => Promise<TResponse>,
   options?: {
-    effects?: unknown[];
+    paramsKey?: string;
     manual: boolean;
     loading?: boolean;
     onLoadingChange?: (loading?: boolean) => void;
@@ -32,7 +44,7 @@ const useFetchData = <TData, TResponse extends ProDescriptionsRequestResult<TDat
 ): UseProDescriptionsFetchAction<TData> => {
   const {
     onRequestError,
-    effects,
+    paramsKey,
     manual,
     dataSource,
     defaultDataSource,
@@ -45,9 +57,7 @@ const useFetchData = <TData, TResponse extends ProDescriptionsRequestResult<TDat
   const setEntity = useCallback(
     (
       updater:
-        | TData
-        | undefined
-        | ((prev: TData | undefined) => TData | undefined),
+        TData | undefined | ((prev: TData | undefined) => TData | undefined),
     ) => {
       setEntityInner((prev) => {
         const next =
@@ -65,11 +75,10 @@ const useFetchData = <TData, TResponse extends ProDescriptionsRequestResult<TDat
     options?.loading,
   );
 
-  /**
-   * 使用 useRefFunction 包装回调，确保引用稳定
-   */
-  const onLoadingChange = useRefFunction((l?: boolean) => {
-    options?.onLoadingChange?.(l);
+  // 回调同样只取已提交的那一份：并发渲染可能已经用新 props 渲染过本组件却没有提交
+  const committedOnLoadingChange = useRef(options?.onLoadingChange);
+  useIsomorphicLayoutEffect(() => {
+    committedOnLoadingChange.current = options?.onLoadingChange;
   });
 
   /**
@@ -89,56 +98,86 @@ const useFetchData = <TData, TResponse extends ProDescriptionsRequestResult<TDat
             ? (updater as (p: boolean | undefined) => boolean | undefined)(prev)
             : updater;
         queueMicrotask(() => {
-          onLoadingChange(next);
+          committedOnLoadingChange.current?.(next);
         });
         return next;
       });
     },
-    [onLoadingChange],
+    [],
   );
 
-  const updateDataAndLoading = (data: TData | undefined) => {
-    setEntity(data);
-    setLoading(false);
-  };
+  const pendingRequest = useRef<{ paramsKey?: string }>();
 
-  const getDataRef = useRef(getData);
-  getDataRef.current = getData;
+  // 请求只依赖已提交的快照：并发渲染可能已经用新 params 渲染过本组件却没有提交
+  // （例如 transition 被挂起），此时 actionRef.reload 仍应对应当前界面上的参数
+  const committed = useRef({
+    paramsKey,
+    getData,
+    onRequestError,
+    setLoading,
+    setEntity,
+  });
+  useIsomorphicLayoutEffect(() => {
+    committed.current = {
+      paramsKey,
+      getData,
+      onRequestError,
+      setLoading,
+      setEntity,
+    };
+  });
 
-  const fetchingRef = useRef(false);
-
-  /** 请求数据（稳定引用，始终读取最新的 getData） */
-  const fetchList = useRefFunction(async () => {
-    if (fetchingRef.current) {
+  const fetchList = useCallback(async () => {
+    const { paramsKey, getData, onRequestError, setLoading, setEntity } =
+      committed.current;
+    if (
+      pendingRequest.current &&
+      pendingRequest.current.paramsKey === paramsKey
+    ) {
       return;
     }
-    fetchingRef.current = true;
+    const request = { paramsKey };
+    pendingRequest.current = request;
     setLoading(true);
 
     try {
-      const { data, success } = (await getDataRef.current()) || {};
-      if (success !== false) {
-        updateDataAndLoading(data);
+      const { data, success } = (await getData()) || {};
+      if (pendingRequest.current === request && success !== false) {
+        setEntity(data);
       }
     } catch (e) {
-      // 如果没有传递这个方法的话，需要把错误抛出去，以免吞掉错误
-      if (onRequestError === undefined) {
-        throw e instanceof Error ? e : new Error(String(e));
-      }
-      onRequestError(e instanceof Error ? e : new Error(String(e)));
-      setLoading(false);
+      if (pendingRequest.current !== request) return;
+      const error = e instanceof Error ? e : new Error(String(e));
+      if (!onRequestError) throw error;
+      onRequestError(error);
     } finally {
-      fetchingRef.current = false;
-      setLoading(false);
+      if (pendingRequest.current === request) {
+        pendingRequest.current = undefined;
+        setLoading(false);
+      }
     }
-  });
+  }, []);
 
-  useEffect(() => {
-    if (manual) {
+  // params 或 request 有无一旦变化，就在提交阶段让在途请求过期：
+  // 启动新请求的 useEffect 可能晚于旧请求的回调执行，
+  // 这段时间里旧请求不应再发布数据、上报错误或关闭 loading
+  useIsomorphicLayoutEffect(() => {
+    if (!pendingRequest.current) {
       return;
     }
-    fetchList();
-  }, [...(effects || []), manual, fetchList]);
+    if (manual || pendingRequest.current.paramsKey !== paramsKey) {
+      pendingRequest.current = undefined;
+      if (manual) {
+        setLoading(false);
+      }
+    }
+  }, [paramsKey, manual, setLoading]);
+
+  useEffect(() => {
+    if (!manual) {
+      fetchList();
+    }
+  }, [paramsKey, manual, fetchList]);
 
   return useMemo(
     () => ({
