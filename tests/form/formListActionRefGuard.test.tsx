@@ -1,6 +1,7 @@
 import type { FormListActionType } from '@ant-design/pro-components';
 import { ProForm, ProFormList, ProFormText } from '@ant-design/pro-components';
 import { act, render } from '@testing-library/react';
+import type { FormInstance } from 'antd';
 import React from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { waitForWaitTime } from '../util';
@@ -95,6 +96,48 @@ describe('ProFormList actionRef guards & callbacks (#8939)', () => {
     expect(actions.current!.getList()).toEqual([{ name: 'Bob' }]);
     expect(onAfterRemove).toHaveBeenCalledTimes(1);
     expect(onAfterRemove).toHaveBeenCalledWith(0, 1);
+  });
+
+  it('removes a row added by setFieldValue before the next render', async () => {
+    const actions: React.MutableRefObject<
+      FormListActionType<{ name: string }> | undefined
+    > = { current: undefined };
+    const formRef = React.createRef<FormInstance>();
+    const onAfterRemove = vi.fn();
+    let confirm!: (approved: boolean) => void;
+    const confirmation = new Promise<boolean>((resolve) => {
+      confirm = resolve;
+    });
+    render(
+      <ProForm formRef={formRef}>
+        <ProFormList
+          name="users"
+          actionRef={actions}
+          onAfterRemove={onAfterRemove}
+          initialValue={[{ name: 'Alice' }]}
+          actionGuard={{ beforeRemoveRow: () => confirmation }}
+        >
+          <ProFormText name="name" />
+        </ProFormList>
+      </ProForm>,
+    );
+
+    formRef.current!.setFieldValue('users', [
+      { name: 'Alice' },
+      { name: 'Bob' },
+      { name: 'Carol' },
+    ]);
+    const removing = actions.current!.remove([1, 2]);
+    const duplicate = actions.current!.remove([1, 2]);
+    act(() => actions.current!.move(2, 0));
+    await act(async () => {
+      confirm(true);
+      await Promise.all([removing, duplicate]);
+    });
+
+    expect(actions.current!.getList()).toEqual([{ name: 'Alice' }]);
+    expect(onAfterRemove).toHaveBeenCalledTimes(1);
+    expect(onAfterRemove).toHaveBeenCalledWith([1, 2], 1);
   });
 
   it('actionRef.add 被 beforeAddRow 拦截时不新增也不触发 onAfterAdd', async () => {

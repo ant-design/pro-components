@@ -100,19 +100,32 @@ const ProFormListContainer: React.FC<ProFormListItemProps> = (props) => {
       let removeIndex = index;
       if (actionGuard?.beforeRemoveRow) {
         const indexes = Array.isArray(index) ? index : [index];
+        const initialValues: unknown[] = getFieldValue(prefixName) ?? [];
         const keyAt = (i: number) => getKey([...prefixName, i])[0];
-        const targetKeys = new Set(
-          indexes.map(keyAt).filter((key) => key !== undefined),
+        const targetIndexes = [...new Set(indexes)].filter(
+          (i) => Number.isInteger(i) && i >= 0 && i < initialValues.length,
         );
+        const targetKeys = new Set(
+          targetIndexes.map(keyAt).filter((key) => key !== undefined),
+        );
+        // 外部 setFieldValue 可能在下一次渲染前新增行，此时用行值引用兜底。
+        const targetValues = targetIndexes
+          .filter((i) => keyAt(i) === undefined)
+          .map((i) => initialValues[i]);
         if (!(await actionGuard.beforeRemoveRow(index, countRef.current))) {
           return false;
         }
 
         // List operations update these keys even before React renders the new order.
         const currentValues: unknown[] = getFieldValue(prefixName) ?? [];
-        const currentIndexes = currentValues.flatMap((_, i) =>
-          targetKeys.has(keyAt(i)) ? [i] : [],
-        );
+        const pendingValues = [...targetValues];
+        const currentIndexes = currentValues.flatMap((value, i) => {
+          if (targetKeys.has(keyAt(i))) return [i];
+          const valueIndex = pendingValues.indexOf(value);
+          if (valueIndex === -1) return [];
+          pendingValues.splice(valueIndex, 1);
+          return [i];
+        });
         if (!currentIndexes.length) return false;
         removeIndex = Array.isArray(index) ? currentIndexes : currentIndexes[0];
       }
