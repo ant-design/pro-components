@@ -426,4 +426,65 @@ describe('CheckCard', () => {
       errorSpy.mockRestore();
     }
   });
+
+  // `value` is required by the type, but a group without one is accepted at runtime
+  it.each([
+    [
+      'without a value or title',
+      { children: [{ title: 'Child A', value: 'a' }] },
+    ],
+    [
+      'with a React node title',
+      {
+        title: <span>Group</span>,
+        children: [{ title: 'Child A', value: 'a' }],
+      },
+    ],
+  ])(
+    'should not share a key between sibling sub-groups %s',
+    (_, withoutStableKey) => {
+      const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+
+      try {
+        const options = [
+          withoutStableKey,
+          {
+            ...withoutStableKey,
+            children: [{ title: 'Child B', value: 'b' }],
+          },
+        ] as unknown as ComponentProps<typeof CheckCard.Group>['options'];
+
+        const { container, rerender } = render(
+          <CheckCard.Group options={options} />,
+        );
+
+        rerender(
+          <CheckCard.Group
+            options={[
+              {
+                title: 'Group with value',
+                value: 1,
+                children: [{ title: 'Child C', value: 'c' }],
+              },
+            ]}
+          />,
+        );
+
+        // the replaced groups must leave the screen instead of lingering
+        const groupTitles = Array.from(
+          container.querySelectorAll(
+            '.ant-pro-checkcard-group-sub-check-card-title',
+          ),
+        ).map((el) => el.textContent);
+        expect(groupTitles).toEqual(['Group with value']);
+
+        const keyWarnings = errorSpy.mock.calls.filter((args) =>
+          String(args[0]).includes('same key'),
+        );
+        expect(keyWarnings).toHaveLength(0);
+      } finally {
+        errorSpy.mockRestore();
+      }
+    },
+  );
 });
