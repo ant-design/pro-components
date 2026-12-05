@@ -149,13 +149,28 @@ function hasSameFields(source: unknown, copy: Record<string, unknown>) {
 }
 
 /**
- * Finds the position of the record rc-table rendered for a row.
+ * Index of the only item `matches` accepts, or -1 when there is none or more than one.
+ */
+function findUniqueIndex<T>(items: T[], matches: (item: T) => boolean) {
+  const found: number[] = [];
+  for (let index = 0; index < items.length && found.length < 2; index += 1) {
+    if (matches(items[index])) {
+      found.push(index);
+    }
+  }
+  return found.length === 1 ? found[0] : -1;
+}
+
+/**
+ * Finds the position of the record rc-table rendered for a row, or -1 when the row has no
+ * record of its own.
  *
  * antd renders a copy of a record while a local filter is active, and a copy of a tree parent
  * whose children it sorted or filtered. The copy keeps the fields of the original, and with a
  * field name as rowKey also the key, so a record that is not in dataSource by reference is
  * looked up by that key. A function rowKey was evaluated with the index inside the current
  * page and can't be evaluated again for the original, so then the fields are compared instead.
+ * A copy that matches several records can't be told from them, so it is left out as well.
  */
 function findRecordIndex<T extends Record<PropertyKey, any>>(
   dataSource: T[],
@@ -167,11 +182,10 @@ function findRecordIndex<T extends Record<PropertyKey, any>>(
   if (byReference !== -1 || !record || typeof record !== 'object') {
     return byReference;
   }
-  if (typeof rowKey !== 'function') {
-    return dataSource.findIndex((item) => item?.[rowKey] === renderedKey);
-  }
   const copy = record as Record<string, unknown>;
-  return dataSource.findIndex((item) => hasSameFields(item, copy));
+  return typeof rowKey === 'function'
+    ? findUniqueIndex(dataSource, (item) => hasSameFields(item, copy))
+    : findUniqueIndex(dataSource, (item) => item?.[rowKey] === renderedKey);
 }
 
 export function useDragSort<T extends Record<PropertyKey, any>>(
@@ -193,18 +207,22 @@ export function useDragSort<T extends Record<PropertyKey, any>>(
   // its horizontal/vertical scroll position (#8342, #8404).
   const handleDragEnd = useRefFunction((event: DragEndEvent) => {
     const { active, over } = event;
-    if (over?.id?.toString() && active.id !== over?.id) {
-      const newData = arrayMove<T>(
-        dataSource || [],
-        parseInt(active.id as string),
-        parseInt(over.id as string),
-      );
-      onDragSortEnd?.(
-        parseInt(active.id as string),
-        parseInt(over.id as string),
-        newData || [],
-      );
+    const from = Number(active.id);
+    const to = Number(over?.id);
+    // arrayMove reads a negative index as one counted from the end
+    const isRecordPosition = (position: number) =>
+      Number.isInteger(position) &&
+      position >= 0 &&
+      position < dataSource.length;
+    if (
+      !over ||
+      active.id === over.id ||
+      !isRecordPosition(from) ||
+      !isRecordPosition(to)
+    ) {
+      return;
     }
+    onDragSortEnd?.(from, to, arrayMove<T>(dataSource || [], from, to) || []);
   });
 
   const DraggableContainer = useRefFunction((p: any) => (
@@ -218,13 +236,19 @@ export function useDragSort<T extends Record<PropertyKey, any>>(
 
   const DraggableBodyRow = useRefFunction((p: any) => {
     const { [DRAG_SORT_RECORD]: record, ...restProps } = p;
-    // dnd-kit matches this id against the SortableContext items, which are strings
-    const index = findRecordIndex(
+    const position = findRecordIndex(
       dataSource,
       record,
       rowKey,
       restProps['data-row-key'],
-    ).toString();
+    );
+    // A row without a record of its own, such as a tree child, is neither draggable nor a
+    // drop target. It used to get the sortable id -1, which arrayMove read as the last record.
+    if (position === -1) {
+      return <tr {...restProps} />;
+    }
+    // dnd-kit matches this id against the SortableContext items, which are strings
+    const index = position.toString();
 
     return (
       <SortableRow
