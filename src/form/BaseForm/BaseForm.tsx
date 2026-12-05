@@ -498,9 +498,6 @@ function BaseFormComponents<T = Record<string, any>, U = Record<string, any>>(
   );
 }
 
-/** 自动的formKey 防止重复 */
-let requestFormCacheId = 0;
-
 export function BaseForm<T = Record<string, any>, U = Record<string, any>>(
   props: BaseFormProps<T, U>,
 ) {
@@ -531,7 +528,7 @@ export function BaseForm<T = Record<string, any>, U = Record<string, any>>(
     request,
     params,
     initialValues,
-    formKey = requestFormCacheId,
+    formKey,
     readonly: _readonly,
     onLoadingChange,
     loading: propsLoading,
@@ -575,13 +572,10 @@ export function BaseForm<T = Record<string, any>, U = Record<string, any>>(
 
   const curFormKey = useRef<string>(nanoid());
 
-  useEffect(() => {
-    requestFormCacheId += 1;
-  }, []);
   const [initialData, initialDataLoading] = useFetchData<T, U>({
     request,
     params,
-    proFieldKey: formKey,
+    proFieldKey: formKey ?? curFormKey.current,
     // Request values are the source of truth for the active params. Returning
     // to a recently used params value must revalidate instead of restoring a
     // stale form snapshot from SWR's deduplication window (#8375).
