@@ -16,6 +16,10 @@ afterEach(() => {
 
 type Account = { data: { name: string } };
 
+const actEnvironment = globalThis as typeof globalThis & {
+  IS_REACT_ACT_ENVIRONMENT?: boolean;
+};
+
 const deferredAccount = () => {
   let resolve!: (value: Account) => void;
   let reject!: (reason: unknown) => void;
@@ -330,6 +334,71 @@ describe('descriptions', () => {
     expect(view.queryByText('First account')).not.toBeInTheDocument();
     expect(view.getByText('Local account')).toBeInTheDocument();
     expect(onDataSourceChange).not.toHaveBeenCalled();
+  });
+
+  it('reloads the committed params while a transition is suspended', async () => {
+    const requests: {
+      params?: Record<string, unknown>;
+      pending: ReturnType<typeof deferredAccount>;
+    }[] = [];
+    const request = vi.fn((params?: Record<string, unknown>) => {
+      const pending = deferredAccount();
+      requests.push({ params, pending });
+      return pending.promise;
+    });
+    const actionRef = React.createRef<ProCoreActionType>();
+    const renderedIds: number[] = [];
+    let startTransition!: () => void;
+    const Never = () => {
+      throw new Promise(() => {});
+    };
+    const Harness = () => {
+      const [id, setId] = React.useState(1);
+      const [suspend, setSuspend] = React.useState(false);
+      startTransition = () => {
+        React.startTransition(() => {
+          setSuspend(true);
+          setId(2);
+        });
+      };
+      renderedIds.push(id);
+      return (
+        <>
+          <span>params: {id}</span>
+          <ProDescriptions
+            actionRef={actionRef}
+            params={{ id }}
+            request={request}
+            columns={[{ title: 'Account', dataIndex: 'name' }]}
+          />
+          <React.Suspense fallback={null}>
+            {suspend ? <Never /> : null}
+          </React.Suspense>
+        </>
+      );
+    };
+    const view = render(<Harness />);
+    await waitFor(() => expect(requests.length).toBe(1));
+
+    // transition 会先用新 params 渲染组件，再因兄弟组件挂起而整体不提交
+    actEnvironment.IS_REACT_ACT_ENVIRONMENT = false;
+    try {
+      startTransition();
+      await waitFor(() => expect(renderedIds).toContain(2));
+      expect(view.getByText('params: 1')).toBeInTheDocument();
+      act(() => {
+        void actionRef.current?.reload();
+      });
+      // 未提交的 params 不应触发请求，也不应顶掉当前参数的在途请求
+      expect(requests.map((item) => item.params)).toEqual([{ id: 1 }]);
+    } finally {
+      actEnvironment.IS_REACT_ACT_ENVIRONMENT = true;
+    }
+
+    await act(async () =>
+      requests[0].pending.resolve({ data: { name: 'First account' } }),
+    );
+    expect(view.getByText('First account')).toBeInTheDocument();
   });
 
   it('🥩 test reload by params', async () => {

@@ -110,7 +110,28 @@ const useFetchData = <
 
   const pendingRequest = useRef<{ paramsKey?: string }>();
 
-  const fetchList = useRefFunction(async () => {
+  // 请求只依赖已提交的快照：并发渲染可能已经用新 params 渲染过本组件却没有提交
+  // （例如 transition 被挂起），此时 actionRef.reload 仍应对应当前界面上的参数
+  const committed = useRef({
+    paramsKey,
+    getData,
+    onRequestError,
+    setLoading,
+    setEntity,
+  });
+  useIsomorphicLayoutEffect(() => {
+    committed.current = {
+      paramsKey,
+      getData,
+      onRequestError,
+      setLoading,
+      setEntity,
+    };
+  });
+
+  const fetchList = useCallback(async () => {
+    const { paramsKey, getData, onRequestError, setLoading, setEntity } =
+      committed.current;
     if (
       pendingRequest.current &&
       pendingRequest.current.paramsKey === paramsKey
@@ -137,7 +158,7 @@ const useFetchData = <
         setLoading(false);
       }
     }
-  });
+  }, []);
 
   // params 或 request 有无一旦变化，就在提交阶段让在途请求过期：
   // 启动新请求的 useEffect 可能晚于旧请求的回调执行，
