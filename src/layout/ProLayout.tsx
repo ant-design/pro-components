@@ -126,11 +126,10 @@ export type ProLayoutProps = GlobalTypes & {
   loading?: boolean;
 
   /**
-   * @name layout
+   * @name 当前未生效：运行时不会读取这个属性。语言按 localStorage.umi_locale → window.g_locale → navigator.language 的顺序自动探测，与 LocaleType 的取值完全匹配才生效，否则回退为 zh-CN
    *
-   * @description "zh-CN" | "zh-TW" | "en-US" | "it-IT" | "ko-KR"
-   * @example 中文 layout="zh-CN"
-   * @example 英文 layout="en-US"
+   * @example 选择中文 localStorage.setItem('umi_locale', 'zh-CN')
+   * @example 选择英文 localStorage.setItem('umi_locale', 'en-US')
    */
   locale?: LocaleType;
 
