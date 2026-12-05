@@ -3,6 +3,10 @@ import { render } from '@testing-library/react';
 import { expect, it, vi } from 'vitest';
 
 it('loads sibling forms independently when they have the same request params', async () => {
+  // Mount and unmount a form first so the test keeps reproducing the
+  // regression. With the old module-level default key, a value of 0 is
+  // falsy and useFetchData falls back to a per-instance id, which hides the
+  // shared key between siblings rendered in the same commit.
   const existing = render(<ProForm submitter={false} />);
   existing.unmount();
 

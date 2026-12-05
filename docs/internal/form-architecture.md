@@ -55,7 +55,6 @@ URL (syncToUrl)    → urlSearch / urlParamsMergeInitialValues → 与 initialVa
 
 | 位置 | 依赖 / 说明 |
 |------|-------------|
-| `useEffect` | `[]`：`requestFormCacheId` 缓存（等同原 `requestFormCacheId += 0`） |
 | `useEffect` | `syncToInitialValues`：为 false 时清空 `urlParamsMergeInitialValues` |
 | `useEffect` | `extraUrlParams`, `getGenParams`, `syncToUrl`：当 `syncToUrl` 时，将 `genParams(syncToUrl, getGenParams(), 'set')` 写回 URL（**与 extraUrlParams 同步相关**） |
 | `useImperativeHandle` | `[!initialData]`：将 `formRef` 暴露给 `propsFormRef` |
@@ -64,6 +63,7 @@ URL (syncToUrl)    → urlSearch / urlParamsMergeInitialValues → 与 initialVa
 
 - URL 与 `request`：`request` 为真且 loading 时整表先 `Spin`，`initialData` 到达后再渲染 `Form`；`useUrlSearchParams` 与 `useFetchData` 并行，合并顺序见 `initialValues` 三元（`syncToUrlAsImportant`）。
 - `onFinish` 内 `syncToUrl` 依赖当前 `urlSearch` 做 key 清空（`#3547`），改动时需保留该逻辑。
+- 请求缓存 key 取 `formKey ?? curFormKey.current`：`curFormKey` 是实例级的 `useRef(nanoid())`，首帧渲染时就已唯一。不要改回「渲染时读模块级计数器、挂载后再自增」的做法——同一批挂载的表单会读到同一个值，`useRequestData` 对 in-flight 请求去重后，后挂载的表单不会发起自己的请求，直接显示先挂载表单的数据（#9816）。只有显式传入相同 `formKey` 且 `params` 内容相同的表单才共享缓存条目。
 
 ## 相关路径（仓库根，与当前实现一致）
 
