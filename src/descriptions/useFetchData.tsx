@@ -6,7 +6,6 @@ import {
   useMemo,
   useRef,
 } from 'react';
-import { useRefFunction } from '../utils';
 
 export type ProDescriptionsRequestResult<T = unknown> = {
   data?: T;
@@ -76,11 +75,10 @@ const useFetchData = <
     options?.loading,
   );
 
-  /**
-   * 使用 useRefFunction 包装回调，确保引用稳定
-   */
-  const onLoadingChange = useRefFunction((l?: boolean) => {
-    options?.onLoadingChange?.(l);
+  // 回调同样只取已提交的那一份：并发渲染可能已经用新 props 渲染过本组件却没有提交
+  const committedOnLoadingChange = useRef(options?.onLoadingChange);
+  useIsomorphicLayoutEffect(() => {
+    committedOnLoadingChange.current = options?.onLoadingChange;
   });
 
   /**
@@ -100,12 +98,12 @@ const useFetchData = <
             ? (updater as (p: boolean | undefined) => boolean | undefined)(prev)
             : updater;
         queueMicrotask(() => {
-          onLoadingChange(next);
+          committedOnLoadingChange.current?.(next);
         });
         return next;
       });
     },
-    [onLoadingChange],
+    [],
   );
 
   const pendingRequest = useRef<{ paramsKey?: string }>();

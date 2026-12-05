@@ -401,6 +401,61 @@ describe('descriptions', () => {
     expect(view.getByText('First account')).toBeInTheDocument();
   });
 
+  it('notifies loading through the committed callback while a transition is suspended', async () => {
+    const pending = deferredAccount();
+    const request = vi.fn(() => pending.promise);
+    const loadingCalls: { id: number; loading?: boolean }[] = [];
+    const renderedIds: number[] = [];
+    let startTransition!: () => void;
+    const Never = () => {
+      throw new Promise(() => {});
+    };
+    const Harness = () => {
+      const [id, setId] = React.useState(1);
+      const [suspend, setSuspend] = React.useState(false);
+      startTransition = () => {
+        React.startTransition(() => {
+          setSuspend(true);
+          setId(2);
+        });
+      };
+      renderedIds.push(id);
+      return (
+        <>
+          <span>params: {id}</span>
+          <ProDescriptions
+            params={{ id }}
+            request={request}
+            columns={[{ title: 'Account', dataIndex: 'name' }]}
+            onLoadingChange={(loading) => loadingCalls.push({ id, loading })}
+          />
+          <React.Suspense fallback={null}>
+            {suspend ? <Never /> : null}
+          </React.Suspense>
+        </>
+      );
+    };
+    const view = render(<Harness />);
+    await waitFor(() => expect(request).toHaveBeenCalledTimes(1));
+
+    actEnvironment.IS_REACT_ACT_ENVIRONMENT = false;
+    try {
+      startTransition();
+      await waitFor(() => expect(renderedIds).toContain(2));
+    } finally {
+      actEnvironment.IS_REACT_ACT_ENVIRONMENT = true;
+    }
+    expect(view.getByText('params: 1')).toBeInTheDocument();
+
+    await act(async () => pending.resolve({ data: { name: 'First account' } }));
+    expect(view.getByText('First account')).toBeInTheDocument();
+    // loading 通知只能来自已提交的那次渲染，未提交的 params 不应收到
+    expect(loadingCalls).toEqual([
+      { id: 1, loading: true },
+      { id: 1, loading: false },
+    ]);
+  });
+
   it('🥩 test reload by params', async () => {
     const fn = vi.fn();
 
