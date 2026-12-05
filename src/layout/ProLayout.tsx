@@ -126,10 +126,13 @@ export type ProLayoutProps = GlobalTypes & {
   loading?: boolean;
 
   /**
-   * @name 当前未生效：运行时不会读取这个属性。语言按 localStorage.umi_locale → window.g_locale → navigator.language 的顺序自动探测，与 LocaleType 的取值完全匹配才生效，否则回退为 zh-CN
+   * @name 当前未生效：运行时不会读取这个属性。传入 formatMessage 时，菜单和标题优先使用该函数；
+   * 未传入时，内置消息表按 localStorage.umi_locale → window.g_locale → navigator.language 的顺序自动探测，
+   * 与 LocaleType 的取值完全匹配才生效；未注册的语言（如 ar）只是让内置消息表回退到 zh-CN，
+   * 表中没有对应消息的文本仍使用自身的默认值（如路由的 name）
    *
-   * @example 选择中文 localStorage.setItem('umi_locale', 'zh-CN')
-   * @example 选择英文 localStorage.setItem('umi_locale', 'en-US')
+   * @example 内置消息表使用中文 localStorage.setItem('umi_locale', 'zh-CN')
+   * @example 内置消息表使用英文 localStorage.setItem('umi_locale', 'en-US')
    */
   locale?: LocaleType;
 
