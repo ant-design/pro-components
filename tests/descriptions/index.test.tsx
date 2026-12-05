@@ -14,6 +14,18 @@ afterEach(() => {
   cleanup();
 });
 
+type Account = { data: { name: string } };
+
+const deferredAccount = () => {
+  let resolve!: (value: Account) => void;
+  let reject!: (reason: unknown) => void;
+  const promise = new Promise<Account>((res, rej) => {
+    resolve = res;
+    reject = rej;
+  });
+  return { promise, resolve, reject };
+};
+
 describe('descriptions', () => {
   it('🥩 descriptions render valueEnum when data = 0', async () => {
     const { container } = render(
@@ -228,6 +240,96 @@ describe('descriptions', () => {
     await act(async () => resolveFirst({ data: { name: 'First account' } }));
     expect(view.queryByText('First account')).not.toBeInTheDocument();
     expect(view.getByText('Second account')).toBeInTheDocument();
+  });
+
+  it('ignores a superseded request that settles before the current one', async () => {
+    const first = deferredAccount();
+    const second = deferredAccount();
+    const request = vi.fn((params?: Record<string, unknown>) =>
+      params?.id === 1 ? first.promise : second.promise,
+    );
+    const onDataSourceChange = vi.fn();
+    const onLoadingChange = vi.fn();
+    const renderAccount = (id: number) => (
+      <ProDescriptions
+        params={{ id }}
+        request={request}
+        columns={[{ title: 'Account', dataIndex: 'name' }]}
+        onDataSourceChange={onDataSourceChange}
+        onLoadingChange={onLoadingChange}
+      />
+    );
+    const view = render(renderAccount(1));
+    await waitFor(() => expect(request).toHaveBeenCalledTimes(1));
+    view.rerender(renderAccount(2));
+    await waitFor(() => expect(request).toHaveBeenCalledTimes(2));
+
+    await act(async () => first.resolve({ data: { name: 'First account' } }));
+    // 旧请求先回来：不发布数据、不关 loading
+    expect(view.queryByText('First account')).not.toBeInTheDocument();
+    expect(onDataSourceChange).not.toHaveBeenCalled();
+    expect(onLoadingChange).not.toHaveBeenCalledWith(false);
+    expect(view.baseElement.querySelector('.ant-skeleton')).toBeTruthy();
+
+    await act(async () => second.resolve({ data: { name: 'Second account' } }));
+    expect(view.getByText('Second account')).toBeInTheDocument();
+    expect(view.baseElement.querySelector('.ant-skeleton')).toBeNull();
+    expect(onDataSourceChange).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not report the failure of a superseded request', async () => {
+    const first = deferredAccount();
+    const second = deferredAccount();
+    const request = vi.fn((params?: Record<string, unknown>) =>
+      params?.id === 1 ? first.promise : second.promise,
+    );
+    const onRequestError = vi.fn();
+    const renderAccount = (id: number) => (
+      <ProDescriptions
+        params={{ id }}
+        request={request}
+        columns={[{ title: 'Account', dataIndex: 'name' }]}
+        onRequestError={onRequestError}
+      />
+    );
+    const view = render(renderAccount(1));
+    await waitFor(() => expect(request).toHaveBeenCalledTimes(1));
+    view.rerender(renderAccount(2));
+    await waitFor(() => expect(request).toHaveBeenCalledTimes(2));
+
+    await act(async () => first.reject(new Error('stale failure')));
+    expect(onRequestError).not.toHaveBeenCalled();
+    expect(view.baseElement.querySelector('.ant-skeleton')).toBeTruthy();
+
+    await act(async () => second.resolve({ data: { name: 'Second account' } }));
+    expect(view.getByText('Second account')).toBeInTheDocument();
+    expect(onRequestError).not.toHaveBeenCalled();
+  });
+
+  it('clears loading when request is removed during a pending request', async () => {
+    const pending = deferredAccount();
+    const onDataSourceChange = vi.fn();
+    const renderAccount = (withRequest: boolean) => (
+      <ProDescriptions
+        request={withRequest ? () => pending.promise : undefined}
+        dataSource={withRequest ? undefined : { name: 'Local account' }}
+        columns={[{ title: 'Account', dataIndex: 'name' }]}
+        onDataSourceChange={onDataSourceChange}
+      />
+    );
+    const view = render(renderAccount(true));
+    await waitFor(() =>
+      expect(view.baseElement.querySelector('.ant-skeleton')).toBeTruthy(),
+    );
+
+    view.rerender(renderAccount(false));
+    expect(await view.findByText('Local account')).toBeInTheDocument();
+    expect(view.baseElement.querySelector('.ant-skeleton')).toBeNull();
+
+    await act(async () => pending.resolve({ data: { name: 'First account' } }));
+    expect(view.queryByText('First account')).not.toBeInTheDocument();
+    expect(view.getByText('Local account')).toBeInTheDocument();
+    expect(onDataSourceChange).not.toHaveBeenCalled();
   });
 
   it('🥩 test reload by params', async () => {
