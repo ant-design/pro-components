@@ -181,6 +181,27 @@ describe('ProFormList actionRef guards & callbacks (#8939)', () => {
     expect(actions.current!.getList()).toEqual([{ name: 'Alice' }, shared]);
   });
 
+  it('adds a row when the list value is an empty string', async () => {
+    const actions: React.MutableRefObject<
+      FormListActionType<{ name: string }> | undefined
+    > = { current: undefined };
+    const onAfterAdd = vi.fn();
+    render(
+      <ProForm initialValues={{ users: '' }}>
+        <ProFormList name="users" actionRef={actions} onAfterAdd={onAfterAdd}>
+          <ProFormText name="name" />
+        </ProFormList>
+      </ProForm>,
+    );
+
+    await act(async () => {
+      await actions.current!.add({ name: 'Bob' });
+    });
+
+    expect(actions.current!.getList()).toEqual([{ name: 'Bob' }]);
+    expect(onAfterAdd).toHaveBeenCalledWith({ name: 'Bob' }, undefined, 1);
+  });
+
   it('actionRef.add 被 beforeAddRow 拦截时不新增也不触发 onAfterAdd', async () => {
     const actionRef = React.createRef<FormListActionType<any>>();
     const onAfterAdd = vi.fn();

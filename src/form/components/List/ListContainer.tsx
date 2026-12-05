@@ -85,7 +85,9 @@ const ProFormListContainer: React.FC<ProFormListItemProps> = (props) => {
   const wrapperAction = useMemo(() => {
     const wrapAction = { ...action };
     const getRowTokens = () => {
-      const currentValues: unknown[] = getFieldValue(prefixName) ?? [];
+      // 与 Form.List 一致：非数组值（如后端返回的空字符串）按空列表处理。
+      const value = getFieldValue(prefixName);
+      const currentValues: unknown[] = Array.isArray(value) ? value : [];
       const previousTokens = rowTokensRef.current;
       rowTokensRef.current = currentValues.map(
         (_, index) =>
