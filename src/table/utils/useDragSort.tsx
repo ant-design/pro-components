@@ -16,6 +16,7 @@ import {
 import { CSS } from '@dnd-kit/utilities';
 import type {
   GetComponentProps,
+  GetRowKey,
   TableComponents,
 } from '@rc-component/table/es/interface';
 import React, { createContext, useContext, useMemo } from 'react';
@@ -130,13 +131,73 @@ export interface UseDragSortOptions<T> {
   dragSortKey?: string;
   components?: TableComponents<T>;
   onRow?: GetComponentProps<T>;
+  rowKey: PropertyKey | GetRowKey<T>;
   DragHandle: React.FC<any>;
 }
 
 const SortContainer = (p: any) => <tbody {...p} />;
 
-export function useDragSort<T>(props: UseDragSortOptions<T>) {
-  const { dataSource = [], onDragSortEnd, DragHandle, dragSortKey } = props;
+function hasSameFields(source: unknown, copy: Record<string, unknown>) {
+  if (!source || typeof source !== 'object') {
+    return false;
+  }
+  const keys = Object.keys(copy);
+  return (
+    keys.length === Object.keys(source).length &&
+    keys.every((key) => (source as Record<string, unknown>)[key] === copy[key])
+  );
+}
+
+/**
+ * Index of the only item `matches` accepts, or -1 when there is none or more than one.
+ */
+function findUniqueIndex<T>(items: T[], matches: (item: T) => boolean) {
+  const found: number[] = [];
+  for (let index = 0; index < items.length && found.length < 2; index += 1) {
+    if (matches(items[index])) {
+      found.push(index);
+    }
+  }
+  return found.length === 1 ? found[0] : -1;
+}
+
+/**
+ * Finds the position of the record rc-table rendered for a row, or -1 when the row has no
+ * record of its own.
+ *
+ * antd renders a copy of a record while a local filter is active, and a copy of a tree parent
+ * whose children it sorted or filtered. The copy keeps the fields of the original, and with a
+ * field name as rowKey also the key, so a record that is not in dataSource by reference is
+ * looked up by that key. A function rowKey was evaluated with the index inside the current
+ * page and can't be evaluated again for the original, so then the fields are compared instead.
+ * A copy that matches several records can't be told from them, so it is left out as well.
+ */
+function findRecordIndex<T extends Record<PropertyKey, any>>(
+  dataSource: T[],
+  record: unknown,
+  rowKey: PropertyKey | GetRowKey<T>,
+  renderedKey: unknown,
+) {
+  const byReference = dataSource.indexOf(record as T);
+  if (byReference !== -1 || !record || typeof record !== 'object') {
+    return byReference;
+  }
+  const copy = record as Record<string, unknown>;
+  return typeof rowKey === 'function'
+    ? findUniqueIndex(dataSource, (item) => hasSameFields(item, copy))
+    : findUniqueIndex(dataSource, (item) => item?.[rowKey] === renderedKey);
+}
+
+export function useDragSort<T extends Record<PropertyKey, any>>(
+  props: UseDragSortOptions<T>,
+) {
+  const {
+    dataSource = [],
+    onDragSortEnd,
+    DragHandle,
+    dragSortKey,
+    rowKey,
+  } = props;
   // PointerSensor already handles mouse input. Registering MouseSensor as well
   // can activate two sensor lifecycles for the same mouse gesture.
   const sensors = useSensors(useSensor(PointerSensor));
@@ -146,18 +207,22 @@ export function useDragSort<T>(props: UseDragSortOptions<T>) {
   // its horizontal/vertical scroll position (#8342, #8404).
   const handleDragEnd = useRefFunction((event: DragEndEvent) => {
     const { active, over } = event;
-    if (over?.id?.toString() && active.id !== over?.id) {
-      const newData = arrayMove<T>(
-        dataSource || [],
-        parseInt(active.id as string),
-        parseInt(over.id as string),
-      );
-      onDragSortEnd?.(
-        parseInt(active.id as string),
-        parseInt(over.id as string),
-        newData || [],
-      );
+    const from = Number(active.id);
+    const to = Number(over?.id);
+    // arrayMove reads a negative index as one counted from the end
+    const isRecordPosition = (position: number) =>
+      Number.isInteger(position) &&
+      position >= 0 &&
+      position < dataSource.length;
+    if (
+      !over ||
+      active.id === over.id ||
+      !isRecordPosition(from) ||
+      !isRecordPosition(to)
+    ) {
+      return;
     }
+    onDragSortEnd?.(from, to, arrayMove<T>(dataSource || [], from, to) || []);
   });
 
   const DraggableContainer = useRefFunction((p: any) => (
@@ -171,8 +236,19 @@ export function useDragSort<T>(props: UseDragSortOptions<T>) {
 
   const DraggableBodyRow = useRefFunction((p: any) => {
     const { [DRAG_SORT_RECORD]: record, ...restProps } = p;
-    // Locate the rendered record itself; see DRAG_SORT_RECORD.
-    const index = dataSource.indexOf(record).toString();
+    const position = findRecordIndex(
+      dataSource,
+      record,
+      rowKey,
+      restProps['data-row-key'],
+    );
+    // A row without a record of its own, such as a tree child, is neither draggable nor a
+    // drop target. It used to get the sortable id -1, which arrayMove read as the last record.
+    if (position === -1) {
+      return <tr {...restProps} />;
+    }
+    // dnd-kit matches this id against the SortableContext items, which are strings
+    const index = position.toString();
 
     return (
       <SortableRow
@@ -199,10 +275,11 @@ export function useDragSort<T>(props: UseDragSortOptions<T>) {
   }, [dragSortKey, DraggableBodyRow, DraggableContainer, props.components]);
 
   // The record is only picked off by DraggableBodyRow, so it is only handed over while that
-  // row is the one rendering: dragSortKey mounts it unless components.body.row replaces it.
-  const userBody = props.components?.body;
+  // row is the one rc-table renders: it has to survive the merge with components.body, where
+  // the user's row replaces it, even when that row is explicitly undefined.
   const rendersDraggableRow =
-    !!dragSortKey && !(typeof userBody === 'object' && userBody.row);
+    typeof components.body === 'object' &&
+    components.body.row === DraggableBodyRow;
   const mergeOnRow = useRefFunction((record: T, index?: number) => ({
     ...props.onRow?.(record, index),
     [DRAG_SORT_RECORD]: record,
