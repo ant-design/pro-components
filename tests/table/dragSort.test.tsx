@@ -1,6 +1,5 @@
 import { MenuOutlined } from '@ant-design/icons';
 import { DragSortTable } from '@ant-design/pro-components';
-import { DRAG_SORT_AUTO_SCROLL } from '../../src/table/utils/useDragSort';
 import { cleanup, fireEvent, render } from '@testing-library/react';
 import { ConfigProvider } from 'antd';
 import { act } from 'react';
@@ -13,6 +12,7 @@ import {
   it,
   vi,
 } from 'vitest';
+import { DRAG_SORT_AUTO_SCROLL } from '../../src/table/utils/useDragSort';
 import { waitForWaitTime } from '../util';
 
 const height = 20;
