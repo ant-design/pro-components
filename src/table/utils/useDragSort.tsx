@@ -16,6 +16,7 @@ import {
 import { CSS } from '@dnd-kit/utilities';
 import type {
   GetComponentProps,
+  GetRowKey,
   TableComponents,
 } from '@rc-component/table/es/interface';
 import React, { createContext, useContext, useMemo } from 'react';
@@ -130,13 +131,59 @@ export interface UseDragSortOptions<T> {
   dragSortKey?: string;
   components?: TableComponents<T>;
   onRow?: GetComponentProps<T>;
+  rowKey: PropertyKey | GetRowKey<T>;
   DragHandle: React.FC<any>;
 }
 
 const SortContainer = (p: any) => <tbody {...p} />;
 
-export function useDragSort<T>(props: UseDragSortOptions<T>) {
-  const { dataSource = [], onDragSortEnd, DragHandle, dragSortKey } = props;
+function hasSameFields(source: unknown, copy: Record<string, unknown>) {
+  if (!source || typeof source !== 'object') {
+    return false;
+  }
+  const keys = Object.keys(copy);
+  return (
+    keys.length === Object.keys(source).length &&
+    keys.every((key) => (source as Record<string, unknown>)[key] === copy[key])
+  );
+}
+
+/**
+ * Finds the position of the record rc-table rendered for a row.
+ *
+ * antd renders a copy of a record while a local filter is active, and a copy of a tree parent
+ * whose children it sorted or filtered. The copy keeps the fields of the original, and with a
+ * field name as rowKey also the key, so a record that is not in dataSource by reference is
+ * looked up by that key. A function rowKey was evaluated with the index inside the current
+ * page and can't be evaluated again for the original, so then the fields are compared instead.
+ */
+function findRecordIndex<T extends Record<PropertyKey, any>>(
+  dataSource: T[],
+  record: unknown,
+  rowKey: PropertyKey | GetRowKey<T>,
+  renderedKey: unknown,
+) {
+  const byReference = dataSource.indexOf(record as T);
+  if (byReference !== -1 || !record || typeof record !== 'object') {
+    return byReference;
+  }
+  if (typeof rowKey !== 'function') {
+    return dataSource.findIndex((item) => item?.[rowKey] === renderedKey);
+  }
+  const copy = record as Record<string, unknown>;
+  return dataSource.findIndex((item) => hasSameFields(item, copy));
+}
+
+export function useDragSort<T extends Record<PropertyKey, any>>(
+  props: UseDragSortOptions<T>,
+) {
+  const {
+    dataSource = [],
+    onDragSortEnd,
+    DragHandle,
+    dragSortKey,
+    rowKey,
+  } = props;
   // PointerSensor already handles mouse input. Registering MouseSensor as well
   // can activate two sensor lifecycles for the same mouse gesture.
   const sensors = useSensors(useSensor(PointerSensor));
@@ -171,8 +218,13 @@ export function useDragSort<T>(props: UseDragSortOptions<T>) {
 
   const DraggableBodyRow = useRefFunction((p: any) => {
     const { [DRAG_SORT_RECORD]: record, ...restProps } = p;
-    // Locate the rendered record itself; see DRAG_SORT_RECORD.
-    const index = dataSource.indexOf(record).toString();
+    // dnd-kit matches this id against the SortableContext items, which are strings
+    const index = findRecordIndex(
+      dataSource,
+      record,
+      rowKey,
+      restProps['data-row-key'],
+    ).toString();
 
     return (
       <SortableRow
@@ -199,10 +251,11 @@ export function useDragSort<T>(props: UseDragSortOptions<T>) {
   }, [dragSortKey, DraggableBodyRow, DraggableContainer, props.components]);
 
   // The record is only picked off by DraggableBodyRow, so it is only handed over while that
-  // row is the one rendering: dragSortKey mounts it unless components.body.row replaces it.
-  const userBody = props.components?.body;
+  // row is the one rc-table renders: it has to survive the merge with components.body, where
+  // the user's row replaces it, even when that row is explicitly undefined.
   const rendersDraggableRow =
-    !!dragSortKey && !(typeof userBody === 'object' && userBody.row);
+    typeof components.body === 'object' &&
+    components.body.row === DraggableBodyRow;
   const mergeOnRow = useRefFunction((record: T, index?: number) => ({
     ...props.onRow?.(record, index),
     [DRAG_SORT_RECORD]: record,

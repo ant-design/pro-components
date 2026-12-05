@@ -201,6 +201,93 @@ describe('dragSort', () => {
   });
 
   it.each([
+    { name: 'a field name', rowKey: 'key' },
+    { name: 'a function', rowKey: (row: { key: string }) => row.key },
+  ])(
+    '🔥 [dragSort] sorts by the original record while a local filter is active and rowKey is $name',
+    async ({ rowKey }) => {
+      // antd 在本地过滤后渲染的是记录的副本，副本不在 dataSource 里
+      const onDragSortEnd = vi.fn();
+      const dataSource = [
+        { name: 'C', key: 'c' },
+        { name: 'A', key: 'a' },
+        { name: 'B', key: 'b' },
+      ];
+      const { container } = render(
+        <DragSortTable
+          rowKey={rowKey}
+          dragSortKey="sort"
+          columns={[
+            { dataIndex: 'sort', title: 'Sort' },
+            {
+              dataIndex: 'name',
+              title: 'Name',
+              filters: [
+                { text: 'A', value: 'A' },
+                { text: 'B', value: 'B' },
+              ],
+              onFilter: (value, row) => row.name === value,
+              filteredValue: ['A', 'B'],
+            },
+          ]}
+          dataSource={dataSource}
+          onDragSortEnd={onDragSortEnd}
+          search={false}
+          pagination={false}
+          toolBarRender={false}
+        />,
+      );
+      // 过滤后只剩 A、B，它们在 dataSource 里是第 1、2 条
+      expect(
+        Array.from(container.querySelectorAll('tbody tr[data-row-key]')).map(
+          (row) => row.id,
+        ),
+      ).toEqual(['1', '2']);
+
+      await dragRowUp(container, 1);
+
+      expect(onDragSortEnd).toHaveBeenCalledWith(2, 1, [
+        dataSource[0],
+        dataSource[2],
+        dataSource[1],
+      ]);
+    },
+  );
+
+  it('🔥 [dragSort] locates tree parents that antd copies while sorting', () => {
+    const { container } = render(
+      <DragSortTable
+        rowKey="key"
+        dragSortKey="sort"
+        columns={[
+          { dataIndex: 'sort', title: 'Sort' },
+          {
+            dataIndex: 'name',
+            title: 'Name',
+            sorter: (a, b) => a.name.localeCompare(b.name),
+            sortOrder: 'ascend',
+          },
+        ]}
+        dataSource={[
+          { name: 'P2', key: 'p2', children: [{ name: 'c1', key: 'c1' }] },
+          { name: 'P1', key: 'p1', children: [{ name: 'c2', key: 'c2' }] },
+        ]}
+        expandable={{ defaultExpandAllRows: true }}
+        search={false}
+        pagination={false}
+        toolBarRender={false}
+      />,
+    );
+    // antd 排序时会复制带 children 的父记录。排序后 P1 在前，两个父行仍指向 dataSource
+    // 里的第 1、0 条；子行不在 dataSource 顶层，始终不可拖动
+    expect(
+      Array.from(container.querySelectorAll('tbody tr[data-row-key]')).map(
+        (row) => `${row.getAttribute('data-row-key')}:${row.id}`,
+      ),
+    ).toEqual(['p1:1', 'c2:-1', 'p2:0', 'c1:-1']);
+  });
+
+  it.each([
     {
       name: 'without dragSortKey',
       dragSortKey: undefined,
@@ -210,6 +297,11 @@ describe('dragSort', () => {
       name: 'when components.body.row replaces the sortable row',
       dragSortKey: 'sort',
       components: { body: { row: (rowProps: any) => <tr {...rowProps} /> } },
+    },
+    {
+      name: 'when components.body.row is explicitly undefined',
+      dragSortKey: 'sort',
+      components: { body: { row: undefined } },
     },
   ])('keeps the record off the <tr> $name', ({ dragSortKey, components }) => {
     const onRow = vi.fn(
