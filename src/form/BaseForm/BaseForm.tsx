@@ -846,24 +846,23 @@ export function BaseForm<T = Record<string, any>, U = Record<string, any>>(
         ...initialData,
       };
 
-  useEffect(() => {
-    if (!request || !initialData || !formRef.current) return;
+  const applyRecordValues = useRefFunction((values: Record<string, any>) => {
+    const instance = formRef.current;
+    if (!instance?.setFieldsValue) return;
+    // setFieldsValue merges objects recursively. Clear the previous roots first
+    // so omitted nested fields cannot survive a switch to another record.
+    const previousKeys = Object.keys(instance.getFieldsValue(true) || {});
+    if (previousKeys.length) {
+      instance.setFieldsValue(
+        Object.fromEntries(previousKeys.map((key) => [key, undefined])),
+      );
+    }
+    instance.setFieldsValue(values);
+  });
 
-    // An externally supplied FormInstance survives Modal/Drawer destruction.
-    // Clear values from the previous request before applying the new record so
-    // omitted fields cannot leak from one edit session into the next.
-    const previousValues = formRef.current.getFieldsValue?.(true) || {};
-    const clearedValues = Object.keys(previousValues).reduce<
-      Record<string, undefined>
-    >((values, key) => {
-      values[key] = undefined;
-      return values;
-    }, {});
-    formRef.current.setFieldsValue?.({
-      ...clearedValues,
-      ...requestInitialValues,
-    });
-  }, [initialData]);
+  useEffect(() => {
+    if (request && initialData) applyRecordValues(requestInitialValues);
+  }, [initialData, applyRecordValues]);
 
   /**
    * #8834/#9165:antd Form 的 initialValues 只在首次初始化时生效,
@@ -895,19 +894,8 @@ export function BaseForm<T = Record<string, any>, U = Record<string, any>>(
       return;
     }
     prevPropsInitialValuesRef.current = initialValues;
-    if (!formRef.current) return;
-    const previousValues = formRef.current.getFieldsValue?.(true) || {};
-    const clearedValues = Object.keys(previousValues).reduce<
-      Record<string, undefined>
-    >((values, key) => {
-      values[key] = undefined;
-      return values;
-    }, {});
-    formRef.current.setFieldsValue?.({
-      ...clearedValues,
-      ...(initialValues || {}),
-    });
-  }, [formComponentType, initialValues, request]);
+    applyRecordValues(initialValues || {});
+  }, [formComponentType, initialValues, request, applyRecordValues]);
 
   if (request && initialDataLoading) {
     if (loadingRender !== undefined) {
