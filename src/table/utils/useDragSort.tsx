@@ -14,7 +14,7 @@ import {
   verticalListSortingStrategy,
 } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import type { GetRowKey, TableComponents } from '@rc-component/table/es/interface';
+import type { TableComponents } from '@rc-component/table/es/interface';
 import React, { createContext, useContext, useMemo } from 'react';
 import { useRefFunction } from '../../utils';
 
@@ -24,6 +24,14 @@ const SortableItemContextValue = createContext<{
 
 /** Prevent dnd-kit from scrolling the page after a pointer leaves the table. */
 export const DRAG_SORT_AUTO_SCROLL = false;
+
+/**
+ * Prop through which DragSortTable hands `DraggableBodyRow` the record rc-table is rendering.
+ * A rendered row can't always be found in dataSource by its key: rc-table evaluates a
+ * function rowKey with its index inside the current page. The prop is picked off before
+ * the rest of the row props reach the <tr>.
+ */
+export const DRAG_SORT_RECORD = 'data-pro-drag-sort-record';
 
 /**
  * 拖拽排序表格的行，
@@ -118,15 +126,12 @@ export interface UseDragSortOptions<T> {
   ) => Promise<void> | void;
   dragSortKey?: string;
   components?: TableComponents<T>;
-  rowKey: PropertyKey | GetRowKey<T>;
   DragHandle: React.FC<any>;
 }
 
 const SortContainer = (p: any) => <tbody {...p} />;
 
-export function useDragSort<T extends Record<PropertyKey, any>>(
-  props: UseDragSortOptions<T>,
-) {
+export function useDragSort<T>(props: UseDragSortOptions<T>) {
   const { dataSource = [], onDragSortEnd, DragHandle, dragSortKey } = props;
   // PointerSensor already handles mouse input. Registering MouseSensor as well
   // can activate two sensor lifecycles for the same mouse gesture.
@@ -161,15 +166,9 @@ export function useDragSort<T extends Record<PropertyKey, any>>(
   ));
 
   const DraggableBodyRow = useRefFunction((p: any) => {
-    const { ...restProps } = p;
-    const { rowKey } = props;
-    const index = dataSource
-      .findIndex((item, position) => {
-        const key =
-          typeof rowKey === 'function' ? rowKey(item, position) : item[rowKey];
-        return key === restProps['data-row-key'];
-      })
-      .toString();
+    const { [DRAG_SORT_RECORD]: record, ...restProps } = p;
+    // Locate the rendered record itself; see DRAG_SORT_RECORD.
+    const index = dataSource.indexOf(record).toString();
 
     return (
       <SortableRow

@@ -8,7 +8,7 @@ import { useRefFunction } from '../../../utils';
 import ProTable from '../../Table';
 import type { ProTableProps } from '../../typing';
 import { resolveTableViewDefaultDom } from '../../utils';
-import { useDragSort } from '../../utils/useDragSort';
+import { DRAG_SORT_RECORD, useDragSort } from '../../utils/useDragSort';
 import { useStyle } from './style';
 
 export type DragSortProps<T> = {
@@ -34,6 +34,7 @@ function DragSortTable<
 >(props: DragTableProps<T, U, ValueType>) {
   const {
     rowKey,
+    onRow,
     dragSortKey,
     dragSortHandlerRender,
     onDragSortEnd,
@@ -44,7 +45,7 @@ function DragSortTable<
     tableViewRender,
     ...otherProps
   } = props;
-  const { getPrefixCls, table } = useContext(ConfigProvider.ConfigContext);
+  const { getPrefixCls } = useContext(ConfigProvider.ConfigContext);
   const [dataSource, setDataSourceInner] = useControlledState<T[]>(
     () => defaultData || [],
     originDataSource as T[],
@@ -102,13 +103,18 @@ function DragSortTable<
     [otherProps.columns, dragSortKey],
   );
 
+  // Hand the rendered record to DraggableBodyRow; see DRAG_SORT_RECORD.
+  const mergeOnRow = useRefFunction((record: T, index?: number) => ({
+    ...onRow?.(record, index),
+    [DRAG_SORT_RECORD]: record,
+  }));
+
   // 使用自定义hooks获取拖拽相关组件的components集合
   const { components, DndContext } = useDragSort<T>({
     dataSource: dataSource?.slice(),
     dragSortKey,
     onDragSortEnd,
     components: props.components,
-    rowKey: rowKey || table?.rowKey || 'key',
     DragHandle,
   });
 
@@ -120,6 +126,8 @@ function DragSortTable<
       rowKey={rowKey}
       dataSource={dataSource}
       components={components}
+      // Only DraggableBodyRow, which dragSortKey mounts, picks the record off again.
+      onRow={dragSortKey ? mergeOnRow : onRow}
       tableViewRender={(tableProps, defaultDom) => {
         const tableDom =
           tableViewRender?.(tableProps, defaultDom) ??
