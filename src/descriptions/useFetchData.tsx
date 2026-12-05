@@ -1,5 +1,11 @@
 import { useControlledState } from '@rc-component/util';
-import { useCallback, useEffect, useMemo, useRef } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+} from 'react';
 import { useRefFunction } from '../utils';
 
 export type ProDescriptionsRequestResult<T = unknown> = {
@@ -9,6 +15,10 @@ export type ProDescriptionsRequestResult<T = unknown> = {
 
 /** @deprecated 使用 {@link ProDescriptionsRequestResult} */
 export type RequestData<T = unknown> = ProDescriptionsRequestResult<T>;
+
+// SSR 下 useLayoutEffect 不会执行，退回 useEffect
+const useIsomorphicLayoutEffect =
+  typeof window !== 'undefined' ? useLayoutEffect : useEffect;
 
 export type UseProDescriptionsFetchAction<TData> = {
   dataSource: TData | undefined;
@@ -129,14 +139,26 @@ const useFetchData = <
     }
   });
 
+  // params 或 request 有无一旦变化，就在提交阶段让在途请求过期：
+  // 启动新请求的 useEffect 可能晚于旧请求的回调执行，
+  // 这段时间里旧请求不应再发布数据、上报错误或关闭 loading
+  useIsomorphicLayoutEffect(() => {
+    if (!pendingRequest.current) {
+      return;
+    }
+    if (manual || pendingRequest.current.paramsKey !== paramsKey) {
+      pendingRequest.current = undefined;
+      if (manual) {
+        setLoading(false);
+      }
+    }
+  }, [paramsKey, manual, setLoading]);
+
   useEffect(() => {
     if (!manual) {
       fetchList();
-    } else if (pendingRequest.current) {
-      pendingRequest.current = undefined;
-      setLoading(false);
     }
-  }, [paramsKey, manual, fetchList, setLoading]);
+  }, [paramsKey, manual, fetchList]);
 
   return useMemo(
     () => ({
