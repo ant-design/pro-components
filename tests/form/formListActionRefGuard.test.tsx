@@ -127,17 +127,58 @@ describe('ProFormList actionRef guards & callbacks (#8939)', () => {
       { name: 'Bob' },
       { name: 'Carol' },
     ]);
-    const removing = actions.current!.remove([1, 2]);
-    const duplicate = actions.current!.remove([1, 2]);
+    const removing = actions.current!.remove([0, 1, 2]);
+    const duplicate = actions.current!.remove([0, 1, 2]);
     act(() => actions.current!.move(2, 0));
     await act(async () => {
       confirm(true);
       await Promise.all([removing, duplicate]);
     });
 
-    expect(actions.current!.getList()).toEqual([{ name: 'Alice' }]);
+    expect(actions.current!.getList()).toEqual([]);
     expect(onAfterRemove).toHaveBeenCalledTimes(1);
-    expect(onAfterRemove).toHaveBeenCalledWith([1, 2], 1);
+    expect(onAfterRemove).toHaveBeenCalledWith([0, 1, 2], 0);
+  });
+
+  it('does not remove a shared row after the confirmed row is replaced', async () => {
+    const actions: React.MutableRefObject<
+      FormListActionType<{ name: string }> | undefined
+    > = { current: undefined };
+    const formRef = React.createRef<FormInstance>();
+    const shared = { name: 'Bob' };
+    let confirm!: (approved: boolean) => void;
+    const confirmation = new Promise<boolean>((resolve) => {
+      confirm = resolve;
+    });
+    render(
+      <ProForm formRef={formRef}>
+        <ProFormList
+          name="users"
+          actionRef={actions}
+          initialValue={[{ name: 'Alice' }]}
+          actionGuard={{ beforeRemoveRow: () => confirmation }}
+        >
+          <ProFormText name="name" />
+        </ProFormList>
+      </ProForm>,
+    );
+
+    formRef.current!.setFieldValue('users', [
+      { name: 'Alice' },
+      shared,
+      shared,
+    ]);
+    const removing = actions.current!.remove(2);
+    await act(async () => {
+      await Promise.resolve();
+      formRef.current!.setFieldValue(['users', 2], { name: 'Carol' });
+    });
+    await act(async () => {
+      confirm(true);
+      await removing;
+    });
+
+    expect(actions.current!.getList()).toEqual([{ name: 'Alice' }, shared]);
   });
 
   it('actionRef.add 被 beforeAddRow 拦截时不新增也不触发 onAfterAdd', async () => {

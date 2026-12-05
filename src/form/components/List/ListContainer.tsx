@@ -61,6 +61,10 @@ const ProFormListContainer: React.FC<ProFormListItemProps> = (props) => {
   const fieldKeyMap = useRef(new Map<string, string>());
   const { getKey } = useContext(ListContext);
   const { getFieldValue, prefixName = [] } = useContext(FieldContext);
+  const rowTokensRef = useRef<(string | number)[]>(
+    fields.map((field) => field.key),
+  );
+  const nextRowTokenRef = useRef(0);
   const countRef = useRef(fields.length);
   countRef.current = fields.length;
   const [loading, setLoading] = useState(false);
@@ -80,6 +84,24 @@ const ProFormListContainer: React.FC<ProFormListItemProps> = (props) => {
 
   const wrapperAction = useMemo(() => {
     const wrapAction = { ...action };
+    const getRowTokens = () => {
+      const currentValues: unknown[] = getFieldValue(prefixName) ?? [];
+      const previousTokens = rowTokensRef.current;
+      rowTokensRef.current = currentValues.map(
+        (_, index) =>
+          previousTokens[index] ??
+          getKey([...prefixName, index])[0] ??
+          `pro-form-list-${nextRowTokenRef.current++}`,
+      );
+      return rowTokensRef.current;
+    };
+    const addRow: typeof action.add = (defaultValue, insertIndex) => {
+      const tokens = getRowTokens();
+      const token = `pro-form-list-${nextRowTokenRef.current++}`;
+      const insertAt = insertIndex === undefined ? tokens.length : insertIndex;
+      tokens.splice(insertAt, 0, token);
+      action.add(defaultValue, insertIndex);
+    };
     wrapAction.add = (...args) => {
       // 固定可选 insertIndex 的参数槽，确保末尾追加的 count 始终是第三参。
       const normalizedArgs: Parameters<FormListOperation['add']> = [
@@ -90,10 +112,25 @@ const ProFormListContainer: React.FC<ProFormListItemProps> = (props) => {
         normalizedArgs,
         actionGuard?.beforeAddRow,
         countRef,
-        action.add,
+        addRow,
         (count) => count + 1,
         onAfterAdd,
       );
+    };
+    wrapAction.move = (from, to) => {
+      const tokens = getRowTokens();
+      const result = action.move(from, to);
+      if (
+        from !== to &&
+        from >= 0 &&
+        to >= 0 &&
+        from < tokens.length &&
+        to < tokens.length
+      ) {
+        const [token] = tokens.splice(from, 1);
+        tokens.splice(to, 0, token);
+      }
+      return result;
     };
 
     wrapAction.remove = async (index) => {
@@ -101,36 +138,32 @@ const ProFormListContainer: React.FC<ProFormListItemProps> = (props) => {
       if (actionGuard?.beforeRemoveRow) {
         const indexes = Array.isArray(index) ? index : [index];
         const initialValues: unknown[] = getFieldValue(prefixName) ?? [];
-        const keyAt = (i: number) => getKey([...prefixName, i])[0];
+        const initialTokens = getRowTokens();
         const targetIndexes = [...new Set(indexes)].filter(
           (i) => Number.isInteger(i) && i >= 0 && i < initialValues.length,
         );
-        const targetKeys = new Set(
-          targetIndexes.map(keyAt).filter((key) => key !== undefined),
+        const targetTokens = new Set(
+          targetIndexes.map((i) => initialTokens[i]),
         );
-        // 外部 setFieldValue 可能在下一次渲染前新增行，此时用行值引用兜底。
-        const targetValues = targetIndexes
-          .filter((i) => keyAt(i) === undefined)
-          .map((i) => initialValues[i]);
         if (!(await actionGuard.beforeRemoveRow(index, countRef.current))) {
           return false;
         }
 
-        // List operations update these keys even before React renders the new order.
-        const currentValues: unknown[] = getFieldValue(prefixName) ?? [];
-        const pendingValues = [...targetValues];
-        const currentIndexes = currentValues.flatMap((value, i) => {
-          if (targetKeys.has(keyAt(i))) return [i];
-          const valueIndex = pendingValues.indexOf(value);
-          if (valueIndex === -1) return [];
-          pendingValues.splice(valueIndex, 1);
-          return [i];
-        });
+        // 行身份独立于 key 和值引用，移动或补 key 后仍指向原确认行。
+        const currentTokens = getRowTokens();
+        const currentIndexes = currentTokens.flatMap((token, i) =>
+          targetTokens.has(token) ? [i] : [],
+        );
         if (!currentIndexes.length) return false;
         removeIndex = Array.isArray(index) ? currentIndexes : currentIndexes[0];
       }
 
+      const removeIndexes = new Set(
+        Array.isArray(removeIndex) ? removeIndex : [removeIndex],
+      );
+      const tokens = getRowTokens();
       const result = action.remove(removeIndex);
+      rowTokensRef.current = tokens.filter((_, i) => !removeIndexes.has(i));
       countRef.current = (getFieldValue(prefixName) ?? []).length;
       onAfterRemove?.(index, countRef.current);
       return result;
