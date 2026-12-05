@@ -17,6 +17,7 @@ import { ProFormListItem } from './ListItem';
  * 用 guard 函数包装 action 方法：
  * - 有 guard 时先执行 guard，返回 true 才执行 action 并触发回调
  * - 无 guard 时直接执行 action 并触发回调
+ * - guard 与回调拿到的都是当前列表的实际行数，不基于上一次渲染推算
  */
 async function wrapWithGuard<TArgs extends any[]>(
   args: TArgs,
@@ -24,17 +25,17 @@ async function wrapWithGuard<TArgs extends any[]>(
     ((...params: [...TArgs, number]) => boolean | Promise<boolean>) | undefined,
   countRef: React.MutableRefObject<number>,
   doAction: (...args: TArgs) => any,
-  getNextCount: (count: number, args: TArgs) => number,
+  getCount: () => number,
   afterCallback?: (...params: [...TArgs, number]) => void,
 ): Promise<any> {
+  countRef.current = getCount();
   if (guard) {
     const success = await guard(...args, countRef.current);
     if (!success) return false;
   }
-  const count = getNextCount(countRef.current, args);
   const res = doAction(...args);
-  countRef.current = count;
-  afterCallback?.(...args, count);
+  countRef.current = getCount();
+  afterCallback?.(...args, countRef.current);
   return res;
 }
 
@@ -129,7 +130,7 @@ const ProFormListContainer: React.FC<ProFormListItemProps> = (props) => {
         actionGuard?.beforeAddRow,
         countRef,
         addRow,
-        (count) => count + 1,
+        () => getListValue().length,
         onAfterAdd,
       );
     };
@@ -155,6 +156,7 @@ const ProFormListContainer: React.FC<ProFormListItemProps> = (props) => {
       if (actionGuard?.beforeRemoveRow) {
         const indexes = Array.isArray(index) ? index : [index];
         const initialTokens = getRowTokens();
+        countRef.current = initialTokens.length;
         const targetIndexes = [...new Set(indexes)].filter(
           (i) => Number.isInteger(i) && i >= 0 && i < initialTokens.length,
         );

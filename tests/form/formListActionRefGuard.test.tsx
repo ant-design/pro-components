@@ -261,6 +261,45 @@ describe('ProFormList actionRef guards & callbacks (#8939)', () => {
     },
   );
 
+  it('recounts rows when adding right after a non-array value is set', async () => {
+    const actions: React.MutableRefObject<
+      FormListActionType<{ name: string }> | undefined
+    > = { current: undefined };
+    const formRef = React.createRef<FormInstance>();
+    const onAfterAdd = vi.fn();
+    const beforeAddRow = vi.fn(async () => true);
+    render(
+      <ProForm formRef={formRef}>
+        <ProFormList
+          name="users"
+          actionRef={actions}
+          initialValue={[{ name: 'Alice' }, { name: 'Bob' }]}
+          onAfterAdd={onAfterAdd}
+          actionGuard={{ beforeAddRow }}
+        >
+          <ProFormText name="name" />
+        </ProFormList>
+      </ProForm>,
+    );
+
+    formRef.current!.setFieldValue('users', 'abc');
+    await act(async () => {
+      await actions.current!.add({ name: 'Carol' });
+    });
+
+    expect(actions.current!.getList()).toEqual([{ name: 'Carol' }]);
+    expect(beforeAddRow).toHaveBeenLastCalledWith(
+      { name: 'Carol' },
+      undefined,
+      0,
+    );
+    expect(onAfterAdd).toHaveBeenLastCalledWith(
+      { name: 'Carol' },
+      undefined,
+      1,
+    );
+  });
+
   it('actionRef.add 被 beforeAddRow 拦截时不新增也不触发 onAfterAdd', async () => {
     const actionRef = React.createRef<FormListActionType<any>>();
     const onAfterAdd = vi.fn();
