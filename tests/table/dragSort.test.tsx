@@ -2,6 +2,7 @@ import { MenuOutlined } from '@ant-design/icons';
 import { DragSortTable } from '@ant-design/pro-components';
 import { cleanup, fireEvent, render } from '@testing-library/react';
 import { ConfigProvider } from 'antd';
+import type { HTMLAttributes } from 'react';
 import { act } from 'react';
 import {
   afterAll,
@@ -197,6 +198,46 @@ describe('dragSort', () => {
       dataSource[3],
       dataSource[2],
     ]);
+  });
+
+  it.each([
+    {
+      name: 'without dragSortKey',
+      dragSortKey: undefined,
+      components: undefined,
+    },
+    {
+      name: 'when components.body.row replaces the sortable row',
+      dragSortKey: 'sort',
+      components: { body: { row: (rowProps: any) => <tr {...rowProps} /> } },
+    },
+  ])('keeps the record off the <tr> $name', ({ dragSortKey, components }) => {
+    const onRow = vi.fn(
+      (record: { name: string }): HTMLAttributes<HTMLElement> => ({
+        title: record.name,
+      }),
+    );
+    const { container } = render(
+      <DragSortTable
+        dragSortKey={dragSortKey}
+        components={components}
+        onRow={onRow}
+        rowKey="name"
+        columns={[
+          { dataIndex: 'sort', title: 'Sort' },
+          { dataIndex: 'name', title: 'Name' },
+        ]}
+        dataSource={[{ name: 'kiner' }]}
+        search={false}
+        pagination={false}
+        toolBarRender={false}
+      />,
+    );
+    expect(onRow).toHaveBeenCalledWith({ name: 'kiner' }, 0);
+    expect(container.querySelector('tbody tr[title="kiner"]')).toBeTruthy();
+    expect(
+      container.querySelector('tbody [data-pro-drag-sort-record]'),
+    ).toBeNull();
   });
 
   it('🔥 [dragSort] render drag sort default handle by dragSortKey', async () => {
