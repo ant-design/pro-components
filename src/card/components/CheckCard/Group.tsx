@@ -363,7 +363,10 @@ const CheckCardGroup: React.FC<CheckCardGroupProps> = (props) => {
         CheckCardValueType[] | CheckCardValueType;
 
       const renderOptions = (list: CheckCardOptionType[]) => {
-        return list.map((option, index) => {
+        // Numbered among the options that fall back to their position, so that inserting an
+        // option with a key of its own before them does not change their key.
+        let position = 0;
+        return list.map((option) => {
           // The title fallback has its own prefix so it can not collide with a value key
           // such as `number-1`. A title that is not a string or number (a React node, or
           // none at all) has no stable string form, so those fall back to their position
@@ -374,7 +377,7 @@ const CheckCardGroup: React.FC<CheckCardGroupProps> = (props) => {
               : typeof option.title === 'string' ||
                   typeof option.title === 'number'
                 ? `title-${typeof option.title}-${String(option.title)}`
-                : index;
+                : position++;
           if (option.children && option.children.length > 0) {
             return (
               <SubCheckCardGroup

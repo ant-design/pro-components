@@ -487,4 +487,48 @@ describe('CheckCard', () => {
       }
     },
   );
+
+  it('should keep sub-groups keyed by position collapsed when an option is inserted before them', () => {
+    // `value` is required by the type, but a group without one is accepted at runtime
+    type GroupOption = NonNullable<
+      ComponentProps<typeof CheckCard.Group>['options']
+    >[number];
+    const groupA = {
+      title: <span>Group A</span>,
+      children: [{ title: 'Child A', value: 'a' }],
+    } as unknown as GroupOption;
+    const groupB = {
+      title: <span>Group B</span>,
+      children: [{ title: 'Child B', value: 'b' }],
+    } as unknown as GroupOption;
+    const valuedGroup = {
+      title: 'Group with value',
+      value: 'valued',
+      children: [{ title: 'Child C', value: 'c' }],
+    };
+    const groupTitle = '.ant-pro-checkcard-group-sub-check-card-title';
+    const groupPanel = '.ant-pro-checkcard-group-sub-check-card-panel';
+
+    const { container, rerender } = render(
+      <CheckCard.Group options={[groupA, groupB]} />,
+    );
+    const isCollapsed = () =>
+      Array.from(container.querySelectorAll(groupPanel)).map((el) =>
+        el.classList.contains(`${groupPanel.slice(1)}-collapse`),
+      );
+
+    act(() => {
+      container.querySelectorAll<HTMLDivElement>(groupTitle)[1]?.click();
+    });
+    expect(isCollapsed()).toEqual([false, true]);
+
+    rerender(<CheckCard.Group options={[valuedGroup, groupA, groupB]} />);
+
+    // each group keeps its own state: the inserted option has a key of its own
+    const groupTitles = Array.from(container.querySelectorAll(groupTitle)).map(
+      (el) => el.textContent,
+    );
+    expect(groupTitles).toEqual(['Group with value', 'Group A', 'Group B']);
+    expect(isCollapsed()).toEqual([false, false, true]);
+  });
 });
