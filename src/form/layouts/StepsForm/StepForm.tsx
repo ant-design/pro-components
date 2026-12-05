@@ -66,25 +66,22 @@ function StepForm<T = Record<string, any>>(stepNativeProps: StepFormProps<T>) {
       // submit 会校验整个 store，隐藏步骤的必填项会阻塞当前步提交
       skipFieldRules={context ? context.current !== (step ?? 0) : false}
       onFinish={async (values) => {
-        if (restProps.name) {
-          context?.onFormFinish(restProps.name, values);
-        }
+        let canAdvance = true;
         if (onFinish) {
           context?.setLoading(true);
           try {
-            // 如果报错，直接抛出
-            const success = await onFinish?.(values);
-
-            if (success) {
-              context?.next();
-            }
+            const result = await onFinish(values);
+            if (result === false) return;
+            canAdvance = !!result;
           } finally {
             context?.setLoading(false);
           }
-          return;
         }
 
-        if (!context?.lastStep) context?.next();
+        if (restProps.name) {
+          await context?.onFormFinish(restProps.name, values);
+        }
+        if (!context?.lastStep && canAdvance) context?.next();
       }}
       onInit={(_, form) => {
         formRef.current = form;
