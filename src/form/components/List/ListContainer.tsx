@@ -1,7 +1,7 @@
 import { PlusOutlined } from '@ant-design/icons';
 import { FieldContext, ListContext } from '@rc-component/form';
 import { omit } from '@rc-component/util';
-import { Button } from 'antd';
+import { Button, Form } from 'antd';
 import type { FormListOperation } from 'antd/lib/form/FormList';
 import { clsx } from 'clsx';
 import type { CSSProperties } from 'react';
@@ -61,6 +61,7 @@ const ProFormListContainer: React.FC<ProFormListItemProps> = (props) => {
   const fieldKeyMap = useRef(new Map<string, string>());
   const { getKey } = useContext(ListContext);
   const { getFieldValue, prefixName = [] } = useContext(FieldContext);
+  const formInstance = Form.useFormInstance();
   const rowTokensRef = useRef<(string | number)[]>(
     fields.map((field) => field.key),
   );
@@ -84,10 +85,22 @@ const ProFormListContainer: React.FC<ProFormListItemProps> = (props) => {
 
   const wrapperAction = useMemo(() => {
     const wrapAction = { ...action };
-    const getRowTokens = () => {
-      // 与 Form.List 一致：非数组值（如后端返回的空字符串）按空列表处理。
+    // 与 Form.List 一致：非数组值（如后端返回的空字符串）按空列表处理。
+    const getListValue = (): unknown[] => {
       const value = getFieldValue(prefixName);
-      const currentValues: unknown[] = Array.isArray(value) ? value : [];
+      return Array.isArray(value) ? value : [];
+    };
+    // falsy 值由 Form.List 自行按空列表处理；其余非数组值先写回为空数组，
+    // 避免底层把字符串展开成单字符或抛出 TypeError。
+    const normalizeListValue = () => {
+      const value = getFieldValue(prefixName);
+      if (value && !Array.isArray(value)) {
+        formInstance.setFieldValue(prefixName, []);
+      }
+      return getListValue();
+    };
+    const getRowTokens = () => {
+      const currentValues = getListValue();
       const previousTokens = rowTokensRef.current;
       rowTokensRef.current = currentValues.map(
         (_, index) =>
@@ -98,6 +111,7 @@ const ProFormListContainer: React.FC<ProFormListItemProps> = (props) => {
       return rowTokensRef.current;
     };
     const addRow: typeof action.add = (defaultValue, insertIndex) => {
+      normalizeListValue();
       const tokens = getRowTokens();
       const token = `pro-form-list-${nextRowTokenRef.current++}`;
       const insertAt = insertIndex === undefined ? tokens.length : insertIndex;
@@ -120,6 +134,7 @@ const ProFormListContainer: React.FC<ProFormListItemProps> = (props) => {
       );
     };
     wrapAction.move = (from, to) => {
+      normalizeListValue();
       const tokens = getRowTokens();
       const result = action.move(from, to);
       if (
@@ -139,10 +154,9 @@ const ProFormListContainer: React.FC<ProFormListItemProps> = (props) => {
       let removeIndex = index;
       if (actionGuard?.beforeRemoveRow) {
         const indexes = Array.isArray(index) ? index : [index];
-        const initialValues: unknown[] = getFieldValue(prefixName) ?? [];
         const initialTokens = getRowTokens();
         const targetIndexes = [...new Set(indexes)].filter(
-          (i) => Number.isInteger(i) && i >= 0 && i < initialValues.length,
+          (i) => Number.isInteger(i) && i >= 0 && i < initialTokens.length,
         );
         const targetTokens = new Set(
           targetIndexes.map((i) => initialTokens[i]),
@@ -163,10 +177,11 @@ const ProFormListContainer: React.FC<ProFormListItemProps> = (props) => {
       const removeIndexes = new Set(
         Array.isArray(removeIndex) ? removeIndex : [removeIndex],
       );
+      normalizeListValue();
       const tokens = getRowTokens();
       const result = action.remove(removeIndex);
       rowTokensRef.current = tokens.filter((_, i) => !removeIndexes.has(i));
-      countRef.current = (getFieldValue(prefixName) ?? []).length;
+      countRef.current = getListValue().length;
       onAfterRemove?.(index, countRef.current);
       return result;
     };
@@ -189,6 +204,7 @@ const ProFormListContainer: React.FC<ProFormListItemProps> = (props) => {
     actionGuard?.beforeAddRow,
     actionGuard?.beforeRemoveRow,
     getKey,
+    formInstance,
     getFieldValue,
     prefixName,
     onAfterAdd,

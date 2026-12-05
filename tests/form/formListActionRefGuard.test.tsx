@@ -202,6 +202,65 @@ describe('ProFormList actionRef guards & callbacks (#8939)', () => {
     expect(onAfterAdd).toHaveBeenCalledWith({ name: 'Bob' }, undefined, 1);
   });
 
+  it('counts a non-array list value as zero rows', async () => {
+    const actions: React.MutableRefObject<
+      FormListActionType<{ name: string }> | undefined
+    > = { current: undefined };
+    const formRef = React.createRef<FormInstance>();
+    const onAfterRemove = vi.fn();
+    const beforeAddRow = vi.fn(async () => true);
+    render(
+      <ProForm formRef={formRef}>
+        <ProFormList
+          name="users"
+          actionRef={actions}
+          onAfterRemove={onAfterRemove}
+          actionGuard={{ beforeAddRow }}
+        >
+          <ProFormText name="name" />
+        </ProFormList>
+      </ProForm>,
+    );
+
+    formRef.current!.setFieldValue('users', 'abc');
+    await act(async () => {
+      await actions.current!.remove([]);
+    });
+    expect(onAfterRemove).toHaveBeenLastCalledWith([], 0);
+
+    await act(async () => {
+      await actions.current!.add({ name: 'Bob' }, 0);
+    });
+    expect(beforeAddRow).toHaveBeenLastCalledWith({ name: 'Bob' }, 0, 0);
+  });
+
+  it.each(['abc', 1])(
+    'treats the list value %s as an empty list',
+    async (value) => {
+      const actions: React.MutableRefObject<
+        FormListActionType<{ name: string }> | undefined
+      > = { current: undefined };
+      const formRef = React.createRef<FormInstance>();
+      render(
+        <ProForm formRef={formRef}>
+          <ProFormList name="users" actionRef={actions}>
+            <ProFormText name="name" />
+          </ProFormList>
+        </ProForm>,
+      );
+
+      formRef.current!.setFieldValue('users', value);
+
+      act(() => actions.current!.move(0, 1));
+      expect(actions.current!.getList()).toEqual([]);
+
+      await act(async () => {
+        await actions.current!.add({ name: 'Bob' }, 0);
+      });
+      expect(actions.current!.getList()).toEqual([{ name: 'Bob' }]);
+    },
+  );
+
   it('actionRef.add 被 beforeAddRow 拦截时不新增也不触发 onAfterAdd', async () => {
     const actionRef = React.createRef<FormListActionType<any>>();
     const onAfterAdd = vi.fn();
