@@ -14,7 +14,10 @@ import {
   verticalListSortingStrategy,
 } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import type { TableComponents } from '@rc-component/table/es/interface';
+import type {
+  GetComponentProps,
+  TableComponents,
+} from '@rc-component/table/es/interface';
 import React, { createContext, useContext, useMemo } from 'react';
 import { useRefFunction } from '../../utils';
 
@@ -24,6 +27,14 @@ const SortableItemContextValue = createContext<{
 
 /** Prevent dnd-kit from scrolling the page after a pointer leaves the table. */
 export const DRAG_SORT_AUTO_SCROLL = false;
+
+/**
+ * Prop through which useDragSort hands `DraggableBodyRow` the record rc-table is rendering.
+ * A rendered row can't always be found in dataSource by its key: rc-table evaluates a
+ * function rowKey with its index inside the current page. The prop is picked off before
+ * the rest of the row props reach the <tr>.
+ */
+export const DRAG_SORT_RECORD = 'data-pro-drag-sort-record';
 
 /**
  * 拖拽排序表格的行，
@@ -118,7 +129,7 @@ export interface UseDragSortOptions<T> {
   ) => Promise<void> | void;
   dragSortKey?: string;
   components?: TableComponents<T>;
-  rowKey: any;
+  onRow?: GetComponentProps<T>;
   DragHandle: React.FC<any>;
 }
 
@@ -159,14 +170,9 @@ export function useDragSort<T>(props: UseDragSortOptions<T>) {
   ));
 
   const DraggableBodyRow = useRefFunction((p: any) => {
-    const { ...restProps } = p;
-    // function findIndex base on Table rowKey props and should always be a right array index
-    const index = dataSource
-      .findIndex(
-        (item: any) =>
-          item[props.rowKey ?? 'index'] === restProps['data-row-key'],
-      )
-      ?.toString();
+    const { [DRAG_SORT_RECORD]: record, ...restProps } = p;
+    // Locate the rendered record itself; see DRAG_SORT_RECORD.
+    const index = dataSource.indexOf(record).toString();
 
     return (
       <SortableRow
@@ -192,6 +198,16 @@ export function useDragSort<T>(props: UseDragSortOptions<T>) {
     };
   }, [dragSortKey, DraggableBodyRow, DraggableContainer, props.components]);
 
+  // The record is only picked off by DraggableBodyRow, so it is only handed over while that
+  // row is the one rendering: dragSortKey mounts it unless components.body.row replaces it.
+  const userBody = props.components?.body;
+  const rendersDraggableRow =
+    !!dragSortKey && !(typeof userBody === 'object' && userBody.row);
+  const mergeOnRow = useRefFunction((record: T, index?: number) => ({
+    ...props.onRow?.(record, index),
+    [DRAG_SORT_RECORD]: record,
+  }));
+
   const memoDndContext = useMemo(
     () => (contextProps: any) => {
       return (
@@ -212,5 +228,6 @@ export function useDragSort<T>(props: UseDragSortOptions<T>) {
   return {
     DndContext: memoDndContext,
     components,
+    onRow: rendersDraggableRow ? mergeOnRow : props.onRow,
   };
 }

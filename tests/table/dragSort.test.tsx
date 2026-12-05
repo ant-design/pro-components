@@ -1,7 +1,8 @@
 import { MenuOutlined } from '@ant-design/icons';
 import { DragSortTable } from '@ant-design/pro-components';
-import { DRAG_SORT_AUTO_SCROLL } from '../../src/table/utils/useDragSort';
 import { cleanup, fireEvent, render } from '@testing-library/react';
+import { ConfigProvider } from 'antd';
+import type { HTMLAttributes } from 'react';
 import { act } from 'react';
 import {
   afterAll,
@@ -12,25 +13,8 @@ import {
   it,
   vi,
 } from 'vitest';
+import { DRAG_SORT_AUTO_SCROLL } from '../../src/table/utils/useDragSort';
 import { waitForWaitTime } from '../util';
-
-async function dragAndDrop(cell: Element) {
-  fireEvent.mouseDown(cell);
-  await waitForWaitTime(200);
-  fireEvent.mouseMove(cell, {
-    clientX: 100,
-    clientY: 100,
-  });
-  await waitForWaitTime(200);
-  fireEvent.mouseMove(cell, {
-    clientX: 100,
-    clientY: 10,
-  });
-  await waitForWaitTime(200);
-  fireEvent.mouseUp(cell);
-  fireEvent.mouseLeave(cell);
-  await waitForWaitTime(200);
-}
 
 const height = 20;
 const width = 100;
@@ -50,6 +34,40 @@ const mockGetBoundingClientRect = (element: any, index: number) =>
     x: 0,
     y: index * height,
   }));
+
+/**
+ * Drag the row that owns the `handleIndex`-th drag handle up by one row.
+ * PointerSensor only reacts to pointer events and listens for move / up on the document.
+ * Collision detection measures the rows (`tr`) rather than the handles.
+ */
+async function dragRowUp(container: HTMLElement, handleIndex: number) {
+  container
+    .querySelectorAll('tbody tr[data-row-key]')
+    .forEach((row, index) => mockGetBoundingClientRect(row, index));
+  const handle = container.querySelectorAll('.ant-pro-table-drag-icon')[
+    handleIndex
+  ];
+  const init = {
+    button: 0,
+    clientX: 100,
+    clientY: 100,
+    isPrimary: true,
+    pointerId: 1,
+    pointerType: 'mouse',
+  };
+  const target = { ...init, clientY: 100 - height * 0.75 };
+  const steps = [
+    () => fireEvent.pointerDown(handle, init),
+    () => fireEvent.pointerMove(document, target),
+    () => fireEvent.pointerUp(document, target),
+  ];
+  for (const fire of steps) {
+    await act(async () => {
+      fire();
+      await waitForWaitTime(100);
+    });
+  }
+}
 
 afterEach(() => {
   cleanup();
@@ -93,8 +111,137 @@ describe('dragSort', () => {
     );
   });
 
+  const rows = [
+    { key: 'A', code: 'order-1', order: { id: 'first' } },
+    { key: 'B', code: 'order-2', order: { id: 'second' } },
+  ];
+  const orderKey = (row: (typeof rows)[number]) => row.order.id;
+  it.each([
+    { name: 'functional', rowKey: orderKey, keys: ['first', 'second'] },
+    { name: 'configured', configKey: 'code', keys: ['order-1', 'order-2'] },
+    { name: 'default', keys: ['A', 'B'] },
+  ])(
+    'maps $name row keys to their sortable positions',
+    ({ rowKey, configKey, keys }) => {
+      const { container } = render(
+        <ConfigProvider table={{ rowKey: configKey }}>
+          <DragSortTable
+            rowKey={rowKey}
+            dragSortKey="sort"
+            columns={[{ dataIndex: 'sort', title: 'Sort' }]}
+            dataSource={rows}
+            search={false}
+            pagination={false}
+            toolBarRender={false}
+          />
+        </ConfigProvider>,
+      );
+      const tableRows = Array.from(
+        container.querySelectorAll('tbody tr[data-row-key]'),
+      );
+      expect(tableRows.map((row) => row.getAttribute('data-row-key'))).toEqual(
+        keys,
+      );
+      expect(tableRows.map((row) => row.id)).toEqual(['0', '1']);
+    },
+  );
+
+  it('🔥 [dragSort] sorts by record when rowKey is a function', async () => {
+    const onDragSortEnd = vi.fn();
+    const { container } = render(
+      <DragSortTable
+        rowKey={orderKey}
+        dragSortKey="sort"
+        columns={[{ dataIndex: 'sort', title: 'Sort' }]}
+        dataSource={rows}
+        onDragSortEnd={onDragSortEnd}
+        search={false}
+        pagination={false}
+        toolBarRender={false}
+      />,
+    );
+
+    await dragRowUp(container, 1);
+
+    expect(onDragSortEnd).toHaveBeenCalledWith(1, 0, [rows[1], rows[0]]);
+  });
+
+  it('🐛 [dragSort] moves the dragged records when rowKey reads the index', async () => {
+    // rc-table 调用函数式 rowKey 时传入的是当前页内的下标：第 2 页的 C、D 与第 1 页的
+    // A、B 得到相同的 key，按 key 反查会移动成 A、B
+    const onDragSortEnd = vi.fn();
+    const dataSource = ['A', 'B', 'C', 'D'].map((name) => ({ name }));
+    const { container } = render(
+      <DragSortTable
+        rowKey={(_row: (typeof dataSource)[number], index?: number) =>
+          `row-${index}`
+        }
+        dragSortKey="sort"
+        columns={[{ dataIndex: 'sort', title: 'Sort' }]}
+        dataSource={dataSource}
+        pagination={{ defaultCurrent: 2, defaultPageSize: 2 }}
+        onDragSortEnd={onDragSortEnd}
+        search={false}
+        toolBarRender={false}
+      />,
+    );
+    // 第 2 页只渲染 C、D
+    expect(container.querySelectorAll('tbody tr[data-row-key]')).toHaveLength(
+      2,
+    );
+
+    await dragRowUp(container, 1);
+
+    expect(onDragSortEnd).toHaveBeenCalledWith(3, 2, [
+      dataSource[0],
+      dataSource[1],
+      dataSource[3],
+      dataSource[2],
+    ]);
+  });
+
+  it.each([
+    {
+      name: 'without dragSortKey',
+      dragSortKey: undefined,
+      components: undefined,
+    },
+    {
+      name: 'when components.body.row replaces the sortable row',
+      dragSortKey: 'sort',
+      components: { body: { row: (rowProps: any) => <tr {...rowProps} /> } },
+    },
+  ])('keeps the record off the <tr> $name', ({ dragSortKey, components }) => {
+    const onRow = vi.fn(
+      (record: { name: string }): HTMLAttributes<HTMLElement> => ({
+        title: record.name,
+      }),
+    );
+    const { container } = render(
+      <DragSortTable
+        dragSortKey={dragSortKey}
+        components={components}
+        onRow={onRow}
+        rowKey="name"
+        columns={[
+          { dataIndex: 'sort', title: 'Sort' },
+          { dataIndex: 'name', title: 'Name' },
+        ]}
+        dataSource={[{ name: 'kiner' }]}
+        search={false}
+        pagination={false}
+        toolBarRender={false}
+      />,
+    );
+    expect(onRow).toHaveBeenCalledWith({ name: 'kiner' }, 0);
+    expect(container.querySelector('tbody tr[title="kiner"]')).toBeTruthy();
+    expect(
+      container.querySelector('tbody [data-pro-drag-sort-record]'),
+    ).toBeNull();
+  });
+
   it('🔥 [dragSort] render drag sort default handle by dragSortKey', async () => {
-    const onDragSortEndFn = vi.fn();
+    const onDragSortEnd = vi.fn();
     type DataSourceItemStruct = {
       id: string;
       name: string;
@@ -129,37 +276,14 @@ describe('dragSort', () => {
             dataIndex: 'name',
           },
         ]}
-        onDragSortEnd={(data) => {
-          //@ts-ignore
-          onDragSortEndFn(data[0].name);
-          console.log(data);
-        }}
+        onDragSortEnd={onDragSortEnd}
         rowKey="id"
         dragSortKey="sort"
       />,
     );
 
-    const draggables = container.querySelectorAll(
-      '[aria-roledescription="sortable"]',
-    );
-
-    draggables.forEach((draggable, index) => {
-      mockGetBoundingClientRect(draggable, index);
-    });
-
-    container
-      .querySelectorAll('.ant-pro-table-drag-icon')
-      .forEach((dragHandle, index) => {
-        mockGetBoundingClientRect(dragHandle, index);
-      });
-
-    const dragHandle = container.querySelectorAll(
-      '.ant-pro-table-drag-icon',
-    )[1];
-
-    await act(() => {
-      return dragAndDrop(dragHandle);
-    });
+    // 把第二行拖到第一行上方
+    await dragRowUp(container, 1);
 
     // 默认拖动手柄应在第一列（dragSortKey="sort"）渲染
     // 验证 sortable 容器存在
@@ -175,6 +299,11 @@ describe('dragSort', () => {
     expect(
       firstRowFirstCell?.querySelector('.ant-pro-table-drag-icon'),
     ).toBeTruthy();
+    // 回调收到重排后的数据
+    expect(onDragSortEnd).toHaveBeenCalledWith(1, 0, [
+      { id: '2', name: 'WenHui Tang' },
+      { id: '1', name: 'kiner' },
+    ]);
   });
 
   it('🔥 [dragSort] render drag sort custom handle by dragSortHandlerRender', async () => {

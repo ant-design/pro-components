@@ -34,6 +34,7 @@ function DragSortTable<
 >(props: DragTableProps<T, U, ValueType>) {
   const {
     rowKey,
+    onRow,
     dragSortKey,
     dragSortHandlerRender,
     onDragSortEnd,
@@ -76,8 +77,12 @@ function DragSortTable<
   const DragHandle = useMemo(() => {
     const dragHandlePrefixCls = getPrefixCls('pro-table-drag-icon');
     return function DragHandleInner(dragHandleProps: any) {
-      const { rowData: _rowData, index: _index, className, ...rest } =
-        dragHandleProps;
+      const {
+        rowData: _rowData,
+        index: _index,
+        className,
+        ...rest
+      } = dragHandleProps;
       const defaultDom = (
         <HolderOutlined
           {...rest}
@@ -85,7 +90,10 @@ function DragSortTable<
         />
       );
       const handel = dragSortHandlerRender
-        ? dragSortHandlerRender(dragHandleProps?.rowData, dragHandleProps?.index)
+        ? dragSortHandlerRender(
+            dragHandleProps?.rowData,
+            dragHandleProps?.index,
+          )
         : defaultDom;
       return <div {...rest}>{handel}</div>;
     };
@@ -103,12 +111,16 @@ function DragSortTable<
   );
 
   // 使用自定义hooks获取拖拽相关组件的components集合
-  const { components, DndContext } = useDragSort<T>({
+  const {
+    components,
+    DndContext,
+    onRow: mergedOnRow,
+  } = useDragSort<T>({
     dataSource: dataSource?.slice(),
     dragSortKey,
     onDragSortEnd,
     components: props.components,
-    rowKey,
+    onRow,
     DragHandle,
   });
 
@@ -120,6 +132,7 @@ function DragSortTable<
       rowKey={rowKey}
       dataSource={dataSource}
       components={components}
+      onRow={mergedOnRow}
       tableViewRender={(tableProps, defaultDom) => {
         const tableDom =
           tableViewRender?.(tableProps, defaultDom) ??
