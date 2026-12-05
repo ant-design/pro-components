@@ -28,7 +28,8 @@ export default {
   'app.setting.sidemenu': 'تخطيط القائمة الجانبية',
   'app.setting.topmenu': 'تخطيط القائمة العلوية',
   'app.setting.mixmenu': 'تخطيط القائمة المختلطة',
-  'app.setting.splitMenus': 'توزيع عناصر التنقل بين القائمتين العلوية والجانبية',
+  'app.setting.splitMenus':
+    'توزيع عناصر التنقل بين القائمتين العلوية والجانبية',
   'app.setting.fixedheader': 'تثبيت الرأس',
   'app.setting.fixedsidebar': 'تثبيت الشريط الجانبي',
   'app.setting.fixedsidebar.hint': 'يعمل مع تخطيط القائمة الجانبية',
