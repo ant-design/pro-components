@@ -244,11 +244,13 @@ const InternalFormItemFunction: React.FC<InternalProps & FormItemProps> = ({
   name,
   children,
   popoverProps,
+  className,
   ...rest
 }) => {
   // 与 antd Form.Item 一致：trigger 默认 onChange，validateTrigger 可以继承 Form 的配置。
   // 只有这些事件会被 Form.Item 注入到子元素上，也只需要串联这些。
   const { validateTrigger: contextValidateTrigger } = useContext(FieldContext);
+  const { getPrefixCls } = useContext(ConfigProvider.ConfigContext);
   const mergedValidateTrigger =
     rest.validateTrigger ?? contextValidateTrigger;
   const eventNames = Array.from(
@@ -264,10 +266,14 @@ const InternalFormItemFunction: React.FC<InternalProps & FormItemProps> = ({
       rules={rules}
       hasFeedback={false}
       // help="" 占位：popover 模式下原生 explain 只渲染空内容，错误由气泡接管；
-      // 同时 additionalDom 常驻，校验出现/消失时高度稳定（#9709/#8942）
+      // 同时 additionalDom 常驻，校验出现/消失时高度稳定（#9709/#8942）。
+      // 副作用：antd 会把该项视为「有提示」，追加 margin-offset 去抵消 form-item
+      // 自身的 margin-bottom，单元格因此比无 rules 的列高 5px；类名
+      // pro-form-item-error-popover 配合 style.ts 把这层抵消隐藏掉。
       help=""
       shouldUpdate={createShouldUpdate(name)}
       {...rest}
+      className={clsx(className, getPrefixCls('pro-form-item-error-popover'))}
       style={{
         ...FIX_INLINE_STYLE,
         ...rest?.style,
