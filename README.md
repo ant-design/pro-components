@@ -46,7 +46,6 @@ $ pnpm install @ant-design/pro-components
 
 Pro Series components are meticulously engineered to bolster the robust architecture of enterprise-grade applications.
 
-[![](https://next.ossinsight.io/widgets/official/compose-activity-trends/thumbnail.png?repo_id=183895098&image_size=auto&color_scheme=dark)](https://next.ossinsight.io/widgets/official/compose-activity-trends?repo_id=183895098)
 
 <br/>
 
@@ -139,26 +138,7 @@ Every contribution, big or small, is celebrated. Join us in our mission to refin
 [![][pr-welcome-shield]][pr-welcome-link]
 
 <a href="https://github.com/ant-design/pro-components/graphs/contributors" target="_blank">
-  <table>
-    <tr>
-      <th colspan="2">
-        <br><img src="https://contrib.rocks/image?repo=ant-design/pro-components"><br><br>
-      </th>
-    </tr>
-    <tr>
-      <td>
-        <img src="https://next.ossinsight.io/widgets/official/compose-org-active-contributors/thumbnail.png?activity=active&period=past_28_days&owner_id=12101536&repo_ids=183895098&image_size=2x3&color_scheme=dark">
-      </td>
-      <td rowspan="2">
-        <img src="https://next.ossinsight.io/widgets/official/compose-org-participants-growth/thumbnail.png?activity=active&period=past_28_days&owner_id=12101536&repo_ids=183895098&image_size=4x7&color_scheme=dark">
-      </td>
-    </tr>
-    <tr>
-      <td>
-        <img src="https://next.ossinsight.io/widgets/official/compose-org-active-contributors/thumbnail.png?activity=new&period=past_28_days&owner_id=12101536&repo_ids=183895098&image_size=2x3&color_scheme=dark">
-      </td>
-    </tr>
-  </table>
+  <img src="https://contrib.rocks/image?repo=ant-design/pro-components">
 </a>
 
 <a href="https://openomy.app/github/ant-design/pro-components" target="_blank" style="display: block; width: 100%;" align="center">
