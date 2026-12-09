@@ -6,6 +6,58 @@ outline: true
 
 # Changelog
 
+## [3.1.16-1] - 2026-12-09 {#v3-1-16-1}
+
+### 🆕 新特性
+
+- ProLayout
+  - 🆕 新增阿拉伯语（`ar-EG`）语言包，覆盖 `SettingDrawer` 文案（41 个 key，与 `en-US` 对齐），`LocaleType` 相应增加 `'ar-EG'`；内置消息按 `localStorage.umi_locale` → `window.g_locale` → `navigator.language` 探测且要求完全匹配，浏览器上报 `ar` / `ar-SA` 时需要应用自行设置 `ar-EG`（例如通过 `umi_locale`）；本版本不包含 RTL 布局，`SettingDrawer` 仍固定在右侧 [#9821](https://github.com/ant-design/pro-components/pull/9821) [1853aa88f](https://github.com/ant-design/pro-components/commit/1853aa88f)
+
+### 🐛 问题修复
+
+- ProForm
+  - 🐞 只读字段使用非默认 `valuePropName` 时不再显示为 `-`：`ProFormSwitch`（`checked`）或自定义 `valuePropName` 的字段，值由 `Form.Item` 按 `checked` / 自定义 key 注入，而内层 `Field` 的 props 经 `omitProFormItemProps` 剔除了 `valuePropName`，只读文本回退到默认的 `value` 取值，light 模式的 label 在通过 `formItemProps` 覆盖时同样读错 key；现在把与 `Form.Item` 生效值一致的 `valuePropName` 传给内层 `Field`，只读文本与 light 模式的 label 都读同一个 key，编辑模式不受影响 [#9804](https://github.com/ant-design/pro-components/pull/9804) [763c38963](https://github.com/ant-design/pro-components/commit/763c38963)
+  - 🐞 `onValuesChange` 不再对空字段调用 `transform`：自 3.1.15 起 `onValuesChange` 保留空字段，在其它字段输入时值为空的字段（如配置了 `search.transform` 的 `dateRange` 搜索列）也会执行 `transform`，常见的 `value[0]` 取值抛出 `Cannot read properties of undefined`，导致 `ProTable` 搜索表单不可用；`onValuesChange` 的值仍保留空字段，但其 `transform` 只在提交时同样会执行的前提下才执行——默认 `omitNil` 下跳过，`omitNil={false}` 时照常调用；空字符串不属于 `null` / `undefined`，#9780 的行为不变 [#9805](https://github.com/ant-design/pro-components/pull/9805) [#9802](https://github.com/ant-design/pro-components/issues/9802) [d737e7cc7](https://github.com/ant-design/pro-components/commit/d737e7cc7)
+  - 🐞 同时挂载多个带 `request` 的表单时不再串数据：默认的 `formKey`（请求缓存 key）取自模块级计数器并在挂载后才自增，同一批渲染的表单会读到同一个值，在途请求被去重后，后挂载的表单不发起自己的请求，直接显示先挂载表单的数据（例如两个编辑器请求同一单号但使用不同的加载函数）；默认 key 改为表单实例自身的 `curFormKey`（`useRef(nanoid())`，首次渲染即唯一），显式传入的 `formKey` 仍然优先 [#9816](https://github.com/ant-design/pro-components/pull/9816) [f2f165bad](https://github.com/ant-design/pro-components/commit/f2f165bad)
+  - 🐞 切换记录时清除新记录中不存在的嵌套字段：通过 `initialValues` 或 `request` 切换编辑对象时（如从 Alice 切到没有电话号码的 Bob），旧记录的嵌套字段值会残留在表单中并可能随新记录提交；此前两条加载路径都在一次 `setFieldsValue` 中同时清空旧字段并写入新值，两边都有的根级对象里新值先覆盖了清空值，再被 antd 递归合并进 store；现在先把旧的根级字段置为 `undefined`，再用同一个表单实例写入新记录 [#9815](https://github.com/ant-design/pro-components/pull/9815) [48617a35c](https://github.com/ant-design/pro-components/commit/48617a35c)
+  - 🐞 保存未完成时不再重复提交：受控 `loading={false}` 时，重复提交的拦截只依赖 `loading`，第一次保存还在等待时第二次提交也会进入 `onFinish`；现在用 ref 记录进行中的 `onFinish`，与受控的 `loading` 无关，并在 `finally` 中统一释放、复位 `loading`，保存结束（成功、异常或同步返回）后才能再次提交 [#9818](https://github.com/ant-design/pro-components/pull/9818) [e1d55bbc4](https://github.com/ant-design/pro-components/commit/e1d55bbc4)
+  - 🐞 `StepsForm` 最后一步先等待当前步骤的 `onFinish` 再保存：此前只要步骤配置了 `name`，就先把步骤值交给向导（最后一步时向导的 `onFinish` 随即执行保存）、再等待步骤自己的 `onFinish`，步骤校验返回 `false` 时已经保存过；现在步骤 `onFinish` 返回 `false` 会直接中止，步骤值不交给向导、也不进入下一步，回调正常结束但没有返回值时仍放行最后的提交 [#9817](https://github.com/ant-design/pro-components/pull/9817) [84f6435b2](https://github.com/ant-design/pro-components/commit/84f6435b2)
+  - 🐞 `ProFormList` 的 `beforeRemoveRow` 异步确认期间列表被重排后不再误删其它行：此前确认通过后仍按发起时的行号删除，等待确认时行被移动（如 `actionRef.move(0, 1)`）的话，该行号已指向另一行；现在调用守卫前先记下目标行的身份，确认通过后再换算成当前行号，目标行已被移除时这次确认不再删除；守卫与 `onAfterRemove` 收到的仍是发起删除时的行号 [#9813](https://github.com/ant-design/pro-components/pull/9813) [9c2739926](https://github.com/ant-design/pro-components/commit/9c2739926)
+  - 🐞 `ProFormList` 的列表值为非数组时按空列表语义处理：列表值是接口返回的字符串等非数组时，新增会沿用 `Form.List` 的实现把非空字符串展开成单字符行（数字等不可迭代值直接抛 `TypeError`）；现在新增、移动、删除前先把非数组值重置为空数组；`beforeAddRow` / `beforeRemoveRow` 与对应回调收到的行数改为读取当前列表的实际长度（非数组记为 0 行），不再由上一次渲染推算 [#9823](https://github.com/ant-design/pro-components/pull/9823) [61db7e1d2](https://github.com/ant-design/pro-components/commit/61db7e1d2)
+  - 🐞 `SchemaForm` 的类型导出不再进入运行时产物：此前用 `export * from './typing'` 转出类型模块，发布产物的 ESM 入口中因此多出一条对空模块 `typing.js` 的运行时引用；现改为 `export type *`，公开的 TypeScript 类型保持不变，`check:build-outputs` 同时校验 ESM 与 CommonJS 的 `SchemaForm` 入口不再引入该模块；#9803 中 Mako 打包后 `BetaSchemaForm` 渲染为 `undefined`（React #130）的现象未在最小复现中重现，本条只处理已确认的运行时引用 [#9806](https://github.com/ant-design/pro-components/pull/9806) [#9803](https://github.com/ant-design/pro-components/issues/9803) [e7dfbaccb](https://github.com/ant-design/pro-components/commit/e7dfbaccb)
+- ProTable
+  - 🐞 `DragSortTable` 支持函数式 `rowKey`：此前按 `item[rowKey] === data-row-key` 在 `dataSource` 中查找行，`rowKey` 为函数时被当成对象属性，行拿不到可排序的位置，拖拽不生效，未传 `rowKey` 时同样查不到行；现在通过 `onRow` 把正在渲染的记录交给 `DraggableBodyRow`，按记录引用定位，不再依赖行 key，并且只在 `DraggableBodyRow` 实际渲染行时才注入该记录，自定义 `components.body.row` 不再收到多余的属性 [#9819](https://github.com/ant-design/pro-components/pull/9819) [0b91b8789](https://github.com/ant-design/pro-components/commit/0b91b8789)
+  - 🐞 拖拽排序在本地筛选和树形表格下照常可用，无法对应到记录的行不参与排序：本地筛选激活时 antd 会复制每条记录，树形父节点的子节点被排序 / 筛选后父节点也是副本，这些行按副本保留的行 key 定位（`rowKey` 取组件属性 > `ConfigProvider` 的 `table.rowKey` > 默认 `key` 字段；函数式 `rowKey` 改为比对字段）；树形子行等无法唯一对应到 `dataSource` 中记录的行渲染为普通行（不含把手、不作为放置目标），`onDragSortEnd` 只接收 `dataSource` 中存在的位置；`components.body.row: undefined` 时原生 `<tr>` 不再收到多余的记录属性 [#9822](https://github.com/ant-design/pro-components/pull/9822) [12e4c57ca](https://github.com/ant-design/pro-components/commit/12e4c57ca)
+  - 💄 可编辑表格中带校验规则的单元格与同行其它单元格对齐：气泡校验分支给 `Form.Item` 传 `help=""` 以保持 explain 容器常驻，antd 因此把该项视为「有提示」，读取其 `margin-bottom`（-5px）后追加等量反向的 `ant-form-item-margin-offset`，带规则的单元格比不带的高 5px，编辑行随之增高、其中的控件相对同行上移 2.5px；气泡错误不占行内空间，现在给该分支的 `Form.Item` 标记 `pro-form-item-error-popover` 并隐藏这层 margin offset，普通单元格不受影响 [#9824](https://github.com/ant-design/pro-components/pull/9824) [ae9b112cb](https://github.com/ant-design/pro-components/commit/ae9b112cb)
+- ProDescriptions
+  - 🐞 `ProDescriptions` 在请求进行中切换 `params` 时会请求新的记录：此前用一个布尔标记拦截重复请求，首个请求未返回时 `params` 变化，新参数的请求被直接跳过，旧请求返回后把第一条记录显示在新参数下；现在把在途请求与序列化后的 `params` 一起记录，`params` 变化立即发起下一次请求，相同 `params` 的重复 `reload` 仍会合并，只有当前请求能写入数据、上报错误和关闭 loading；`params` 或 `request` 的有无变化时在提交阶段就让在途请求过期（`request` 被移除时同时关闭 loading），`reload` 与 loading 回调只读取已提交的 `params` 和回调，未提交的并发渲染不会影响当前请求 [#9812](https://github.com/ant-design/pro-components/pull/9812) [f93123953](https://github.com/ant-design/pro-components/commit/f93123953)
+- CheckCard
+  - 🐞 `CheckCard.Group` 的选项 key 区分值的类型：此前用 `option.value.toString()` 作为 key，数字 `1` 与字符串 `'1'`、布尔 `true` 与字符串 `'true'` 会得到重复的 React key，React 无法正确协调列表，`options` 变化后被移除的卡片可能残留在页面上；现在 key 带上值的类型（`number-1` / `string-1` / `boolean-true`，子分组同样适用），无 `value` 的子分组回退为 `title-<类型>-<标题>`，标题缺失或不是字符串 / 数字时按同类选项中的序号作为 key（在前面插入自带 key 的选项不会改变其 key，折叠状态得以保留）[#9814](https://github.com/ant-design/pro-components/pull/9814) [a9f33c1b2](https://github.com/ant-design/pro-components/commit/a9f33c1b2)
+- ProConfigProvider
+  - 🐞 antd 组件级 token 覆盖不再混入全局样式 token：自 3.1.15-7 起，为了让 `ProCard` 等组件能读取 `theme.components.*`，`useStyle` 把所有组件的 token 对象都摊平到 Pro 样式 token 的顶层，组件级覆盖因此会顶掉同名的全局 token——设置 `theme.components.Tree.colorBgContainer` 为透明后 `ProTable` 的搜索表单也会跟着变透明，Select 的 `fontSize` 覆盖同样会影响 Pro 工具栏标题；现在改用 `mergeComponentTokens` 按组件名合并，Pro 样式继续读取全局 token，`token.components.Card.headerFontSize` 等组件级读取照常生效，已有的 Pro Card token 覆盖不会丢失 [#9811](https://github.com/ant-design/pro-components/pull/9811) [#9810](https://github.com/ant-design/pro-components/issues/9810) [41d1fcff9](https://github.com/ant-design/pro-components/commit/41d1fcff9)
+- Utils
+  - 🐞 `merge` 不再破坏 `Date` / dayjs 等实例：此前对所有非数组的对象值递归展开合并，两侧同一个 key 上都是 `Date`、dayjs、`Map` 等实例时会得到丢失原型的普通对象，可编辑表格行传入 `onSave` 的记录因此带着失效的日期值（`useEditableArray` 用 `merge({}, row, data)` 合并行数据）；现在只有字面量对象逐层合并，其它值整体赋值，与数组一致；`merge({ a: { x: 1 } }, { a: null })` 仍保留 `{ x: 1 }` [#9807](https://github.com/ant-design/pro-components/pull/9807) [d4a2a27ac](https://github.com/ant-design/pro-components/commit/d4a2a27ac)
+  - 🐞 同步 URL 参数时保留浏览器历史状态：`syncToUrl` 等场景写回地址时调用 `replaceState({}, …)`，把当前历史记录项的 `state` 覆盖成空对象，应用存放在其中的返回路由以及路由库的历史索引等元数据会随之丢失；现在沿用当前记录项的 `state`，pathname 与 hash 路由下均生效 [#9820](https://github.com/ant-design/pro-components/pull/9820) [f647fb508](https://github.com/ant-design/pro-components/commit/f647fb508)
+
+### 📖 文档
+
+- 📖 更正 ProLayout `locale` 的文档与类型注释：该属性当前不生效（运行时不读取）；传入 `formatMessage` 时菜单和标题优先使用该函数，否则内置消息按 `localStorage.umi_locale` → `window.g_locale` → `navigator.language` 的顺序探测，与 `LocaleType` 取值完全匹配才生效，未匹配时只是内置消息回退为 `zh-CN`，没有对应消息的文本（如路由 `name`）沿用自身默认值；默认值由 `navigator.language` 更正为 `-` [#9821](https://github.com/ant-design/pro-components/pull/9821) [1853aa88f](https://github.com/ant-design/pro-components/commit/1853aa88f)
+
+### ✅ 测试
+
+- ProForm
+  - ✅ 补充只读字段 `valuePropName`（`ProFormSwitch` / 自定义 key / 表单级只读 / light 模式 label）、`onValuesChange` 空字段的 `transform`（含列表与嵌套对象）、请求缓存 key 隔离、切换记录时清除嵌套字段（`initialValues` / `request` / 外部 `form` + `Form.useWatch`）、保存进行中的重复提交、`StepsForm` 最后一步等待回调、`ProFormList` 确认期间重排与非数组列表值的回归用例 [763c38963](https://github.com/ant-design/pro-components/commit/763c38963) [d737e7cc7](https://github.com/ant-design/pro-components/commit/d737e7cc7) [f2f165bad](https://github.com/ant-design/pro-components/commit/f2f165bad) [48617a35c](https://github.com/ant-design/pro-components/commit/48617a35c) [e1d55bbc4](https://github.com/ant-design/pro-components/commit/e1d55bbc4) [84f6435b2](https://github.com/ant-design/pro-components/commit/84f6435b2) [9c2739926](https://github.com/ant-design/pro-components/commit/9c2739926) [61db7e1d2](https://github.com/ant-design/pro-components/commit/61db7e1d2)
+- ProTable
+  - ✅ 补充拖拽排序行定位的回归用例（函数式 `rowKey`、`ConfigProvider` 与默认 `key`、读取下标的 `rowKey` 翻页、本地筛选后的副本、树形父子行、自定义 `components.body.row`），拖拽用例改为由 PointerSensor 的 pointer 事件驱动；补充可编辑单元格气泡校验对齐的回归用例 [0b91b8789](https://github.com/ant-design/pro-components/commit/0b91b8789) [12e4c57ca](https://github.com/ant-design/pro-components/commit/12e4c57ca) [ae9b112cb](https://github.com/ant-design/pro-components/commit/ae9b112cb)
+- ProDescriptions
+  - ✅ 补充 `params` 请求竞态的回归用例（被取代请求的成功 / 失败、`request` 被移除、提交与 passive effect 之间过期的请求、transition 挂起时的 `reload` 与 loading 回调）[f93123953](https://github.com/ant-design/pro-components/commit/f93123953)
+- CheckCard
+  - ✅ 补充选项 key 冲突（扁平 / 嵌套 / 标题回退 / 位置 key 的稳定性）的回归用例 [a9f33c1b2](https://github.com/ant-design/pro-components/commit/a9f33c1b2)
+- ProConfigProvider
+  - ✅ 补充组件级 token 不混入全局 token、且已有 Pro Card 覆盖保留的回归用例 [41d1fcff9](https://github.com/ant-design/pro-components/commit/41d1fcff9)
+- Utils
+  - ✅ 补充 `merge` 保留 `Date` / dayjs 实例（含可编辑表格 `onSave` 记录）与 URL 同步保留 history state（pathname / hash 路由）的回归用例 [d4a2a27ac](https://github.com/ant-design/pro-components/commit/d4a2a27ac) [f647fb508](https://github.com/ant-design/pro-components/commit/f647fb508)
+
 ## [3.1.16-0] - 2026-11-26 {#v3-1-16-0}
 
 ### 🐛 问题修复
