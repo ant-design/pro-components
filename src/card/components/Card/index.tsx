@@ -361,9 +361,10 @@ const Card = React.forwardRef((props: CardProps, ref: any) => {
   // Pro 默认无 header 底边；仅 headerBordered / inner 保留 antd 皮肤
   const hasHeaderBorder = headerBordered || type === 'inner';
   // 收起后 header 下方是否已无内容：body 由 inline / CSS 隐藏，cover / actions 不渲染。
-  // 例外：无 collapsible 的 collapsed 遇到 tabs 时，tabs 仍渲染在 body 内
+  // 布局壳收起时连 tabs 一起藏进 shell；只有非布局壳的
+  // 「无 collapsible 的 collapsed + tabs」还会把 tabs 留在 header 下方
   const collapsedHeaderAlone =
-    collapsed && (!tabs || Boolean(collapsible));
+    collapsed && (isLayoutShell || !tabs || Boolean(collapsible));
 
   // 无底边 header 的紧凑留白：对齐 legacy 的 paddingBlock 取值（small 用 paddingXS）
   const headerBlockPadding =

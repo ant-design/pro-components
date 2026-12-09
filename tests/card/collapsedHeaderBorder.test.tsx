@@ -19,6 +19,15 @@ const tabs = {
 const getHead = (container: HTMLElement) =>
   container.querySelector('.ant-card-head') as HTMLElement;
 
+const getBody = (container: HTMLElement) =>
+  container.querySelector('.ant-card-body') as HTMLElement;
+
+/**
+ * body / shell 是否可见由 `Card/style.ts` 的规则决定（非内联），
+ * 去掉底边依赖「收起后它们确实被隐藏」，所以这里断言计算样式。
+ */
+const computedDisplay = (el: HTMLElement) => getComputedStyle(el).display;
+
 /**
  * antd 路径的 header 底边由 antd 的 `.ant-card-head` 规则提供，
  * ProCard 只能靠内联样式覆盖，所以这里断言内联值。
@@ -69,6 +78,7 @@ describe('ProCard collapsed header border', () => {
       </ProCard>,
     );
     expect(getByTestId('tab-content')).toBeTruthy();
+    expect(computedDisplay(getBody(container))).not.toBe('none');
     expect(inlineBorderStyle(getHead(container))).toBe('');
     expect(inlineMarginBottom(getHead(container))).toBe('');
   });
@@ -85,9 +95,38 @@ describe('ProCard collapsed header border', () => {
         <div data-testid="content">内容</div>
       </ProCard>,
     );
+    // 前提：body（含 tabs）被 Card/style.ts 的规则隐藏
+    expect(computedDisplay(getBody(container))).toBe('none');
     expect(inlineBorderStyle(getHead(container))).toBe('none');
     expect(inlineMarginBottom(getHead(container))).toBe('0px');
   });
+
+  it.each([
+    ['split', { split: 'horizontal' as const }],
+    ['嵌套子卡片', {}],
+  ])(
+    '布局壳（%s）+ collapsed（无 collapsible）+ tabs: tabs 随 shell 隐藏，去掉底边',
+    (_name, shellProps) => {
+      const { container } = render(
+        <ProCard
+          title="卡片标题"
+          headerBordered
+          collapsed
+          tabs={tabs}
+          {...shellProps}
+        >
+          <ProCard>子卡片</ProCard>
+        </ProCard>,
+      );
+      // 布局壳收起时 tabs 一起藏进 shell，header 下方已无内容
+      const shell = container.querySelector<HTMLElement>(
+        '.ant-pro-card-collapse-shell',
+      )!;
+      expect(computedDisplay(shell)).toBe('none');
+      expect(inlineBorderStyle(getHead(container))).toBe('none');
+      expect(inlineMarginBottom(getHead(container))).toBe('0px');
+    },
+  );
 
   it('未开 headerBordered: 收起只去掉底边，不动 margin', () => {
     const { container } = render(
