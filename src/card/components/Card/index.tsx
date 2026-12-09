@@ -358,6 +358,13 @@ const Card = React.forwardRef((props: CardProps, ref: any) => {
   const rootStyle = { ...mergedStyles.root, ...style };
   const headerCollapsible =
     collapsible === true || collapsible === 'header';
+  // Pro 默认无 header 底边；仅 headerBordered / inner 保留 antd 皮肤
+  const hasHeaderBorder = headerBordered || type === 'inner';
+  // 收起后 header 下方是否已无内容：body 由 inline / CSS 隐藏，cover / actions 不渲染。
+  // 布局壳收起时连 tabs 一起藏进 shell；只有非布局壳的
+  // 「无 collapsible 的 collapsed + tabs」还会把 tabs 留在 header 下方
+  const collapsedHeaderAlone =
+    collapsed && (isLayoutShell || !tabs || Boolean(collapsible));
 
   // 无底边 header 的紧凑留白：对齐 legacy 的 paddingBlock 取值（small 用 paddingXS）
   const headerBlockPadding =
@@ -437,7 +444,7 @@ const Card = React.forwardRef((props: CardProps, ref: any) => {
             // 无底边时须同步压缩垂直留白：antd head 靠 minHeight 撑高（标题上下各约
             // 一个 padding），去掉边框后这段空隙会与 body 的 paddingBlockStart 叠加，
             // 导致 title 与内容距离过大。对齐 legacy 布局：header 底部不留空。
-            ...(!headerBordered && type !== 'inner'
+            ...(!hasHeaderBorder
               ? {
                   borderBottom: 'none',
                   minHeight: 'auto',
@@ -445,6 +452,12 @@ const Card = React.forwardRef((props: CardProps, ref: any) => {
                   // 收起后 body 不可见，补回底部 padding 避免标题贴底（对齐 legacy collapse 规则）
                   paddingBlockEnd: collapsed ? headerBlockPadding : 0,
                 }
+              : null),
+            // 带线 header 收起后下方无内容：去掉底边（对齐 legacy collapse 规则）。
+            // antd head 的 margin-bottom:-1 是让底边压住卡片下边框，底边没了要一并
+            // 归零，否则 inner 的头部底色会盖住卡片下边框
+            ...(hasHeaderBorder && collapsedHeaderAlone
+              ? { borderBottom: 'none', marginBottom: 0 }
               : null),
             ...(headerCollapsible ? { cursor: 'pointer' } : null),
           },
