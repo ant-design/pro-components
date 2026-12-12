@@ -65,11 +65,11 @@ import {
   genColumnKey,
   getServerFilterResult,
   getServerSorterResult,
-  isBordered,
   isLocalFilter,
   isLocalSorter,
   mergePagination,
   parseServerDefaultColumnConfig,
+  resolveTableCardVariant,
   useActionType,
 } from './utils';
 import { columnSort } from './utils/columnSort';
@@ -353,6 +353,9 @@ const ProTable = <
     ...rest
   } = props;
   const { wrapSSR, hashId } = useStyle(props.defaultClassName);
+
+  // 表格卡片未配置 cardBordered / cardProps.variant 时的回退来源
+  const { card: cardConfig } = useContext(ConfigProvider.ConfigContext);
 
   const className = clsx(defaultClassName, propsClassName, hashId);
 
@@ -1318,7 +1321,13 @@ const ProTable = <
     <ProCard
       {...resolvedCardProps}
       ghost={ghost}
-      variant={isBordered('table', cardBordered) ? 'outlined' : 'borderless'}
+      // 未配置时回退到 cardProps.variant / ConfigProvider.card.variant
+      variant={resolveTableCardVariant(
+        'table',
+        cardBordered,
+        resolvedCardProps.variant,
+        cardConfig?.variant,
+      )}
       styles={{
         body: {
           ...cardBodyStyle,

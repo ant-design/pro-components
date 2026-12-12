@@ -3,7 +3,7 @@ import type { TablePaginationConfig } from 'antd';
 import React, { memo, useMemo } from 'react';
 import { isDeepEqualReact, omitUndefined, useRefFunction } from '../../../utils';
 import type { ActionType, ProTableProps } from '../../typing';
-import { isBordered } from '../../utils/index';
+import { getCardBordered } from '../../utils/index';
 import FormRender from './FormRender';
 
 type BaseFormProps<T, U> = {
@@ -124,7 +124,8 @@ const FormSearch = <T, U>(props: BaseFormProps<T, U> & { ghost?: boolean }) => {
         },
       }}
       action={action}
-      bordered={isBordered('search', cardBordered)}
+      // 三态透传：未配置时为 undefined，交给 FormRender 回退
+      bordered={getCardBordered('search', cardBordered)}
     />
   );
 };

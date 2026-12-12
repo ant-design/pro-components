@@ -6,6 +6,7 @@ import type {
 } from 'antd/lib/table/interface';
 import type React from 'react';
 import { type ReactElement, Key } from 'react';
+import type { ProCardProps } from '../../card';
 import type { IntlType } from '../../provider';
 import type { UseEditableUtilType } from '../../utils';
 import type {
@@ -185,6 +186,9 @@ export function postDataPipeline<T>(data: T, pipeline: PostDataType<T>[]) {
   }, data);
 }
 
+// isBordered 随产物对外发布（可经包路径深层导入 table/utils），
+// 「未传 cardBordered」时的返回值需保持为 false；
+// ProTable 内部改用下面的 getCardBordered / resolveTableCardVariant
 export const isBordered = (borderType: BorderedType, border?: Bordered) => {
   if (border === undefined) {
     return false;
@@ -194,6 +198,58 @@ export const isBordered = (borderType: BorderedType, border?: Bordered) => {
   }
   return border[borderType];
 };
+
+type TableCardVariant = NonNullable<ProCardProps['variant']>;
+
+/** ProTable 内部卡片未做任何配置时的历史默认值：无边框 */
+const DEFAULT_TABLE_CARD_VARIANT: TableCardVariant = 'borderless';
+
+/**
+ * 读取 cardBordered 对某个区域（search / table）的配置
+ *
+ * 与 isBordered 的区别：未传 cardBordered 时返回 undefined 而不是 false，
+ * 调用方因此能区分「没有配置」和「配置为 false」，前者要继续向下回退
+ *
+ * @param borderType 卡片区域
+ * @param border ProTable 的 cardBordered
+ */
+export const getCardBordered = (
+  borderType: BorderedType,
+  border?: Bordered,
+): boolean | undefined => {
+  if (typeof border === 'boolean') {
+    return border;
+  }
+  return border?.[borderType];
+};
+
+/**
+ * 解析 ProTable 内部 ProCard 的 variant，优先级从高到低：
+ * 1. cardBordered：布尔值，或对象中对应区域有定义的值
+ * 2. cardVariant：cardProps.variant
+ * 3. configCardVariant：ConfigProvider 的 card.variant
+ * 4. 历史默认 borderless
+ *
+ * 结果总是显式传给 ProCard：未配置时不能传 undefined 交给 ProCard 自己解析，
+ * ProCard 的兜底是 outlined，会让存量页面从无边框变成有边框
+ *
+ * @param borderType 卡片区域
+ * @param cardBordered ProTable 的 cardBordered
+ * @param cardVariant cardProps.variant
+ * @param configCardVariant ConfigProvider.ConfigContext 中的 card?.variant
+ */
+export function resolveTableCardVariant(
+  borderType: BorderedType,
+  cardBordered: Bordered | undefined,
+  cardVariant: TableCardVariant | undefined,
+  configCardVariant: TableCardVariant | undefined,
+): TableCardVariant {
+  const bordered = getCardBordered(borderType, cardBordered);
+  if (bordered !== undefined) {
+    return bordered ? 'outlined' : 'borderless';
+  }
+  return cardVariant ?? configCardVariant ?? DEFAULT_TABLE_CARD_VARIANT;
+}
 
 export const isMergeCell = (
   dom: any, // 如果是合并单元格的，直接返回对象

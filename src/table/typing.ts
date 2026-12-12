@@ -302,6 +302,8 @@ export type ProTableProps<DataSource, U, ValueType = 'text'> = {
 
   /**
    * @name table 外面卡片的设置
+   * @description variant 在未配置 cardBordered 时生效，
+   * 未配置时回退到 ConfigProvider 的 card.variant
    */
   cardProps?: ProCardProps | false;
 
@@ -500,7 +502,15 @@ export type ProTableProps<DataSource, U, ValueType = 'text'> = {
    * @name 可编辑表格修改数据的改变
    */
   onDataSourceChange?: (dataSource: DataSource[]) => void;
-  /** @name 查询表单和 Table 的卡片 border 配置 */
+  /**
+   * @name 查询表单和 Table 的卡片 border 配置
+   *
+   * 显式配置的区域优先级最高；未配置的区域依次回退到
+   * cardProps.variant（仅 Table 卡片）、ConfigProvider 的 card.variant，
+   * 最后是无边框
+   *
+   * @example cardBordered={{ search: false, table: true }}
+   */
   cardBordered?: Bordered;
   /** @name 去抖时间 */
   debounceTime?: number;
