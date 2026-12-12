@@ -345,7 +345,7 @@ function LightFilterComponent<T = Record<string, any>>(
       formRef={formRef}
       formItemProps={{
         colon: false,
-        labelAlign: 'left',
+        labelAlign: 'start' as any,
       }}
       fieldProps={{
         style: {
