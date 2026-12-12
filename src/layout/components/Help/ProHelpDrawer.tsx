@@ -61,7 +61,8 @@ export const ProHelpDrawer: React.FC<ProHelpDrawerProps> = ({
       <ProHelpPanel
         {...props}
         onClose={() => setDrawerOpen(false)}
-        variant="borderless"
+        // 抽屉内默认无边框；显式传入的 variant 优先
+        variant={props.variant ?? 'borderless'}
       />
     </Drawer>
   );
