@@ -107,26 +107,6 @@ export const genProCardStyle: GenerateStyle<ProCardToken> = (token) => {
         ...genActiveStyle(token),
       },
 
-      [`&&${componentCls}-legacy${componentCls}-ghost`]: {
-        backgroundColor: 'transparent',
-        border: 'none',
-        boxShadow: 'none',
-
-        [`> ${componentCls}`]: {
-          '&-header': {
-            paddingInlineEnd: 0,
-            paddingBlockEnd: token.padding,
-            paddingInlineStart: 0,
-          },
-
-          '&-body': {
-            paddingBlock: 0,
-            paddingInline: 0,
-            backgroundColor: 'transparent',
-          },
-        },
-      },
-
       // 布局样式：AntdCard 与 legacy 共用
       [`&&${componentCls}-split > ${componentCls}-body`]: {
         paddingBlock: 0,
@@ -281,6 +261,28 @@ export const genProCardStyle: GenerateStyle<ProCardToken> = (token) => {
         },
         [`${componentCls}-header${componentCls}-header-collapsible`]: {
           paddingBlock: token.paddingXS,
+        },
+      },
+
+      // ghost 取消 header 与内容区的 padding。它与 size-small 的规则同权重，
+      // 须排在它之后，否则小尺寸会把 padding 加回来
+      [`&&${componentCls}-legacy${componentCls}-ghost`]: {
+        backgroundColor: 'transparent',
+        border: 'none',
+        boxShadow: 'none',
+
+        [`> ${componentCls}`]: {
+          '&-header': {
+            paddingInlineEnd: 0,
+            paddingBlockEnd: token.padding,
+            paddingInlineStart: 0,
+          },
+
+          '&-body': {
+            paddingBlock: 0,
+            paddingInline: 0,
+            backgroundColor: 'transparent',
+          },
         },
       },
 

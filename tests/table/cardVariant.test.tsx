@@ -276,6 +276,21 @@ describe('ProTable card variant', () => {
       expect(isGhost(container)).toBe(true);
       expect(getRenderedVariant(getTableCard(container))).toBe('outlined');
     });
+
+    it('cardProps.ghost 与 size="small" 同时设置时内容区没有 padding', () => {
+      // 小尺寸规则的权重与 ghost 相同，不能把 ghost 去掉的 padding 加回来
+      const container = renderTable(undefined, {
+        headerTitle: '标题',
+        cardProps: { ghost: true, size: 'small' },
+      }).container;
+      const body = getTableCard(container)!.querySelector<HTMLElement>(
+        ':scope > .ant-pro-card-body',
+      )!;
+      const style = getComputedStyle(body);
+
+      expect(parseFloat(style.paddingInline)).toBe(0);
+      expect(parseFloat(style.paddingBlock)).toBe(0);
+    });
   });
 });
 
