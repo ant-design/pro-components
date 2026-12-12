@@ -6,6 +6,26 @@ outline: true
 
 # Changelog
 
+## [3.1.16-2] - 2026-12-12 {#v3-1-16-2}
+
+### 🐛 问题修复
+
+- ProCard
+  - 🐞 折叠后不再保留标题底边：自 #9740 默认皮肤改用 antd `Card` 渲染后，带底边的标题（`headerBordered` / `type="inner"`）在卡片收起后仍保留分割线，`borderless` 变体下会出现一条下方已无内容的线；现在卡片收起且标题是其最后可见部分时，给标题设置 `border-bottom: none`，并把 `margin-bottom` 归零——antd 给标题的 `margin-bottom: -1px` 是为了让标题边框压在卡片边框上，不复位的话 `inner` 标题的背景会盖住卡片底边、直角露在外面；不带 `collapsible` 但渲染 `tabs` 的收起卡片仍保留底边，因为 tabs 依旧显示在标题下方；收起后的带边框卡片因此比之前高 1px，底边由卡片自身边框承担 [#9826](https://github.com/ant-design/pro-components/pull/9826) [e5e333e49](https://github.com/ant-design/pro-components/commit/e5e333e49)
+- ProField
+  - 🐞 `ProFormCascader` 在编辑态不再触发 antd 6.7 的 `suffixIcon` 废弃告警：两个编辑态渲染器（含 Light 编辑态）都无条件给 `Cascader` 传弃用的 `suffixIcon`，antd 按键存在性判定，值为 `undefined` 也会告警，且 `...fieldProps` 展开在该键之后，调用方只能覆盖值、无法移除键；现改用 antd 6 推荐的 `suffix`，语义与原来一致（`undefined` = 默认箭头，节点 = loading 图标），底层 rc-select 已支持该属性，无对外 API 变化 [#9827](https://github.com/ant-design/pro-components/pull/9827) [#9788](https://github.com/ant-design/pro-components/issues/9788) [eb00a780d](https://github.com/ant-design/pro-components/commit/eb00a780d)
+- ProTable
+  - 🐞 恢复卡片 `variant` 的继承链：此前 `cardBordered` 未配置时 `isBordered` 返回 `false`，表格卡片与搜索表单卡片总被显式传成 `variant="borderless"`，`ConfigProvider card={{ variant }}` 对 ProTable 不生效；表格卡片还会在展开 `cardProps` 之后再传 `variant`，覆盖掉显式的 `cardProps.variant`，而 `cardBordered={{ search: true }}` 这类部分配置会让表格区域解析出 `undefined`，同样被当成 `borderless`。现在由 `resolveTableCardVariant` 统一解析：表格卡片 `cardBordered` > `cardProps.variant` > `ConfigProvider.card.variant` > borderless；搜索表单卡片 `cardBordered` > `ConfigProvider.card.variant` > borderless。`cardBordered` 仅在显式配置时生效（布尔值，或定义了对应区域字段的对象），解析为 `undefined` 时继续向下回落；最后一级仍是历史默认的 borderless，不能把 `undefined` 透传给 `ProCard`（它会回落到 `outlined`，会给所有既有 ProTable 加边框），因此 `ConfigProvider.variant` 全局值也刻意不参与链路；`isBordered` 随产物对外导出（可深层导入），未配置时继续返回 `false`；搜索表单现在把 `cardBordered` 以 `undefined` / `false` / `true` 转发，memo 比较器本就 diff 该值；ProList 复用 ProTable，行为同步生效 [#9828](https://github.com/ant-design/pro-components/pull/9828) [9c9520e8c](https://github.com/ant-design/pro-components/commit/9c9520e8c)
+
+### ✅ 测试
+
+- ProCard
+  - ✅ 补充折叠标题底边的回归用例，含 `tabs` 例外与未开启 `headerBordered` 的守卫场景 [e5e333e49](https://github.com/ant-design/pro-components/commit/e5e333e49)
+- ProField
+  - ✅ 补充 Cascader 编辑态与 Light 编辑态不再传 `suffixIcon`、loading 图标经 `suffix` 透传的回归用例 [eb00a780d](https://github.com/ant-design/pro-components/commit/eb00a780d)
+- ProTable
+  - ✅ 补充表格卡片与搜索卡片 variant 继承链的回归用例（32 例），覆盖部分配置、运行时切换与默认 borderless 的守卫场景 [9c9520e8c](https://github.com/ant-design/pro-components/commit/9c9520e8c)
+
 ## [3.1.16-1] - 2026-12-09 {#v3-1-16-1}
 
 ### 🆕 新特性

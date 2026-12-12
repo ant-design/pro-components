@@ -6,6 +6,26 @@ outline: true
 
 # Changelog
 
+## [3.1.16-2] - 2026-12-12 {#v3-1-16-2}
+
+### 🐛 Bug Fixes
+
+- ProCard
+  - 🐞 A collapsed card no longer keeps the header border: since #9740 the default skin renders through antd `Card`, and a header with a bottom border (`headerBordered` / `type="inner"`) kept its divider after the card was collapsed — on the `borderless` variant that left a line with nothing below it; when the card is collapsed and the header is its last visible part, the header now gets `border-bottom: none` and `margin-bottom: 0` — antd gives the head `margin-bottom: -1px` so that its border lies over the card border, and without the reset an `inner` header's background would cover the card's bottom border and its square corners would stick out; the border is kept for a collapsed card without `collapsible` that renders `tabs`, since the tabs stay visible below the header; a collapsed bordered card is therefore 1px taller, with the card's own border as its bottom edge [#9826](https://github.com/ant-design/pro-components/pull/9826) [e5e333e49](https://github.com/ant-design/pro-components/commit/e5e333e49)
+- ProField
+  - 🐞 `ProFormCascader` no longer triggers antd 6.7's `suffixIcon` deprecation warning in edit mode: both edit renderers (including the Light one) always passed the deprecated `suffixIcon` to `Cascader`, and antd warns on the presence of the key even when its value is `undefined`; `...fieldProps` is spread after that key, so callers could only override the value, never remove the key; the prop is now the antd 6 `suffix`, with the same semantics (`undefined` = default arrow, a node = loading icon); the underlying rc-select supports it and no public API changes [#9827](https://github.com/ant-design/pro-components/pull/9827) [#9788](https://github.com/ant-design/pro-components/issues/9788) [eb00a780d](https://github.com/ant-design/pro-components/commit/eb00a780d)
+- ProTable
+  - 🐞 The card `variant` inheritance chain is restored: when `cardBordered` was not set, `isBordered` returned `false`, so the table card and the search form card were always passed `variant="borderless"` explicitly, and `ConfigProvider card={{ variant }}` had no effect on a ProTable; the table card also passed its `variant` after spreading `cardProps`, overwriting an explicit `cardProps.variant`, and a partial config such as `cardBordered={{ search: true }}` resolved to `undefined` for the table area and was turned into `borderless` as well. The variant is now resolved in one place by `resolveTableCardVariant`: for the table card `cardBordered` > `cardProps.variant` > `ConfigProvider.card.variant` > borderless; for the search form card `cardBordered` > `ConfigProvider.card.variant` > borderless. `cardBordered` only wins when it is explicit (a boolean, or an object that defines the field for that area) and an `undefined` value falls through to the next step; the last step stays the historical `borderless` default — passing `undefined` through to `ProCard` is not an option, because it falls back to `outlined` and would put a border around every existing ProTable, which is also why the global `ConfigProvider.variant` is deliberately not part of the chain; `isBordered` ships with the package and can be deep-imported, so it still returns `false` when `cardBordered` is not set; the search form now forwards `cardBordered` as `undefined` / `false` / `true`, and its memo comparator already diffs that value; ProList reuses ProTable and gets the same behaviour [#9828](https://github.com/ant-design/pro-components/pull/9828) [9c9520e8c](https://github.com/ant-design/pro-components/commit/9c9520e8c)
+
+### ✅ Tests
+
+- ProCard
+  - ✅ Add regression coverage for the collapsed header border, including the `tabs` exception and the guard case without `headerBordered` [e5e333e49](https://github.com/ant-design/pro-components/commit/e5e333e49)
+- ProField
+  - ✅ Add regression coverage that both Cascader edit renderers stop passing `suffixIcon` and forward the loading icon through `suffix` [eb00a780d](https://github.com/ant-design/pro-components/commit/eb00a780d)
+- ProTable
+  - ✅ Add regression coverage for the table/search card variant chain (32 cases), including partial configs, runtime switching and the default borderless guard [9c9520e8c](https://github.com/ant-design/pro-components/commit/9c9520e8c)
+
 ## [3.1.16-1] - 2026-12-09 {#v3-1-16-1}
 
 ### 🆕 Features
