@@ -1320,7 +1320,8 @@ const ProTable = <
   const tableAreaDom = useCard ? (
     <ProCard
       {...resolvedCardProps}
-      ghost={ghost}
+      // 未传 ghost 时回退到 cardProps.ghost
+      ghost={ghost ?? resolvedCardProps.ghost}
       // 未配置时回退到 cardProps.variant / ConfigProvider.card.variant
       variant={resolveTableCardVariant(
         'table',

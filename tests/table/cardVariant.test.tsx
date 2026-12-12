@@ -238,6 +238,45 @@ describe('ProTable card variant', () => {
       );
     });
   });
+
+  describe('cardProps.ghost', () => {
+    const isGhost = (container: HTMLElement) => {
+      const card = getTableCard(container);
+      expect(card).toBeTruthy();
+      return card!.classList.contains('ant-pro-card-ghost');
+    };
+
+    it('未传 ghost 时 cardProps.ghost 生效', () => {
+      const container = renderTable(undefined, {
+        cardProps: { ghost: true },
+      }).container;
+
+      expect(isGhost(container)).toBe(true);
+    });
+
+    it('未传 cardProps.ghost 时保持非幽灵模式', () => {
+      expect(isGhost(renderTable(undefined).container)).toBe(false);
+    });
+
+    it('ghost prop 压过 cardProps.ghost', () => {
+      const container = renderTable(undefined, {
+        ghost: false,
+        cardProps: { ghost: true },
+      }).container;
+
+      expect(isGhost(container)).toBe(false);
+    });
+
+    it('ghost 与 variant 的解析互不影响', () => {
+      // ghost 走 legacy 路径，边框由 pro-card-border 体现
+      const container = renderTable('outlined', {
+        cardProps: { ghost: true },
+      }).container;
+
+      expect(isGhost(container)).toBe(true);
+      expect(getRenderedVariant(getTableCard(container))).toBe('outlined');
+    });
+  });
 });
 
 describe('ProTable card variant 的运行时切换', () => {
