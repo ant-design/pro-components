@@ -38,7 +38,7 @@ export function FieldCascaderEdit(props: Props) {
     <Cascader
       ref={cascaderRef}
       open={open}
-      suffixIcon={loading ? <LoadingOutlined /> : undefined}
+      suffix={loading ? <LoadingOutlined /> : undefined}
       placeholder={
         placeholder || intl.getMessage('tableForm.selectPlaceholder', '请选择')
       }
