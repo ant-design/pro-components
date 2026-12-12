@@ -383,10 +383,17 @@ const Card = React.forwardRef((props: CardProps, ref: any) => {
           ? tabs.style
           : { ...mergedStyles.body, padding: 0, ...tabs.style }
       }
-      className={clsx(`${prefixCls}-tabs`, hashId, tabs.className, {
-        // #9052：ghost 时去掉 tab 内容区 padding
-        [`${prefixCls}-tabs-ghost`]: tabs.cardProps?.ghost,
-      })}
+      className={clsx(
+        `${prefixCls}-tabs`,
+        hashId,
+        tabs.className,
+        // legacy 路径没有 body 节点，自定义 body 类名落在标签节点上
+        !useAntdCard && classNames?.body,
+        {
+          // #9052：ghost 时去掉 tab 内容区 padding
+          [`${prefixCls}-tabs-ghost`]: tabs.cardProps?.ghost,
+        },
+      )}
     />
   ) : null;
 

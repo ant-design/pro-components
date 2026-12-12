@@ -72,3 +72,22 @@ describe('ProCard tabs 与 styles.body', () => {
     expect(getTabs(container)).toHaveStyle({ background: 'rgb(4, 5, 6)' });
   });
 });
+
+describe('ProCard tabs 与 classNames.body', () => {
+  it('legacy 路径（ghost）：自定义 body 类名落在标签节点上', () => {
+    const { container } = render(
+      <ProCard ghost tabs={{ items }} classNames={{ body: 'my-body' }} />,
+    );
+
+    expect(getTabs(container)).toHaveClass('my-body');
+  });
+
+  it('antd 路径：只落在 body 上，不再重复落到标签节点', () => {
+    const { container } = render(
+      <ProCard tabs={{ items }} classNames={{ body: 'my-body' }} />,
+    );
+
+    expect(container.querySelector('.ant-card-body')).toHaveClass('my-body');
+    expect(getTabs(container)).not.toHaveClass('my-body');
+  });
+});
