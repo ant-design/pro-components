@@ -560,12 +560,13 @@ const Card = React.forwardRef((props: CardProps, ref: any) => {
           style={mergedStyles.header}
           onClick={(event) => {
             if (collapsible === 'header' || collapsible === true) {
-              // 仅响应本卡 header，忽略标题里嵌套 ProCard 的 header 冒泡
+              // 仅响应本卡 header：忽略标题里嵌套 ProCard 的 header 冒泡，
+              // 以及经 portal 挂到别处的节点（在 DOM 上找不到本 header）
               const header =
                 event.target instanceof Element
                   ? event.target.closest(`.${prefixCls}-header`)
                   : null;
-              if (!header || header === event.currentTarget) {
+              if (header === event.currentTarget) {
                 setCollapsed(!collapsed);
               }
             }

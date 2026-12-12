@@ -2,6 +2,7 @@ import { ProCard } from '@ant-design/pro-components';
 import { cleanup, render, waitFor } from '@testing-library/react';
 import { ConfigProvider } from 'antd';
 import { act } from 'react';
+import { createPortal } from 'react-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { genProCardStyle } from '../../src/card/components/Card/style';
 
@@ -634,4 +635,52 @@ describe('Card', () => {
       });
     },
   );
+
+  /**
+   * 标题里经 portal 挂到 body 上的节点:点击沿 React 树冒泡到 header,但 DOM 上
+   * 不属于这个 header,两条路径都不应因此收起卡片。
+   */
+  it.each([
+    ['antd 路径', {}],
+    ['legacy 路径（ghost）', { ghost: true }],
+  ])('%s:标题里 portal 节点的点击不收起卡片', async (_name, skin) => {
+    const outer = vi.fn();
+    const onButton = vi.fn();
+    const html = render(
+      <ProCard
+        {...skin}
+        collapsible="header"
+        onCollapse={outer}
+        title={
+          <>
+            <span>父卡片</span>
+            {createPortal(
+              <button type="button" onClick={onButton}>
+                portal 按钮
+              </button>,
+              document.body,
+            )}
+          </>
+        }
+      >
+        <div>内容</div>
+      </ProCard>,
+    );
+    const parent = html.container.querySelector('.ant-pro-card')!;
+
+    // 等微任务与 React 更新跑完,再断言「没有收起」
+    await act(async () => {
+      html.getByText('portal 按钮').click();
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    expect(onButton).toHaveBeenCalledTimes(1);
+    expect(outer).not.toHaveBeenCalled();
+    expect(parent).not.toHaveClass('ant-pro-card-collapse');
+
+    // 点父卡片自己的标题仍然收起
+    await waitFor(() => {
+      html.getByText('父卡片').click();
+      expect(outer).toHaveBeenCalledWith(true);
+    });
+  });
 });
