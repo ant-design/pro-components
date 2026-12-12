@@ -376,6 +376,13 @@ const Card = React.forwardRef((props: CardProps, ref: any) => {
       onChange={tabs.onChange}
       {...omit(tabs, ['cardProps'])}
       items={ModifyTabItemsContent}
+      // legacy 路径没有 body 节点，styles.body 落在标签节点上；
+      // padding 与 antd 路径一样固定为 0，内容区留白由 -tabs 的规则控制
+      style={
+        useAntdCard
+          ? tabs.style
+          : { ...mergedStyles.body, padding: 0, ...tabs.style }
+      }
       className={clsx(`${prefixCls}-tabs`, hashId, tabs.className, {
         // #9052：ghost 时去掉 tab 内容区 padding
         [`${prefixCls}-tabs-ghost`]: tabs.cardProps?.ghost,
