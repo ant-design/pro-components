@@ -574,4 +574,64 @@ describe('Card', () => {
       wrapper.container.querySelector('.ant-pro-card-collapse'),
     ).toBeNull();
   });
+
+  /**
+   * 点子卡片标题只收起子卡片。子卡片嵌在内容区时两条路径都隔离;
+   * 嵌在标题里时 legacy 的 handler 挂在 header 上,要和 antd 路径一样
+   * 忽略子卡片 header 的冒泡。
+   */
+  it.each([
+    { path: 'antd 路径', skin: {}, nestedIn: '内容区' },
+    { path: 'legacy 路径（ghost）', skin: { ghost: true }, nestedIn: '内容区' },
+    { path: 'antd 路径', skin: {}, nestedIn: '标题' },
+    { path: 'legacy 路径（ghost）', skin: { ghost: true }, nestedIn: '标题' },
+  ])(
+    '$path:子卡片嵌在$nestedIn时,点子卡片标题不收起父卡片',
+    async ({ skin, nestedIn }) => {
+      const outer = vi.fn();
+      const inner = vi.fn();
+      const child = (
+        <ProCard collapsible="header" title="子卡片" onCollapse={inner}>
+          子内容
+        </ProCard>
+      );
+      const html = render(
+        <ProCard
+          {...skin}
+          collapsible="header"
+          onCollapse={outer}
+          title={
+            nestedIn === '标题' ? (
+              <>
+                <span>父卡片</span>
+                {child}
+              </>
+            ) : (
+              '父卡片'
+            )
+          }
+        >
+          {nestedIn === '内容区' ? child : null}
+        </ProCard>,
+      );
+      const parent = html.container.querySelector('.ant-pro-card')!;
+
+      act(() => {
+        html.getByText('子卡片').click();
+      });
+      await waitFor(() => {
+        expect(inner).toHaveBeenCalledWith(true);
+      });
+      expect(outer).not.toHaveBeenCalled();
+      expect(parent).not.toHaveClass('ant-pro-card-collapse');
+
+      // 点父卡片自己的标题仍然收起
+      act(() => {
+        html.getByText('父卡片').click();
+      });
+      await waitFor(() => {
+        expect(outer).toHaveBeenCalledWith(true);
+      });
+    },
+  );
 });
