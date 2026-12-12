@@ -376,7 +376,7 @@ const Card = React.forwardRef((props: CardProps, ref: any) => {
       onChange={tabs.onChange}
       {...omit(tabs, ['cardProps'])}
       items={ModifyTabItemsContent}
-      className={clsx(`${prefixCls}-tabs`, hashId, {
+      className={clsx(`${prefixCls}-tabs`, hashId, tabs.className, {
         // #9052：ghost 时去掉 tab 内容区 padding
         [`${prefixCls}-tabs-ghost`]: tabs.cardProps?.ghost,
       })}
