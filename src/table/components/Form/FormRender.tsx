@@ -13,6 +13,7 @@ import { BetaSchemaForm } from '../../../form';
 import { ProProvider } from '../../../provider';
 import type { ProSchemaComponentTypes } from '../../../utils';
 import type { ActionType, ProColumns, ProTableProps } from '../../typing';
+import { resolveTableCardVariant } from '../../utils/index';
 
 function toLowerLine(str: string) {
   const result = str.replace(/[A-Z]/g, (match) => `-${match.toLowerCase()}`);
@@ -104,6 +105,7 @@ export type TableFormItem<T, U = any> = {
   formRef: React.MutableRefObject<ProFormInstance | undefined>;
   submitButtonLoading?: boolean;
   manualRequest?: boolean;
+  /** 是否显示边框；未传时回退到 ConfigProvider.card.variant，默认无边框 */
   bordered?: boolean;
   action: React.MutableRefObject<ActionType | undefined>;
   ghost?: boolean;
@@ -133,7 +135,11 @@ const FormRender = <T, U = any>({
   const { hashId } = useContext(ProProvider);
   const isForm = type === 'form';
 
-  const { getPrefixCls } = useContext(ConfigProvider.ConfigContext);
+  const {
+    getPrefixCls,
+    // bordered 未配置时的回退来源
+    card: cardConfig,
+  } = useContext(ConfigProvider.ConfigContext);
 
   const className = getPrefixCls('pro-table-search');
   const formClassName = getPrefixCls('pro-table-form');
@@ -268,7 +274,13 @@ const FormRender = <T, U = any>({
     <ProCard
       // 搜索区复用 ProCard（基础路径即 antd Card），与表格区皮肤对齐。
       // QueryFilter 自带 padding，body 置 0 避免与 Card 默认 padding 叠加。
-      variant={bordered ? 'outlined' : 'borderless'}
+      // cardBordered > ConfigProvider.card.variant > borderless（无 cardProps）
+      variant={resolveTableCardVariant(
+        'search',
+        bordered,
+        undefined,
+        cardConfig?.variant,
+      )}
       ghost={ghost}
       className={clsx(hashId, className, {
         [formClassName]: isForm,
