@@ -258,7 +258,7 @@ export function genProColumnToColumn<T extends AnyObject>(params: {
             // ColumnSetting 拖拽子列时 move 只写 order（不动 columns 源数组），
             // 渲染端按 order 重排 children 才能生效
             genProColumnToColumn({
-              columns: children ?? [],
+              columns: children,
               context,
               parents: { ...columnProps, key: columnKey } as ProColumns<T>,
             }).sort(columnSort(context.counter.columnsMap ?? {}))

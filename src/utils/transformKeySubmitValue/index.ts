@@ -265,7 +265,7 @@ function processNestedObjectTransforms(
   const isArrayValues = Array.isArray(currentValues);
   const currentResult = (isArrayValues ? [] : {}) as Record<string, unknown>;
 
-  if (currentValues == null || currentValues === undefined) {
+  if (currentValues == null) {
     return currentResult;
   }
 

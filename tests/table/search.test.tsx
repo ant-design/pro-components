@@ -28,9 +28,8 @@ describe('BasicTable Search', () => {
 
   Object.defineProperty(HTMLElement.prototype, 'offsetHeight', {
     get() {
-      let html = this.innerHTML;
-      html = html.replace(/<[^>]*>/g, '');
-      const lines = Math.ceil(html.length / LINE_STR_COUNT);
+      const text = this.textContent ?? '';
+      const lines = Math.ceil(text.length / LINE_STR_COUNT);
       return lines * 16;
     },
   });

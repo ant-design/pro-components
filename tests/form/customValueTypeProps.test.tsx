@@ -1,7 +1,7 @@
 import { render } from '@testing-library/react';
 import React, { useContext } from 'react';
 import { describe, expect, it, vi } from 'vitest';
-import { BetaSchemaForm, ProConfigProvider, ProProvider } from '../../src';
+import { BetaSchemaForm, ProProvider } from '../../src';
 import type { ProFormColumnsType } from '../../src';
 
 /**

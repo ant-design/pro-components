@@ -68,9 +68,6 @@ describe('#9062 light dateTimeRange 显示更新', () => {
     });
 
     // 关闭弹层，通过 form 设置日期值（模拟用户选择后确认）
-    const confirmBtn = [...document.querySelectorAll('button')].find((b) =>
-      b.getAttribute('data-type'),
-    );
     fireEvent.click(document.body); // 先关闭弹层
     await act(async () => {
       formRef.current?.setFieldsValue({

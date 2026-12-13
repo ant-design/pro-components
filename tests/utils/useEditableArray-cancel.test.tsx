@@ -650,7 +650,7 @@ describe('useEditableArray - Cancel Operation', () => {
       });
 
       // 通过 actionRender 访问 preEditRowRef
-      const actionConfig = editableUtils.actionRender({
+      editableUtils.actionRender({
         id: 1,
         name: 'test1',
         index: 0,

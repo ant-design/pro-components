@@ -3,8 +3,8 @@ import {
   ProFormDateTimeRangePicker,
   ProFormText,
 } from '@ant-design/pro-components';
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, render } from '@testing-library/react';
+import { afterEach, describe, expect, it } from 'vitest';
 import { waitForWaitTime } from '../util';
 
 afterEach(() => {

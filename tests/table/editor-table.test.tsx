@@ -1824,8 +1824,6 @@ describe('EditorProTable', () => {
       { timeout: 2000 },
     );
 
-    const initialRowCount = defaultData.length;
-
     // 查找删除按钮
     const allElements = wrapper.container.querySelectorAll('a, button');
     const deleteBtn = Array.from(allElements).find((btn) =>
@@ -2039,8 +2037,6 @@ describe('EditorProTable', () => {
       />,
     );
     await waitForWaitTime(100);
-
-    const originalTitle = defaultData[0]?.title;
 
     // 修改数据
     act(() => {
@@ -2917,7 +2913,7 @@ describe('EditorProTable', () => {
     const popupContainer = document.createElement('div');
     document.body.appendChild(popupContainer);
     const getPopupContainer = vi.fn(() => popupContainer);
-    const wrapper = render(
+    render(
       <EditableProTable<DataSourceType>
         editableFormRef={editableFormRef}
         recordCreatorProps={false}
