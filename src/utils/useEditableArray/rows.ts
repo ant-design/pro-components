@@ -116,6 +116,20 @@ export function resolveFlattenParentKey<RecordType>(
   return walk(records);
 }
 
+// Newly inserted rows can carry a subtree that was never in the flat map.
+function cleanInsertedRows(rows: object[], childKey: string): object[] {
+  return rows.map((row) => {
+    const next: Record<string, unknown> = { ...row };
+    delete next.map_row_key;
+    delete next.map_row_parentKey;
+    delete next.isNewRecord;
+    const children = next[childKey];
+    if (Array.isArray(children))
+      next[childKey] = cleanInsertedRows(children, childKey);
+    return next;
+  });
+}
+
 // Register each row once. Child arrays are shared with their parent, so even
 // wide trees need no sibling scans or second pass to strip bookkeeping keys.
 function rebuildTreeStructure<T>(
@@ -137,7 +151,12 @@ function rebuildTreeStructure<T>(
     isNewRecord,
     ...fields
   } of map.values()) {
-    const nested = children.get(map_row_key);
+    const inserted = (fields as Record<string, unknown>)[childrenColumnName];
+    const nested =
+      children.get(map_row_key) ??
+      (Array.isArray(inserted)
+        ? cleanInsertedRows(inserted, childrenColumnName)
+        : undefined);
     const row = (
       nested ? { ...fields, [childrenColumnName]: nested } : fields
     ) as T;
@@ -161,7 +180,8 @@ function applyEdit<T>(map: Map<string, Entry<T>>, key: string, row: T) {
   );
 }
 
-// Form change events contain all active rows. Flatten and rebuild only once.
+// Reuse the index for ordinary field changes. A new subtree can introduce
+// keys that subsequent edits in this batch need to resolve.
 export function updateEditableRows<T>(
   data: T[],
   getRowKey: GetRowKey<T>,
@@ -169,8 +189,17 @@ export function updateEditableRows<T>(
   edits: ReadonlyMap<string, T>,
 ) {
   if (!edits.size) return data;
-  const map = flattenRecordsToMap(data, getRowKey, childrenColumnName);
-  edits.forEach((row, key) => applyEdit(map, key, row));
+  let map = flattenRecordsToMap(data, getRowKey, childrenColumnName);
+  for (const [key, row] of edits) {
+    applyEdit(map, key, row);
+    if (Array.isArray((row as Record<string, unknown>)?.[childrenColumnName])) {
+      map = flattenRecordsToMap(
+        rebuildTreeStructure(map, childrenColumnName, 'update'),
+        getRowKey,
+        childrenColumnName,
+      );
+    }
+  }
   return rebuildTreeStructure(map, childrenColumnName, 'update');
 }
 

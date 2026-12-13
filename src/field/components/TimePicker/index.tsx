@@ -21,7 +21,8 @@ const FieldTimePicker: ProFieldFC<
     text: string | number | null;
     format?: string;
     variant?: 'outlined' | 'borderless' | 'filled' | 'underlined';
-  } & ProFieldLightProps & { fieldProps?: { format?: string } }
+  } & ProFieldLightProps,
+  import('antd').TimePickerProps
 > = (
   {
     text,
@@ -40,7 +41,8 @@ const FieldTimePicker: ProFieldFC<
 ) => {
   const [open, setOpen] = useState<boolean>(false);
   const intl = useIntl();
-  const finalFormat = fieldProps?.format || format;
+  const finalFormat =
+    typeof fieldProps?.format === 'string' ? fieldProps.format : format;
 
   if (isProFieldReadMode(mode)) {
     return FieldTimePickerRead(
@@ -98,7 +100,8 @@ const FieldTimeRangePickerComponents: ProFieldFC<
     text: string[] | number[];
     format?: string;
     variant?: 'outlined' | 'borderless' | 'filled' | 'underlined';
-  } & ProFieldLightProps & { fieldProps?: { format?: string } }
+  } & ProFieldLightProps,
+  import('antd').TimeRangePickerProps
 > = (
   {
     text,
@@ -117,7 +120,8 @@ const FieldTimeRangePickerComponents: ProFieldFC<
 ) => {
   const intl = useIntl();
   const [open, setOpen] = useState<boolean>(false);
-  const finalFormat = fieldProps?.format || format;
+  const finalFormat =
+    typeof fieldProps?.format === 'string' ? fieldProps.format : format;
   const [startText, endText] = Array.isArray(text) ? text : [];
   const startTextIsNumberOrMoment =
     dayjs.isDayjs(startText) || typeof startText === 'number';

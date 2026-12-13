@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import type { AnyObject } from '../antdTypes';
 import { useRefFunction } from '../hooks/useRefFunction';
 import { recordKeyToString } from './keys';
@@ -48,7 +48,9 @@ export function useRowIndex<RecordType extends AnyObject>(
     return { aliases, paths };
   }, [dataSource, getRowKey, childrenColumnName, tableName]);
   const dataSourceKeyIndexMapRef = useRef(aliases);
-  dataSourceKeyIndexMapRef.current = aliases;
+  useLayoutEffect(() => {
+    dataSourceKeyIndexMapRef.current = aliases;
+  }, [aliases]);
   useEffect(() => {
     if (!preEditRowRefs.current.size) return;
     // name 模式下操作列使用数组索引作为 recordKey，而新增行的快照

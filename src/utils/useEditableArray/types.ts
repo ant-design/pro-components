@@ -55,7 +55,10 @@ export type RowEditableConfig<DataType> = {
     editableRows: DataType[] | DataType,
   ) => void;
   /** 正在编辑的列修改的时候 */
-  onValuesChange?(record: DataType | undefined, dataSource: DataType[]): void;
+  onValuesChange?: (
+    record: DataType | undefined,
+    dataSource: DataType[],
+  ) => void;
   /** @name 自定义编辑的操作 */
   actionRender?: ActionRenderFunction<DataType>;
   /** 行保存的时候 */

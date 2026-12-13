@@ -49,13 +49,16 @@ export function FieldTimeRangePickerLightEdit(
   ];
 
   const {
-    disabled,
+    disabled: disabledProp,
     placeholder = [
       intl.getMessage('tableForm.selectPlaceholder', '请选择'),
       intl.getMessage('tableForm.selectPlaceholder', '请选择'),
     ],
   } = fieldProps ?? {};
 
+  const disabled = Array.isArray(disabledProp)
+    ? disabledProp.every(Boolean)
+    : disabledProp;
   const handleLabelClick = () => {
     if (disabled) return;
     fieldProps?.onOpenChange?.(true);
@@ -73,7 +76,7 @@ export function FieldTimeRangePickerLightEdit(
           : undefined
       }
       label={label}
-      disabled={Array.isArray(disabled) ? disabled.every(Boolean) : disabled}
+      disabled={disabled}
       variant={variant}
       placeholder={placeholder}
       value={

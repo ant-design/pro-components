@@ -29,7 +29,7 @@ const columns: ProColumns<TableListItem>[] = [
   },
   {
     title: 'User Last Name',
-    dataIndex: 'surname',
+    dataIndex: 'lastName',
   },
   {
     title: 'ID',

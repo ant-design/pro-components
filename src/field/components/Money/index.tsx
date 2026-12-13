@@ -18,8 +18,9 @@ export type { FieldMoneyProps };
  */
 const FieldMoney: ProFieldFC<
   FieldMoneyProps,
-  import('antd').InputNumberProps<string | number> &
-    Partial<FieldMoneyProps> & { visible?: boolean; open?: boolean }
+  Omit<import('antd').InputNumberProps<string | number>, 'onBlur'> & {
+    onBlur?: (value: string) => void;
+  } & Partial<FieldMoneyProps> & { visible?: boolean; open?: boolean }
 > = (
   {
     text,

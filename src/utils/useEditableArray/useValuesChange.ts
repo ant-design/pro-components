@@ -89,10 +89,7 @@ export function useValuesChange<RecordType>(
         return newLineRecordCache?.defaultValue || ({} as RecordType);
       }
 
-      const recordKey = valueKeys.pop()?.toString() || '';
-      if (!recordKey) {
-        return newLineRecordCache?.defaultValue || ({} as RecordType);
-      }
+      const recordKey = valueKeys[valueKeys.length - 1];
 
       const fieldPath = buildFormFieldPath(recordKey);
       const newLineRecordData = normalizeRowDateValues({

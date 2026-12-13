@@ -57,11 +57,11 @@ function checkRepository() {
     const source = fs.readFileSync(file, 'utf8');
     if (/\.mdx?$/iu.test(relative)) {
       const fences =
-        /^ *(`{3,}|~{3,})[ \t]*(tsx?|typescript)\b[^\n]*\n([\s\S]*?)^ *\1[ \t]*\r?$/gmu;
+        /^ *((`|~)\2{2,})[ \t]*(tsx?|typescript)\b[^\n]*\n([\s\S]*?)^ *\1\2*[ \t]*\r?$/gmu;
       for (const match of source.matchAll(fences)) {
         const offset = source.slice(0, match.index).split('\n').length;
-        const kind = match[2] === 'tsx' ? ts.ScriptKind.TSX : ts.ScriptKind.TS;
-        violations.push(...findExplicitAny(file, match[3], offset, kind));
+        const kind = match[3] === 'tsx' ? ts.ScriptKind.TSX : ts.ScriptKind.TS;
+        violations.push(...findExplicitAny(file, match[4], offset, kind));
         checked++;
       }
     } else {

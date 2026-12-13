@@ -1,3 +1,4 @@
+import type { IndexedOption } from '../types';
 import { useControlledState } from '@rc-component/util';
 import type { SelectProps } from 'antd';
 import { ConfigProvider, Select } from 'antd';
@@ -10,7 +11,6 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import type { RequestOptionsType } from '../../../../utils';
 import { nanoid } from '../../../../utils/nanoid';
 
 export type LabeledValue = {
@@ -22,7 +22,7 @@ export type LabeledValue = {
 export type DefaultOptionType = NonNullable<SelectProps['options']>[number];
 
 // 支持 key, value, label，兼容 UserSearch 中只填写了 key 的情况。
-export type KeyLabel = Partial<LabeledValue> & RequestOptionsType;
+export type KeyLabel = Partial<LabeledValue> & IndexedOption;
 
 /** 用户扩展数据后的值类型 */
 export type DataValueType<T> = KeyLabel & T;
@@ -50,7 +50,7 @@ export interface SearchSelectProps<T = Record<string, unknown>> extends Omit<
   /** 指定默认选中的条目 */
   defaultValue?: KeyLabel | KeyLabel[];
 
-  options?: RequestOptionsType[];
+  options?: IndexedOption[];
 
   /**
    * 样式
@@ -202,10 +202,14 @@ const SearchSelect = <T,>(
   });
 
   // 获取原始 label 的辅助函数
-  const getOriginalLabel = (rawItem: unknown, rawFallback: unknown): string => {
-    const item = rawItem as { label?: unknown; text?: unknown } | undefined;
+  const getOriginalLabel = (
+    rawItem: unknown,
+    rawFallback: unknown,
+  ): React.ReactNode => {
+    const item = rawItem as
+      { label?: React.ReactNode; text?: React.ReactNode } | undefined;
     const fallbackValue = rawFallback as
-      { label?: unknown; text?: unknown } | undefined;
+      { label?: React.ReactNode; text?: unknown } | undefined;
     // 优先使用 dataItem.label（原始字符串），避免使用 value.label（可能是 optionItemRender 渲染的组件）
     if (item?.label && typeof item.label === 'string') {
       return item.label;
@@ -213,15 +217,15 @@ const SearchSelect = <T,>(
     if (item?.text && typeof item.text === 'string') {
       return item.text;
     }
-    if (item?.label) {
-      return String(item.label);
+    if (item?.label != null) {
+      return item.label;
     }
-    if (item?.text) {
-      return String(item.text);
+    if (item?.text != null) {
+      return item.text;
     }
     // 如果 dataItem 不存在，尝试从 value 中提取原始 label
-    if (fallbackValue?.label) {
-      return String(fallbackValue.label);
+    if (fallbackValue?.label != null) {
+      return fallbackValue.label;
     }
     return '';
   };
@@ -243,7 +247,7 @@ const SearchSelect = <T,>(
         return {
           ...(dataItem || {}),
           ...item,
-          label: originalLabel || item.label,
+          label: originalLabel ?? item.label,
         };
       });
     }
@@ -258,7 +262,7 @@ const SearchSelect = <T,>(
    */
   const flatOptionValues = useMemo(() => {
     const values = new Map<string, PrimitiveMatchableValue>();
-    const traverse = (opts: RequestOptionsType[]) => {
+    const traverse = (opts: IndexedOption[]) => {
       opts?.forEach((item) => {
         const itemValue = item[valuePropsName];
         if (
@@ -320,21 +324,18 @@ const SearchSelect = <T,>(
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [restProps.value, flatOptionValues]);
 
-  const genOptions = (
-    mapOptions: RequestOptionsType[],
-  ): DefaultOptionType[] => {
+  const genOptions = (mapOptions: IndexedOption[]): DefaultOptionType[] => {
     return mapOptions.map((item, index) => {
       const {
         className: itemClassName,
         optionType,
         ...resetItem
-      } = item as RequestOptionsType;
+      } = item as IndexedOption;
 
       // 获取 label，优先使用 labelPropsName，如果没有则使用 text（valueEnum 的情况）
       const label = item[labelPropsName] ?? item.text;
       const value = item[valuePropsName] as string | number | undefined;
-      const itemOptions = (item[optionsPropsName] ??
-        []) as RequestOptionsType[];
+      const itemOptions = (item[optionsPropsName] ?? []) as IndexedOption[];
 
       if (optionType === 'optGroup' || item.options) {
         return {
@@ -477,9 +478,9 @@ const SearchSelect = <T,>(
           let foundDataItem = dataItem;
           if (!foundDataItem && value && options) {
             const optionValue =
-              (value as RequestOptionsType)[valuePropsName] ??
-              (value as RequestOptionsType).value;
-            const findDataItem = (opts: RequestOptionsType[]): unknown => {
+              (value as IndexedOption)[valuePropsName] ??
+              (value as IndexedOption).value;
+            const findDataItem = (opts: IndexedOption[]): unknown => {
               for (const opt of opts) {
                 const optValue = opt[valuePropsName] ?? opt.value;
                 if (optValue === optionValue) {
@@ -487,8 +488,7 @@ const SearchSelect = <T,>(
                 }
                 if (opt[optionsPropsName] || opt.options) {
                   const found = findDataItem(
-                    (opt[optionsPropsName] as
-                      RequestOptionsType[] | undefined) ||
+                    (opt[optionsPropsName] as IndexedOption[] | undefined) ||
                       opt.options ||
                       [],
                   );

@@ -69,7 +69,7 @@ describe('useEditableMap', () => {
       originRow: TestRecordType & { index?: number },
     ) => Promise<unknown>;
     onValuesChange?: (
-      record: TestRecordType,
+      record: TestRecordType | undefined,
       dataSource: TestRecordType[],
     ) => void;
     onChange?: (

@@ -41,15 +41,11 @@ export type ProFieldLightProps = {
 export type ProFieldValueTypeFunction<T> = (item: T) => ProFieldValueTypeInput;
 
 /** 传给 ProField 读写渲染函数的合并 props */
-export type ProFieldRenderProps = Omit<
-  ProFieldFCRenderProps,
-  'text' | 'placeholder' | 'fieldProps'
-> &
+export type ProFieldRenderProps<
+  FieldProps extends object = Record<string, unknown>,
+> = Omit<ProFieldFCRenderProps, 'text' | 'placeholder' | 'fieldProps'> &
   ProRenderFieldPropsType & {
-    fieldProps?: Record<string, unknown> & {
-      onChange?(...args: unknown[]): void;
-      onBlur?(...args: unknown[]): void;
-    };
+    fieldProps?: FieldProps;
     onBlur?: (...args: unknown[]) => void;
     /** 从服务器读取选项 */
     request?: ProFieldRequestData;
@@ -66,7 +62,7 @@ export type ProFieldRenderProps = Omit<
   };
 
 /** ProField 对外 props */
-export type ProFieldPropsType = {
+export type ProFieldPropsType<FieldProps extends object = object> = {
   text?: ProFieldTextType;
   valueType?: ProFieldValueTypeInput;
-} & ProFieldRenderProps;
+} & ProFieldRenderProps<FieldProps>;

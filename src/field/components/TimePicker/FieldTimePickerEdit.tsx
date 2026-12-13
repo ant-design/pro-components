@@ -1,4 +1,4 @@
-﻿import { DatePicker } from 'antd';
+﻿import { TimePicker } from 'antd';
 import dayjs from 'dayjs';
 import React from 'react';
 import { parseValueToDay } from '../../../utils/parseValueToMoment';
@@ -11,7 +11,7 @@ type Props = Parameters<
       format?: string;
       variant?: 'outlined' | 'borderless' | 'filled' | 'underlined';
     },
-    import('antd').DatePickerProps
+    import('antd').TimePickerProps
   >
 >[0] & {
   finalFormat: string;
@@ -32,7 +32,7 @@ export function FieldTimePickerEdit(props: Props, ref: React.Ref<unknown>) {
   const dayValue = parseValueToDay(value, finalFormat) as dayjs.Dayjs;
 
   const dom = (
-    <DatePicker.TimePicker
+    <TimePicker
       ref={
         ref as React.Ref<React.ComponentRef<typeof import('antd').TimePicker>>
       }

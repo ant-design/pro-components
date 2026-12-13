@@ -423,7 +423,13 @@ function renderDefaultValueTypeLeaf(
     return <FieldSegmented text={dataValue as string} {...props} />;
   }
 
-  return <FieldText text={dataValue as string} {...props} />;
+  return (
+    <FieldText
+      text={dataValue as string}
+      {...props}
+      fieldProps={props.fieldProps as import('antd').InputProps | undefined}
+    />
+  );
 }
 
 /** 只读：空值占位、context valueTypeMap 的 render、内置 valueType */

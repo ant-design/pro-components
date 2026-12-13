@@ -8,7 +8,7 @@ type Props = Parameters<
       text: number | string;
       placeholder?: string;
     },
-    import('antd').ProgressProps & { onChange?: (value: unknown) => void }
+    import('antd').ProgressProps | import('antd').InputNumberProps<number>
   >
 >[0] & {
   placeholderValue: string;

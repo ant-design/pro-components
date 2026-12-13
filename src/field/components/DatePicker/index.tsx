@@ -24,7 +24,9 @@ const FieldDatePicker: ProFieldFC<
     variant?: 'outlined' | 'borderless' | 'filled' | 'underlined';
     picker?: 'time' | 'date' | 'week' | 'month' | 'quarter' | 'year';
   } & ProFieldLightProps,
-  import('antd').DatePickerProps
+  Omit<import('antd').DatePickerProps, 'value'> & {
+    value?: import('antd').DatePickerProps['value'] | string;
+  }
 > = (
   {
     text,

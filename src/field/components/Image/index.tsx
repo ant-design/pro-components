@@ -17,7 +17,10 @@ export type { FieldImageProps };
 const FieldImage = React.forwardRef<
   unknown,
   Parameters<
-    ProFieldFC<FieldImageProps, Omit<import('antd').ImageProps, 'placeholder'>>
+    ProFieldFC<
+      FieldImageProps,
+      Omit<import('antd').ImageProps, 'placeholder'> | import('antd').InputProps
+    >
   >[0]
 >(
   (
@@ -72,5 +75,5 @@ const FieldImage = React.forwardRef<
 
 export default FieldImage as ProFieldFC<
   FieldImageProps,
-  Omit<import('antd').ImageProps, 'placeholder'>
+  Omit<import('antd').ImageProps, 'placeholder'> | import('antd').InputProps
 >;

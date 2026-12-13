@@ -2,7 +2,11 @@
 
 export function FieldSliderRead(
   props: Parameters<
-    ProFieldFC<{ text: string }, import('antd/es/slider').SliderSingleProps>
+    ProFieldFC<
+      { text: string },
+      | import('antd/es/slider').SliderSingleProps
+      | import('antd/es/slider').SliderRangeProps
+    >
   >[0],
 ) {
   const { text, mode, render, fieldProps } = props;

@@ -37,7 +37,12 @@ const createShouldUpdate = (name: NamePath) => {
   if (path.length > 1) path.pop();
   return (prev: unknown, next: unknown) => {
     if (prev === next) return false;
-    return !isDeepEqualReact(get(prev, path), get(next, path));
+    try {
+      return !isDeepEqualReact(get(prev, path), get(next, path));
+    } catch {
+      // A user-defined accessor may throw. Let the field render its latest value.
+      return true;
+    }
   };
 };
 

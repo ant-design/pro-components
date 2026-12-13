@@ -4,7 +4,10 @@ export type ValuePair = Value[];
 
 export type FieldDigitRangeProps = {
   text: ValuePair;
-  fieldProps?: {
+  fieldProps?: Omit<
+    import('antd').InputNumberProps,
+    'value' | 'defaultValue' | 'onChange' | 'placeholder' | 'formatter'
+  > & {
     value?: ValuePair;
     defaultValue?: ValuePair;
     onChange?: (next?: ValuePair) => void;

@@ -75,16 +75,18 @@ export function parseValueToDay(
 export function parseValueToDay(
   value: DateValue,
   formatter?: string | readonly string[],
-): dayjs.Dayjs | dayjs.Dayjs[] | null | undefined;
+): dayjs.Dayjs | (dayjs.Dayjs | null | undefined)[] | null | undefined;
 export function parseValueToDay(
   value: DateValue,
   formatter?: string | readonly string[],
-): dayjs.Dayjs | dayjs.Dayjs[] | null | undefined {
+): dayjs.Dayjs | (dayjs.Dayjs | null | undefined)[] | null | undefined {
   if (isNil(value)) {
     return value as null | undefined;
   }
   if (Array.isArray(value)) {
-    return value.map((v) => parseValueToDay(v, formatter) as dayjs.Dayjs);
+    return value.map(
+      (v) => parseValueToDay(v, formatter) as dayjs.Dayjs | null | undefined,
+    );
   }
 
   if (isMoment(value)) {

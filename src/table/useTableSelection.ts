@@ -24,15 +24,17 @@ export function useTableSelection<T>(
   /** SelectedRowKeys受控处理selectRows */
   const preserveRecordsRef = React.useRef(new Map<React.Key, T>());
 
-  useEffect(() => {
-    if (!selectionEnabled || !dataSource?.length) {
-      return;
+  const currentRows = useMemo(() => {
+    const rows = new Map<React.Key, T>();
+    if (selectionEnabled) {
+      dataSource?.forEach((row) => rows.set(getRowKey(row, -1), row));
     }
-    dataSource.forEach((data) => {
-      const dataRowKey = getRowKey(data, -1);
-      preserveRecordsRef.current.set(dataRowKey, data);
-    });
+    return rows;
   }, [dataSource, getRowKey, selectionEnabled]);
+
+  useEffect(() => {
+    currentRows.forEach((row, key) => preserveRecordsRef.current.set(key, row));
+  }, [currentRows]);
 
   /** 清空所有的选中项 */
   const onCleanSelected = useRefFunction(() => {
@@ -70,10 +72,14 @@ export function useTableSelection<T>(
     };
   }, [handleRowSelectionChange, propsRowSelection, selectedRowKeys]);
 
-  const selectedRows = useMemo(
-    () => selectedRowKeys?.map((key) => preserveRecordsRef.current?.get(key)),
-    [dataSource, selectedRowKeys],
-  ) as T[];
+  const selectedRows = useMemo(() => {
+    const rows: T[] = [];
+    selectedRowKeys?.forEach((key) => {
+      const row = currentRows.get(key) ?? preserveRecordsRef.current.get(key);
+      if (row !== undefined) rows.push(row);
+    });
+    return rows;
+  }, [currentRows, selectedRowKeys]);
 
   return { onCleanSelected, selectedRowKeys, selectedRows, rowSelection };
 }

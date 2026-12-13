@@ -4,7 +4,11 @@ import type { ProFieldFC } from '../../types';
 
 export function FieldSliderEdit(
   props: Parameters<
-    ProFieldFC<{ text: string }, import('antd/es/slider').SliderSingleProps>
+    ProFieldFC<
+      { text: string },
+      | import('antd/es/slider').SliderSingleProps
+      | import('antd/es/slider').SliderRangeProps
+    >
   >[0],
   ref: React.Ref<unknown>,
 ) {

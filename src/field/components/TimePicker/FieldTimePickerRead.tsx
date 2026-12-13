@@ -9,7 +9,7 @@ type Props = Parameters<
       format?: string;
       variant?: 'outlined' | 'borderless' | 'filled' | 'underlined';
     } & ProFieldLightProps,
-    import('antd').DatePickerProps
+    import('antd').TimePickerProps
   >
 >[0] & {
   finalFormat: string;

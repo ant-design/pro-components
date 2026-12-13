@@ -1,8 +1,12 @@
 ﻿import type {
   ProFieldRequestData,
   ProFieldValueEnumType,
+  RequestOptionsType,
 } from '../../../utils';
 import type { ProFieldLightProps } from '../../types';
+
+/** Field name mapping reads arbitrary keys only inside Select. */
+export type IndexedOption = RequestOptionsType<Record<string, unknown>>;
 
 export type FieldSelectProps<
   FieldProps = Omit<import('antd').SelectProps<unknown>, 'options'> & {

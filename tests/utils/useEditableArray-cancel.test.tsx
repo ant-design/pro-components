@@ -69,7 +69,7 @@ describe('useEditableArray - Cancel Operation', () => {
       newLineConfig?: NewLineConfig<TestRecordType>,
     ) => Promise<unknown>;
     onValuesChange?: (
-      record: TestRecordType,
+      record: TestRecordType | undefined,
       dataSource: TestRecordType[],
     ) => void;
     tableName?: string;

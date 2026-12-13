@@ -58,8 +58,11 @@ export function FieldRangePickerLightEdit(
     }
   };
 
+  const disabled = Array.isArray(fieldProps?.disabled)
+    ? fieldProps.disabled.every(Boolean)
+    : fieldProps?.disabled;
   const handleLabelClick = () => {
-    if (fieldProps?.disabled) return;
+    if (disabled) return;
     fieldProps?.onOpenChange?.(true);
     setOpen(true);
   };
@@ -75,11 +78,7 @@ export function FieldRangePickerLightEdit(
             }
           : undefined
       }
-      disabled={
-        Array.isArray(fieldProps?.disabled)
-          ? fieldProps.disabled.every(Boolean)
-          : fieldProps?.disabled
-      }
+      disabled={disabled}
       value={
         dayValue || open || popoverOpen ? (
           <DatePicker.RangePicker

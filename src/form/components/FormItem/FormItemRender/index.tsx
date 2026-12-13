@@ -6,13 +6,14 @@ function getEventValue(value: unknown, key: string) {
   const target = (value as { target?: Record<string, unknown> } | null)?.target;
   return target ? target[key] : value;
 }
-interface ControlPropsType {
+interface ControlPropsType<V = unknown> {
   id: string;
-  value: unknown;
-  onChange: (value: unknown, ...args: unknown[]) => void;
+  value: V;
+  onChange: (value: V, ...args: unknown[]) => void;
 }
 
-export type WithControlPropsType<T = object> = T & Partial<ControlPropsType>;
+export type WithControlPropsType<T = object> = T &
+  Partial<ControlPropsType<T extends { value?: infer V } ? V : unknown>>;
 
 interface ControlModelType<Value = unknown> {
   value: Value;

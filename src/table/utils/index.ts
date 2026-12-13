@@ -293,11 +293,15 @@ export const parseDataIndex = (
  * @param data 列配置
  * @returns 平铺后的列配置
  */
-export const flattenColumns = <T>(data: readonly T[]): T[] => {
-  const _columns: T[] = [];
+type LeafColumn<T> = T extends { children: readonly (infer Child)[] }
+  ? LeafColumn<Child>
+  : T;
+export function flattenColumns<T>(data: readonly T[]): LeafColumn<T>[];
+export function flattenColumns(data: readonly unknown[]): unknown[] {
+  const _columns: unknown[] = [];
 
   for (let i = 0; i < data.length; i++) {
-    const _curItem = data[i] as T & { children?: T[] };
+    const _curItem = data[i] as { children?: readonly unknown[] };
     if (_curItem.children) {
       _columns.push(...flattenColumns(_curItem.children));
     } else {
@@ -306,7 +310,7 @@ export const flattenColumns = <T>(data: readonly T[]): T[] => {
   }
 
   return _columns;
-};
+}
 
 /**
  * 判断是否为本地筛选

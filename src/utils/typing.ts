@@ -305,7 +305,7 @@ export type ProFieldValueObject<Type> = Type extends
       status?: 'normal' | 'active' | 'success' | 'exception' | undefined;
       locale?: string;
       /** Percent */
-      showSymbol?: ((value: number | string) => boolean) | boolean;
+      showSymbol?: ((value: number | string | undefined) => boolean) | boolean;
       showColor?: boolean;
       precision?: number;
       moneySymbol?: boolean;
@@ -356,28 +356,27 @@ export type PageInfo = {
   current: number;
 };
 
-export type RequestOptionsType<Extra extends object = Record<string, unknown>> =
-  {
-    /**
-     * 选项的文本内容，可以是一个 React 组件。
-     */
-    label?: React.ReactNode;
-    /**
-     * 选项的值，可以是一个字符串或数字类型。
-     */
-    value?: string | number | boolean;
-    /** 渲染的节点类型 */
-    optionType?: 'optGroup' | 'option';
-    /**
-     * 当节点类型为 optGroup 时，可以使用该属性来定义其包含的子选项，每个子选项也可以使用 RequestOptionsType 类型来定义。
-     */
-    options?: RequestOptionsType<Extra>[];
-    children?: RequestOptionsType<Extra>[];
-    title?: React.ReactNode;
-    text?: React.ReactNode;
-    key?: React.Key | boolean;
-    disabled?: boolean;
-  } & Extra;
+export type RequestOptionsType<Extra extends object = object> = {
+  /**
+   * 选项的文本内容，可以是一个 React 组件。
+   */
+  label?: React.ReactNode;
+  /**
+   * 选项的值，可以是一个字符串或数字类型。
+   */
+  value?: string | number | boolean | null;
+  /** 渲染的节点类型 */
+  optionType?: 'optGroup' | 'option';
+  /**
+   * 当节点类型为 optGroup 时，可以使用该属性来定义其包含的子选项，每个子选项也可以使用 RequestOptionsType 类型来定义。
+   */
+  options?: RequestOptionsType<Extra>[];
+  children?: RequestOptionsType<Extra>[];
+  title?: React.ReactNode;
+  text?: React.ReactNode;
+  key?: React.Key | boolean;
+  disabled?: boolean;
+} & Extra;
 
 export type ProFieldRequestData<
   U = { keyWords?: string; title?: string } & Record<string, unknown>,
@@ -425,7 +424,7 @@ export type ProFieldValueObjectType = {
    * - showColor?: 是否显示颜色条，默认为 false
    * - precision?: 保留几位小数，默认为 2
    */
-  showSymbol?: ((value: number | string) => boolean) | boolean;
+  showSymbol?: ((value: number | string | undefined) => boolean) | boolean;
   showColor?: boolean;
   precision?: number;
   /**
@@ -483,11 +482,9 @@ export type SearchConvertKeyFn<
   convert(value: Value, field: NamePath, entity?: Entity): Result;
 }['convert'];
 
-export type ProTableEditableFnType<T, Value = unknown> = (
-  value: Value,
-  record: T,
-  index: number,
-) => boolean;
+export type ProTableEditableFnType<T, Value = unknown> = {
+  editable(value: Value, record: T, index: number): boolean;
+}['editable'];
 
 // 支持的变形，还未完全支持完毕
 /** 支持的变形，还未完全支持完毕 */
@@ -626,12 +623,12 @@ export type ProSchema<
    *
    * @name 自定义 render 内容
    */
-  renderText?: (
+  renderText?(
     text: FieldValue,
     record: Entity,
     index: number,
     action: SchemaAction<ComponentsType, Entity>,
-  ) => unknown;
+  ): unknown;
   /**
    * Render 方法只管理的只读模式，编辑模式需要使用 formItemRender
    *
@@ -667,7 +664,7 @@ export type ProSchema<
    *
    * @name 自定义编辑模式
    */
-  formItemRender?: (
+  formItemRender?(
     schema: ProSchema<
       Entity,
       ExtraProps,
@@ -685,24 +682,31 @@ export type ProSchema<
       /** Form.Item may inject custom value/trigger prop names. */
       [key: string]: unknown;
       [trigger: `on${string}`]:
-        ((...args: FieldValue[]) => unknown) | undefined;
-      onSelect?: (value: FieldValue) => void;
-      onChange?: (value: FieldValue) => void;
+        { call(...args: FieldValue[]): unknown }['call'] | undefined;
+      onSelect?(value: FieldValue): void;
+      onChange?(value: FieldValue): void;
       value?: FieldValue;
       type: ComponentsType;
       recordKey?: React.Key | React.Key[];
       record?: Entity;
       isEditable?: boolean;
-      defaultRender: (
-        newItem: ProSchema<Entity, ExtraProps, ComponentsType, ValueType>,
-      ) => JSX.Element | null;
+      defaultRender(
+        newItem: ProSchema<
+          Entity,
+          ExtraProps,
+          ComponentsType,
+          ValueType,
+          ExtraFormItemProps,
+          FieldValue
+        >,
+      ): JSX.Element | null;
     },
     form: FormInstance,
     action?: Omit<
       UseEditableUtilType<Entity & object>,
       'newLineRecord' | 'editableKeys' | 'actionRender' | 'setEditableRowKeys'
     >,
-  ) => React.ReactNode;
+  ): React.ReactNode;
 
   /**
    *  @name 可编辑表格是否可编辑
@@ -713,7 +717,7 @@ export type ProSchema<
    * @example 如果id=1不允许编辑
    * editable={(value,row,index)=> row.id !==1 }
    */
-  editable?: false | ProTableEditableFnType<Entity>;
+  editable?: false | ProTableEditableFnType<Entity, FieldValue>;
 
   /** @name 从服务器请求枚举 */
   request?: ProFieldRequestData;
@@ -777,8 +781,9 @@ export interface ProFieldProps {
    * 自定义渲染函数
    */
   render?: (
-    dom: ReactNode,
+    text: ReactNode,
     props: ProFieldProps & Record<string, unknown>,
+    dom: JSX.Element,
   ) =>
     | ReactNode
     | {

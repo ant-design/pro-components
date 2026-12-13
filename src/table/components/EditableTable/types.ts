@@ -90,7 +90,7 @@ export type EditableProTableProps<
   /** 最大行数 */
   maxLength?: number;
   /** Table 的值发生改变，为了适应 Form 调整了顺序 */
-  onValuesChange?: (values: T[], record: T) => void;
+  onValuesChange?: (values: T[], record: T | undefined) => void;
   /** 是否受控，如果为 true，每次 value 更新都会重置表单 */
   controlled?: boolean;
   /** FormItem 的设置 */

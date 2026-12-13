@@ -85,9 +85,17 @@ export function isDeepEqualReact(
 
     if (a instanceof RegExp && b instanceof RegExp)
       return a.source === b.source && a.flags === b.flags;
-    if (a.valueOf !== Object.prototype.valueOf && a.valueOf)
+    if (
+      a.valueOf !== Object.prototype.valueOf &&
+      typeof a.valueOf === 'function' &&
+      typeof b.valueOf === 'function'
+    )
       return a.valueOf() === b.valueOf();
-    if (a.toString !== Object.prototype.toString && a.toString)
+    if (
+      a.toString !== Object.prototype.toString &&
+      typeof a.toString === 'function' &&
+      typeof b.toString === 'function'
+    )
       return a.toString() === b.toString();
 
     keys = Object.keys(a);

@@ -32,7 +32,10 @@ function EditableTableValueChangeEffect<DataType>({
 }: {
   list?: DataType[];
   initialValue: readonly DataType[];
-  onValuesChange?: (record: DataType, dataSource: DataType[]) => void;
+  onValuesChange?: (
+    record: DataType | undefined,
+    dataSource: DataType[],
+  ) => void;
 }) {
   const preData = useRef<readonly DataType[]>(initialValue);
 
@@ -157,7 +160,7 @@ function EditableTable<
 
   /** 受控模式在字段变更时同步值，非受控模式由 onDataSourceChange 通知。 */
   const handleValuesChange = useRefFunction(
-    (r: DataType, dataSource: DataType[]) => {
+    (r: DataType | undefined, dataSource: DataType[]) => {
       props.editable?.onValuesChange?.(r, dataSource);
       props.onValuesChange?.(dataSource, r);
 

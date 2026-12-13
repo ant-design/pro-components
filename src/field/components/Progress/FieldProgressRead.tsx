@@ -9,14 +9,16 @@ type Props = Parameters<
       text: number | string;
       placeholder?: string;
     },
-    import('antd').ProgressProps & { onChange?: (value: unknown) => void }
+    import('antd').ProgressProps | import('antd').InputNumberProps<number>
   >
 >[0] & {
   realValue: number | string;
 };
 
 export function FieldProgressRead(props: Props, ref: React.Ref<unknown>) {
-  const { mode, render, fieldProps, realValue } = props;
+  const { mode, render, realValue } = props;
+  const fieldProps = props.fieldProps as
+    import('antd').ProgressProps | undefined;
   const dom = (
     <Progress
       ref={ref as React.Ref<React.ComponentRef<typeof import('antd').Progress>>}

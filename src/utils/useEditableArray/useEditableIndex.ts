@@ -19,7 +19,7 @@ export function useEditableIndex<RecordType>(
       const cellKeysMap = new Map<string, string[]>();
       keys?.forEach((key) => {
         const keyStr = key?.toString();
-        if (!keyStr || rowKeySet.has(keyStr)) return;
+        if (keyStr == null || rowKeySet.has(keyStr)) return;
         // 行级判断保持精确匹配语义：含 ':' 的键仍可整串作为 rowKey 命中
         rowKeySet.add(keyStr);
         // 复合键 `${rowKey}:${dataIndex}` 归入 cell 级索引。

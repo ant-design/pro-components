@@ -23,7 +23,7 @@ export type UseOverlayFormOptions<T> = {
   /** 内部 formRef（由 hook 创建并管理） */
   formRef: React.MutableRefObject<ProFormInstance<T> | undefined>;
   /** 用户从外部传入的 formRef（用于 useImperativeHandle 暴露） */
-  propsFormRef?: React.MutableRefObject<unknown> | React.RefObject<unknown>;
+  propsFormRef?: React.Ref<unknown>;
   /** 是否在关闭时销毁并重置表单 */
   destroyOnHidden?: boolean;
   /** 提交超时（毫秒），超时期间禁用取消按钮 */

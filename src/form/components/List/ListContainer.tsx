@@ -39,7 +39,7 @@ async function wrapWithGuard<TArgs extends unknown[]>(
   return res;
 }
 
-const ProFormListContainer: React.FC<ProFormListItemProps> = (props) => {
+const ProFormListContainer = <T,>(props: ProFormListItemProps<T>) => {
   const intl = useIntl();
   const {
     creatorButtonProps,

@@ -6,16 +6,7 @@ import type { ProFieldFC } from '../../types';
 type FieldTextEditProps = Parameters<
   ProFieldFC<
     { text: string; emptyText?: React.ReactNode },
-    Pick<
-      import('antd').InputProps,
-      | 'autoFocus'
-      | 'placeholder'
-      | 'style'
-      | 'className'
-      | 'prefix'
-      | 'suffix'
-      | 'onChange'
-    >
+    import('antd').InputProps
   >
 >[0] & {
   inputRef: React.RefObject<import('antd').InputRef>;

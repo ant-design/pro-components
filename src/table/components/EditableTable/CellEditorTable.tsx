@@ -59,7 +59,7 @@ export function CellEditorTable<
   });
 
   const handleValuesChange = useRefFunction(
-    (record: DataType, dataSource: DataType[]) => {
+    (record: DataType | undefined, dataSource: DataType[]) => {
       props.editable?.onValuesChange?.(record, dataSource);
       if (!props.controlled) props.onChange?.(dataSource);
     },

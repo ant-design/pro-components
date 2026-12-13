@@ -14,7 +14,8 @@ const FieldSlider: ProFieldFC<
   {
     text: string;
   },
-  import('antd/es/slider').SliderSingleProps
+  | import('antd/es/slider').SliderSingleProps
+  | import('antd/es/slider').SliderRangeProps
 > = (props, ref) => {
   const { mode } = props;
   if (isProFieldReadMode(mode)) {

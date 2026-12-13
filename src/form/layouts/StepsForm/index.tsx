@@ -63,7 +63,7 @@ type StepsFormProps<T = Record<string, unknown>> = {
     defaultDom: React.ReactNode,
   ) => React.ReactNode;
   /** @name 当前展示表单的 formRef */
-  formRef?: React.MutableRefObject<ProFormInstance | undefined | null>;
+  formRef?: React.MutableRefObject<ProFormInstance<T> | undefined | null>;
   /**
    * 分步容器 ref：合并取值、指定步表单实例、无校验跳转等
    * @name 分步容器 ref

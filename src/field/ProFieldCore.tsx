@@ -71,16 +71,26 @@ export function createProField(
     const context = useContext(ProConfigContext);
 
     const onChangeCallBack = useRefFunction((...restParams: unknown[]) => {
-      restFieldProps?.onChange?.(...restParams);
+      if (
+        restFieldProps &&
+        'onChange' in restFieldProps &&
+        typeof restFieldProps.onChange === 'function'
+      )
+        restFieldProps.onChange(...restParams);
       onChange?.(...restParams);
     });
 
     const onBlurCallBack = useRefFunction((...restParams: unknown[]) => {
-      restFieldProps?.onBlur?.(...restParams);
+      if (
+        restFieldProps &&
+        'onBlur' in restFieldProps &&
+        typeof restFieldProps.onBlur === 'function'
+      )
+        restFieldProps.onBlur(...restParams);
       injectedOnBlur?.(...restParams);
     });
 
-    const fieldProps: ProFieldPropsType['fieldProps'] =
+    const fieldProps: ProFieldRenderProps['fieldProps'] =
       useDeepCompareMemo(() => {
         return value !== undefined || restFieldProps || injectedOnBlur
           ? {

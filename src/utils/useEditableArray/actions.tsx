@@ -111,9 +111,19 @@ export function SaveEditableAction<T>(
   return (
     <a
       key="save"
+      role="button"
+      tabIndex={loading ? -1 : 0}
+      aria-disabled={loading}
+      onKeyDown={(event) => {
+        if (event.key !== 'Enter' && event.key !== ' ') return;
+        event.preventDefault();
+        event.stopPropagation();
+        if (!loading && !event.repeat) event.currentTarget.click();
+      }}
       onClick={async (e) => {
         e.stopPropagation();
         e.preventDefault();
+        if (loading) return;
         try {
           await save();
         } catch {

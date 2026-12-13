@@ -173,7 +173,7 @@ export function useCancelEdit<RecordType extends AnyObject>(
         // 非 name 模式：字段以 `{ [recordKey]: { [dataIndex]: value } }` 嵌套存储，
         // 直接清空整个嵌套对象，避免下次渲染仍展示输入框残留
         const recordKeyStr = recordKeyToString(recordKey)?.toString();
-        if (!recordKeyStr) return;
+        if (recordKeyStr == null) return;
         try {
           form.resetFields([[recordKeyStr]]);
           form.setFieldsValue({ [recordKeyStr]: undefined });

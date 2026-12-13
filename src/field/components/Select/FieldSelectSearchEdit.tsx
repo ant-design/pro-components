@@ -2,10 +2,9 @@ import type { GetRef, SelectProps } from 'antd';
 import { Select, Spin } from 'antd';
 import React, { useMemo } from 'react';
 import type { IntlType } from '../../../provider';
-import type { RequestOptionsType } from '../../../utils';
 import type { ProFieldFC } from '../../types';
 import SearchSelect from './SearchSelect';
-import type { FieldSelectProps } from './types';
+import type { FieldSelectProps, IndexedOption } from './types';
 
 export type FieldSelectFullProps = FieldSelectProps &
   Pick<SelectProps, 'fieldNames' | 'style' | 'className'>;
@@ -15,7 +14,7 @@ export type FieldSelectSearchEditProps = Parameters<
 >[0] & {
   intl: IntlType;
   loading: boolean;
-  options: RequestOptionsType[];
+  options: IndexedOption[];
   fetchData: (keyWord?: string) => void;
   resetData: () => void;
   inputRef: React.RefObject<GetRef<typeof Select>>;
@@ -49,7 +48,7 @@ export function FieldSelectSearchEdit(props: FieldSelectSearchEditProps) {
 
     const valueKey = fieldProps?.fieldNames?.value ?? 'value';
     const childrenKey = fieldProps?.fieldNames?.options ?? 'options';
-    const normalize = (items: RequestOptionsType[]): RequestOptionsType[] => {
+    const normalize = (items: IndexedOption[]): IndexedOption[] => {
       const numericValues = new Set(
         items
           .map((item) => item[valueKey])

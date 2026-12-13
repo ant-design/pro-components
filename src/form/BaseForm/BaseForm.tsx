@@ -125,6 +125,7 @@ export type CommonFormProps<
    * - formRef.current.nativeElement => `2.29.1+`
    */
   formRef?:
+    | React.RefCallback<ProFormRef<T>>
     | React.MutableRefObject<ProFormRef<T> | undefined>
     | React.RefObject<ProFormRef<T> | undefined>;
 

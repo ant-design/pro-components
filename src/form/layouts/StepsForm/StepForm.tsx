@@ -43,9 +43,7 @@ function StepForm<T = Record<string, unknown>>(
   );
 
   /** 重置 formRef */
-  useImperativeHandle(propFormRef, () => formRef.current, [
-    propFormRef?.current,
-  ]);
+  useImperativeHandle(propFormRef, () => formRef.current, [formRef.current]);
 
   /** Dom 不存在的时候解除挂载 */
   useEffect(() => {

@@ -25,9 +25,9 @@ const WrapContent: React.FC<{
   });
 
   const ErrorComponent =
-    typeof props.ErrorBoundary === 'function'
-      ? props.ErrorBoundary
-      : ErrorBoundary;
+    typeof props.ErrorBoundary === 'boolean' || props.ErrorBoundary == null
+      ? ErrorBoundary
+      : props.ErrorBoundary;
   return props.ErrorBoundary === false ? (
     <Layout.Content
       className={contentClassName}

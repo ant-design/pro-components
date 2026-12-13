@@ -51,17 +51,6 @@ export type ProHelpProps<ValueType> = {
   ) => Promise<ProHelpDataSourceChildren<ValueType>[]>;
 };
 
-export type ProHelpContentPanelProps = {
-  /**
-   * 控制当前选中的帮助文档
-   */
-  selectedKey: React.Key;
-  className?: string;
-  parentItem?: ProHelpDataSource<unknown>;
-
-  onScroll?: (key?: string) => void;
-};
-
 export const ProHelp = <ValueTypeMap = { text: unknown },>({
   dataSource,
   valueTypeMap = new Map(),

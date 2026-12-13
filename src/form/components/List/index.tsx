@@ -71,7 +71,7 @@ export type FormListActionType<T = Record<string, unknown>> =
   };
 
 export type ProFormListProps<T> = Omit<FormListProps, 'children' | 'rules'> &
-  ProFromListCommonProps & {
+  ProFromListCommonProps<T> & {
     /**
      * @name 列表的标签
      */
@@ -94,7 +94,7 @@ export type ProFormListProps<T> = Omit<FormListProps, 'children' | 'rules'> &
      * @example 阻止新增 actionGuard={{beforeAddRow:()=> return false}}
      */
     actionGuard?: FormListActionGuard;
-    children?: ReactNode | ChildrenItemFunction;
+    children?: ReactNode | ChildrenItemFunction<T>;
 
     /**
      * @name 在最后增加一个 dom
@@ -149,7 +149,9 @@ export type ProFormListProps<T> = Omit<FormListProps, 'children' | 'rules'> &
     readonly?: boolean;
   } & Pick<ProFormGridConfig, 'colProps' | 'rowProps'>;
 
-function ProFormList<T>(props: ProFormListProps<T>): React.JSX.Element | null {
+function ProFormList<T = Record<string, unknown>>(
+  props: ProFormListProps<T>,
+): React.JSX.Element | null {
   /** 保存 Form.List 原始 action，供 useImperativeHandle 与渲染函数消费 */
   const actionRefs = useRef<FormListOperation>();
   /** 保存经过 actionGuard 包装、带 onAfterAdd/onAfterRemove 回调的 action（#8939） */

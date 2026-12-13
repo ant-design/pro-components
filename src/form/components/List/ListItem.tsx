@@ -23,7 +23,7 @@ import { EditOrReadOnlyContext } from '../../BaseForm/EditOrReadOnlyContext';
 import { useGridHelpers } from '../../helpers';
 import { FormListContext } from './FormListContext';
 
-export type ChildrenItemFunction = (
+export type ChildrenItemFunction<T = Record<string, unknown>> = (
   /**
    * @name 当前行的meta信息
    * @example {name: number; key: number}
@@ -47,13 +47,13 @@ export type ChildrenItemFunction = (
      * @name 获取当前行的数据
      * @example getCurrentRowData -> {id:"xxx",name:'123',age:18}
      */
-    getCurrentRowData: () => Record<string, unknown>;
+    getCurrentRowData: () => T;
     /**
      * @name 设置当前行的数据
      * @example {id:"123",name:'123'} -> setCurrentRowData({name:'xxx'}) -> {id:"123",name:'123'}
      * @example {id:"123",name:'123'} -> setCurrentRowData({name:undefined}) -> {id:"123"}
      */
-    setCurrentRowData: (data: Record<string, unknown>) => void;
+    setCurrentRowData: (data: Partial<T>) => void;
   },
   /**
    * 透传总行数
@@ -118,7 +118,7 @@ export type FormListActionGuard = {
   ) => boolean | Promise<boolean>;
 };
 
-export type ProFromListCommonProps = {
+export type ProFromListCommonProps<T = Record<string, unknown>> = {
   /**
    * @name 提交时转化值，一般用于将值转化为提交的数据
    * @param value 字段的值
@@ -191,7 +191,7 @@ export type ProFromListCommonProps = {
    * @example 每次生成新的数据都会生成 id
    * creatorRecord={()=>{ id: crypto.randomUUID()}}
    */
-  creatorRecord?: Record<string, unknown> | (() => Record<string, unknown>);
+  creatorRecord?: Partial<T> | (() => Partial<T>);
 
   /**
    * @name 自定义操作按钮
@@ -268,46 +268,47 @@ export type ProFromListCommonProps = {
   containerStyle?: CSSProperties;
 };
 
-export type ProFormListItemProps = ProFromListCommonProps & {
-  formInstance: FormInstance;
-  action: FormListOperation;
-  actionGuard?: FormListActionGuard;
-  /** 同步 actionGuard 包装后的 action,供外层 actionRef 使用(#8939) */
-  guardedActionRef?: React.MutableRefObject<FormListOperation | undefined>;
-  prefixCls: string;
-  fields: FormListFieldData[];
-  meta: {
-    errors: ReactNode[];
-  };
-  name: FormListProps['name'];
-  originName: FormListProps['name'];
-  fieldExtraRender?: (
-    fieldAction: FormListOperation,
+export type ProFormListItemProps<T = Record<string, unknown>> =
+  ProFromListCommonProps<T> & {
+    formInstance: FormInstance;
+    action: FormListOperation;
+    actionGuard?: FormListActionGuard;
+    /** 同步 actionGuard 包装后的 action,供外层 actionRef 使用(#8939) */
+    guardedActionRef?: React.MutableRefObject<FormListOperation | undefined>;
+    prefixCls: string;
+    fields: FormListFieldData[];
     meta: {
-      errors?: React.ReactNode[];
-      warnings?: React.ReactNode[];
-    },
-  ) => React.ReactNode;
-  /** 列表当前条目数量 */
-  count: number;
+      errors: ReactNode[];
+    };
+    name: FormListProps['name'];
+    originName: FormListProps['name'];
+    fieldExtraRender?: (
+      fieldAction: FormListOperation,
+      meta: {
+        errors?: React.ReactNode[];
+        warnings?: React.ReactNode[];
+      },
+    ) => React.ReactNode;
+    /** 列表当前条目数量 */
+    count: number;
 
-  children?: ReactNode | ChildrenItemFunction;
-  /**
-   * 数据新增成功回调
-   */
-  onAfterAdd?: (
-    ...params: [...Parameters<FormListOperation['add']>, number]
-  ) => void;
-  /**
-   * 数据移除成功回调
-   */
-  onAfterRemove?: (
-    ...params: [...Parameters<FormListOperation['remove']>, number]
-  ) => void;
+    children?: ReactNode | ChildrenItemFunction<T>;
+    /**
+     * 数据新增成功回调
+     */
+    onAfterAdd?: (
+      ...params: [...Parameters<FormListOperation['add']>, number]
+    ) => void;
+    /**
+     * 数据移除成功回调
+     */
+    onAfterRemove?: (
+      ...params: [...Parameters<FormListOperation['remove']>, number]
+    ) => void;
 
-  /** 是否只读模式 */
-  readonly: boolean;
-};
+    /** 是否只读模式 */
+    readonly: boolean;
+  };
 
 /**
  * 统一渲染一个带 Tooltip 的操作 icon，内置 loading 状态。
@@ -356,12 +357,12 @@ function renderActionIcon({
   );
 }
 
-const ProFormListItem: React.FC<
-  ProFormListItemProps & {
+const ProFormListItem = <T,>(
+  props: ProFormListItemProps<T> & {
     field: FormListFieldData;
     index: number;
-  }
-> = (props) => {
+  },
+) => {
   const {
     creatorButtonProps: _creatorButtonProps,
     deleteIconProps,
@@ -440,7 +441,7 @@ const ProFormListItem: React.FC<
   };
   const formListAction = {
     getCurrentRowData,
-    setCurrentRowData: (data: Record<string, unknown>) => {
+    setCurrentRowData: (data: Partial<T>) => {
       const oldTableDate = formInstance?.getFieldsValue?.() || {};
       const rowKeyName = rowKeyPath;
       const updateValues = set(oldTableDate, rowKeyName, {
@@ -455,7 +456,7 @@ const ProFormListItem: React.FC<
   const childrenArray = listToArray(children as React.ReactNode)
     .map((childrenItem) => {
       if (typeof childrenItem === 'function') {
-        return (childrenItem as ChildrenItemFunction)?.(
+        return (childrenItem as ChildrenItemFunction<T>)?.(
           field,
           index,
           {

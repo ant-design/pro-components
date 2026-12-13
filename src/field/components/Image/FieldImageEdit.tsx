@@ -4,7 +4,10 @@ import type { ProFieldFC } from '../../types';
 import type { FieldImageProps } from './types';
 
 type Props = Parameters<
-  ProFieldFC<FieldImageProps, Omit<import('antd').ImageProps, 'placeholder'>>
+  ProFieldFC<
+    FieldImageProps,
+    Omit<import('antd').ImageProps, 'placeholder'> | import('antd').InputProps
+  >
 >[0] & {
   placeholderValue: string;
 };

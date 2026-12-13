@@ -129,7 +129,7 @@ const filterMenuData = (menuData: readonly MenuDataItem[]): MenuDataItem[] =>
 // Keep the dynamic matcher cache bounded across tenant/menu changes.
 const patterns = new Map<string, ReturnType<typeof match>>();
 export function matchesRoute(pattern: string, pathname: string, end = true) {
-  if (/^[a-zA-Z0-9_./-]+$/.test(pattern)) {
+  if (/^[a-zA-Z0-9_./-]+$/.test(pattern) && /^\p{ASCII}*$/u.test(pathname)) {
     const path = pathname.toLowerCase();
     const literal = pattern.toLowerCase();
     return (

@@ -13,8 +13,9 @@ type Props = Omit<
   Parameters<
     ProFieldFC<
       FieldMoneyProps,
-      import('antd').InputNumberProps<string | number> &
-        Partial<FieldMoneyProps> & { visible?: boolean; open?: boolean }
+      Omit<import('antd').InputNumberProps<string | number>, 'onBlur'> & {
+        onBlur?: (value: string) => void;
+      } & Partial<FieldMoneyProps> & { visible?: boolean; open?: boolean }
     >
   >[0],
   'moneySymbol'
@@ -135,10 +136,7 @@ export function FieldMoneyEdit(props: Props, ref: React.Ref<unknown>) {
                   '',
                 );
               }
-              (
-                fieldProps?.onBlur as unknown as
-                  ((value: string) => void) | undefined
-              )?.(value);
+              fieldProps.onBlur?.(value);
             }
           : undefined
       }

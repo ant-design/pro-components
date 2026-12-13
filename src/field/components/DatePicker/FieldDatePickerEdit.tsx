@@ -14,7 +14,9 @@ type Props = Parameters<
       variant?: 'outlined' | 'borderless' | 'filled' | 'underlined';
       picker?: 'time' | 'date' | 'week' | 'month' | 'quarter' | 'year';
     },
-    import('antd').DatePickerProps
+    Omit<import('antd').DatePickerProps, 'value'> & {
+      value?: import('antd').DatePickerProps['value'] | string;
+    }
   >
 >[0] & {
   format: string;

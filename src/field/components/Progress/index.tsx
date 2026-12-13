@@ -20,7 +20,7 @@ const FieldProgress: ProFieldFC<
     text: number | string;
     placeholder?: string;
   },
-  import('antd').ProgressProps & { onChange?: (value: unknown) => void }
+  import('antd').ProgressProps | import('antd').InputNumberProps<number>
 > = (props, ref) => {
   const intl = useIntl();
   const { text, mode, placeholder } = props;

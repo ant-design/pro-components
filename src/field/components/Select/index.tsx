@@ -9,10 +9,7 @@ import useDeepCompareMemo from '../../../utils/hooks/useDeepCompareMemo';
 import { useRefFunction } from '../../../utils/hooks/useRefFunction';
 import { nanoid } from '../../../utils/nanoid';
 import { objectToMap } from '../../../utils/proFieldParsingText';
-import type {
-  ProFieldValueEnumType,
-  RequestOptionsType,
-} from '../../../utils/typing';
+import type { ProFieldValueEnumType } from '../../../utils/typing';
 import {
   isProFieldEditOrUpdateMode,
   isProFieldReadMode,
@@ -23,11 +20,17 @@ import type { ProFieldFC } from '../../types';
 import { FieldSelectLightEdit } from './FieldSelectLightEdit';
 import { FieldSelectRead } from './FieldSelectRead';
 import { FieldSelectSearchEdit } from './FieldSelectSearchEdit';
-import type { FieldSelectProps } from './types';
+import type { FieldSelectProps, IndexedOption } from './types';
 
 export type { FieldSelectProps };
 
-type SelectOptionType = Partial<RequestOptionsType>[];
+type SelectOptionType = Partial<IndexedOption>[];
+
+function getOptionChildren({ children, options }: IndexedOption) {
+  // fieldNames.children can point at the same array as options.
+  if (!children || children === options) return options ?? [];
+  return options ? [...children, ...options] : children;
+}
 
 /**
  * 递归筛选 item
@@ -36,7 +39,7 @@ type SelectOptionType = Partial<RequestOptionsType>[];
  * @param keyWords
  * @returns
  */
-function filerByItem(item: RequestOptionsType, keyWords?: string) {
+function filterByItem(item: IndexedOption, keyWords?: string): boolean {
   if (!keyWords) return true;
   if (
     item?.label?.toString().toLowerCase().includes(keyWords.toLowerCase()) ||
@@ -44,15 +47,7 @@ function filerByItem(item: RequestOptionsType, keyWords?: string) {
   ) {
     return true;
   }
-  if (item.children || item.options) {
-    const findItem = [...(item.children || []), ...(item.options || [])].find(
-      (mapItem) => {
-        return filerByItem(mapItem, keyWords);
-      },
-    );
-    if (findItem) return true;
-  }
-  return false;
+  return getOptionChildren(item).some((child) => filterByItem(child, keyWords));
 }
 
 /**
@@ -63,7 +58,15 @@ function filerByItem(item: RequestOptionsType, keyWords?: string) {
 export { proFieldParsingValueEnumToArray };
 
 export const useFieldFetchData = (
-  props: FieldSelectProps & {
+  props: FieldSelectProps<{
+    options?: IndexedOption[];
+    treeData?: IndexedOption[];
+    fieldNames?: { children?: string; label?: string; value?: string };
+    searchValue?: string;
+    showSearch?: boolean | object;
+    filterOption?: unknown;
+    debounceTime?: number;
+  }> & {
     proFieldKey?: React.Key;
     defaultKeyWords?: string;
     cacheForSwr?: boolean;
@@ -71,7 +74,9 @@ export const useFieldFetchData = (
 ): [boolean, SelectOptionType, (keyWord?: string) => void, () => void] => {
   const { cacheForSwr, fieldProps } = props;
   const initialControlledSearchValue =
-    typeof fieldProps?.showSearch === 'object'
+    typeof fieldProps?.showSearch === 'object' &&
+    'searchValue' in fieldProps.showSearch &&
+    typeof fieldProps.showSearch.searchValue === 'string'
       ? fieldProps.showSearch.searchValue
       : fieldProps?.searchValue;
 
@@ -97,7 +102,7 @@ export const useFieldFetchData = (
         ({ value, text, ...rest }) => ({
           label: text,
           value,
-          key: value,
+          key: value ?? undefined,
           ...rest,
         }),
       );
@@ -199,11 +204,8 @@ export const useFieldFetchData = (
         };
       }
       if (item.children || item.options) {
-        const childrenOptions = [
-          ...(item.children || []),
-          ...(item.options || []),
-        ].filter((mapItem) => {
-          return filerByItem(mapItem, keyWords);
+        const childrenOptions = getOptionChildren(item).filter((mapItem) => {
+          return filterByItem(mapItem, keyWords);
         });
         return {
           ...item,
@@ -222,7 +224,7 @@ export const useFieldFetchData = (
       return opt?.filter((item) => {
         if (!item) return false;
         if (!keyWords) return true;
-        return filerByItem(item, keyWords);
+        return filterByItem(item, keyWords);
       });
     }
 

@@ -307,7 +307,11 @@ const ValueTypeToComponentMap: Record<
     'valueEnum' in props && props.isDefaultValueType ? (
       wrapProFieldLight(props.light, <FieldSelect {...props} text={text} />)
     ) : (
-      <FieldText {...props} text={text as string} />
+      <FieldText
+        {...props}
+        fieldProps={props.fieldProps as import('antd').InputProps | undefined}
+        text={text as string}
+      />
     ),
   ),
   checkbox: sameRenderPair<FieldTextOf<typeof FieldCheckbox>>((text, props) => (

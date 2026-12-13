@@ -17,9 +17,19 @@ import ProField from '../Field';
 const valueType = 'text' as const;
 const TEXT_FALLBACK_VALUE_TYPE_MAP: Record<string, ValueTypeRenderFallback> = {
   text: {
-    render: (text, props) => <FieldText {...props} text={text as string} />,
+    render: (text, props) => (
+      <FieldText
+        {...props}
+        fieldProps={props.fieldProps as import('antd').InputProps | undefined}
+        text={text as string}
+      />
+    ),
     formItemRender: (text, props) => (
-      <FieldText {...props} text={text as string} />
+      <FieldText
+        {...props}
+        fieldProps={props.fieldProps as import('antd').InputProps | undefined}
+        text={text as string}
+      />
     ),
   },
 };

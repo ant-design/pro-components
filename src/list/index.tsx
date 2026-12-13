@@ -49,9 +49,6 @@ type ProListMetaAction<T> = ProListMeta<T> & {
   cardActionProps?: 'extra' | 'actions';
 };
 
-type IfAny<T, Y, N> = 0 extends 1 & T ? Y : N;
-type IsAny<T> = IfAny<T, true, false>;
-
 export type BaseProListMetas<T = Record<string, unknown>> = {
   [key: string]: unknown;
   type?: ProListMeta<T>;
@@ -67,7 +64,7 @@ export type BaseProListMetas<T = Record<string, unknown>> = {
  * @deprecated 推荐使用 columns + listSlot 的方式，与 ProTable 共用同一套 API
  */
 export type ProListMetas<T = Record<string, unknown>> = BaseProListMetas<T> & {
-  [key in keyof T]?: IsAny<T> extends true
+  [key in keyof T]?: string extends keyof T
     ? ProListMetaAction<T>
     : ProListMeta<T>;
 };
@@ -156,7 +153,7 @@ function enrichColumnsWithDefaults<RecordType>(
 
 function InternalProList<
   RecordType extends object,
-  U extends Record<string, unknown> = Record<string, unknown>,
+  U extends object = Record<string, unknown>,
 >(props: ProListProps<RecordType, U>) {
   const {
     metas,
@@ -267,7 +264,7 @@ function InternalProList<
   );
 
   return wrapSSR(
-    <ProTable<RecordType, U>
+    <ProTable<RecordType, { [K in keyof U]: U[K] }>
       tooltip={tooltip}
       {...(rest as ProTableProps<RecordType, U>)}
       actionRef={actionRef}
@@ -287,7 +284,7 @@ function InternalProList<
 /** BaseProList 默认隐藏卡片、搜索和工具栏 */
 function BaseProList<
   RecordType extends object,
-  U extends Record<string, unknown> = Record<string, unknown>,
+  U extends object = Record<string, unknown>,
 >(props: ProListProps<RecordType, U>) {
   return (
     <ProConfigProvider needDeps>
@@ -303,7 +300,7 @@ function BaseProList<
 
 function ProList<
   RecordType extends object,
-  U extends Record<string, unknown> = Record<string, unknown>,
+  U extends object = Record<string, unknown>,
 >(props: ProListProps<RecordType, U>) {
   return (
     <ProConfigProvider needDeps>

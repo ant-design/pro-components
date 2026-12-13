@@ -21,7 +21,7 @@ export type ProFormInstanceType<T> = {
    */
   getFieldFormatValue?: <K extends keyof T>(
     nameList?: K | [K] | NamePath,
-  ) => T[K];
+  ) => unknown extends T ? unknown : T[K];
   /**
    * 获取被 ProForm 格式化后的单个数据, 包含他的 name
    * @param nameList (string|number)[]
