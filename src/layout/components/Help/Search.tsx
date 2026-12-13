@@ -1,4 +1,4 @@
-﻿import { SearchOutlined } from '@ant-design/icons';
+import { SearchOutlined } from '@ant-design/icons';
 import type { SelectProps } from 'antd';
 import { ConfigProvider, Select } from 'antd';
 import { clsx } from 'clsx';
@@ -112,7 +112,10 @@ export const ProHelpSelect: React.FC<
   const { dataSource } = useContext(ProHelpProvide);
   const [keyWord, setKeyWork] = useState<string>(props.defaultValue ?? '');
   const { hashId } = useContext(ProProvider);
-  const debounceSetKeyWork = useDebounceFn(async (key) => setKeyWork(key), 20);
+  const debounceSetKeyWork = useDebounceFn(
+    async (key: string) => setKeyWork(key),
+    20,
+  );
 
   const [open, setOpen] = useState<boolean>(false);
 

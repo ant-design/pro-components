@@ -36,7 +36,7 @@ describe('EditableProTable nested row edit (#8662/#7859/#8861)', () => {
   it('完整 UI 流程:子行编辑 → 点击取消 → onDelete 不触发、行保留', async () => {
     const user = userEvent.setup();
     const onDeleteFn = vi.fn(async () => undefined);
-    const onCancelFn = vi.fn(async (..._args: any[]) => undefined);
+    const onCancelFn = vi.fn(async (..._args: unknown[]) => undefined);
 
     const Demo = () => {
       const [editableKeys, setEditableKeys] = React.useState<React.Key[]>([]);
@@ -103,7 +103,7 @@ describe('EditableProTable nested row edit (#8662/#7859/#8861)', () => {
 
   it('#7859/#8861 子行编辑时 onValuesChange 的 record 携带业务 id', async () => {
     const user = userEvent.setup();
-    const records: any[] = [];
+    const records: { id?: React.Key; title?: string }[] = [];
 
     const Demo = () => {
       const [editableKeys, setEditableKeys] = React.useState<React.Key[]>([]);
@@ -159,7 +159,7 @@ describe('EditableProTable nested row edit (#8662/#7859/#8861)', () => {
     // (输入过程 debounce 会触发多次,record.title 取决于 debounce 窗口,只验证 id 归属)
     const withId = [...records].reverse().find((r) => r?.id === 'c1');
     expect(withId).toBeTruthy();
-    expect(withId.title).toBe('子行 1 改');
+    expect(withId?.title).toBe('子行 1 改');
 
     html.unmount();
   });
@@ -168,7 +168,8 @@ describe('EditableProTable nested row edit (#8662/#7859/#8861)', () => {
     // 回归：defaultGetRealIndex 声明顺序调整后，取消仍须按
     // [parentIndex, children, childIndex] 写回，不能写成 "0,children,0" 单字段。
     const user = userEvent.setup();
-    const formRef = React.createRef<any>();
+    const formRef =
+      React.createRef<import('@ant-design/pro-components').ProFormInstance>();
     const Demo = () => {
       const [editableKeys, setEditableKeys] = React.useState<React.Key[]>([]);
       return (
@@ -212,11 +213,11 @@ describe('EditableProTable nested row edit (#8662/#7859/#8861)', () => {
     await waitForWaitTime(400);
 
     expect(
-      formRef.current.getFieldValue(['table', 0, 'children', 0, 'title']),
+      formRef.current!.getFieldValue(['table', 0, 'children', 0, 'title']),
     ).toBe('子行 1');
-    expect(formRef.current.getFieldValue(['table', '0_0'])).toBeUndefined();
+    expect(formRef.current!.getFieldValue(['table', '0_0'])).toBeUndefined();
     expect(
-      formRef.current.getFieldValue(['table', '0,children,0']),
+      formRef.current!.getFieldValue(['table', '0,children,0']),
     ).toBeUndefined();
     html.unmount();
   });

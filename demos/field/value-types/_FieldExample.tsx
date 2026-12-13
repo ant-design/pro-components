@@ -4,9 +4,9 @@ import { Segmented } from 'antd';
 import { useState } from 'react';
 
 type Props = {
-  initialValue: any;
-  valueType?: any;
-  [key: string]: any;
+  initialValue: unknown;
+  valueType?: import('../../../src/utils').ProFieldValueTypeInput;
+  [key: string]: unknown;
 };
 
 export default function FieldExample({ initialValue, ...props }: Props) {
@@ -24,7 +24,7 @@ export default function FieldExample({ initialValue, ...props }: Props) {
       />
       <div style={{ marginBlockStart: 16, maxWidth: '100%' }}>
         <ProField
-          text={value}
+          text={value as import('../../../src/utils').ProFieldTextType}
           value={value}
           onChange={setValue}
           mode={mode}

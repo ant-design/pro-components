@@ -48,7 +48,7 @@ describe('ProFormList 条件卸载重挂载 (#8896)', () => {
   });
 
   it('actionRef + itemRender + 外部增删场景:重挂载后子项渲染且 add/remove 正常 (#8896)', async () => {
-    const actionRef = React.createRef<FormListActionType<any>>();
+    const actionRef = React.createRef<FormListActionType>();
     const consoleSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
 
     function Demo() {
@@ -74,7 +74,7 @@ describe('ProFormList 条件卸载重挂载 (#8896)', () => {
               name={['cardMap', 'customHoverButtons']}
               initialValue={[{ name: '111' }]}
               min={1}
-              actionRef={actionRef as any}
+              actionRef={actionRef}
               itemRender={({ listDom }, meta) => {
                 console.log('meta--', meta.index);
                 return <div className="list-item">{listDom}</div>;
@@ -110,7 +110,7 @@ describe('ProFormList 条件卸载重挂载 (#8896)', () => {
     });
     await waitForWaitTime(300);
     expect(html.baseElement.querySelectorAll('input.ant-input').length).toBe(2);
-    expect(actionRef.current?.getList?.()?.map((i: any) => i.name)).toEqual([
+    expect(actionRef.current?.getList?.()?.map((i) => i.name)).toEqual([
       '111',
       'btn-2',
     ]);

@@ -5,10 +5,11 @@ import type { ProFieldFC, ProFieldLightProps } from '../../types';
 type Props = Parameters<
   ProFieldFC<
     {
-      text: string | number;
+      text: string | number | null;
       format?: string;
       variant?: 'outlined' | 'borderless' | 'filled' | 'underlined';
-    } & ProFieldLightProps
+    } & ProFieldLightProps,
+    import('antd').DatePickerProps
   >
 >[0] & {
   finalFormat: string;
@@ -27,7 +28,7 @@ export function FieldTimePickerRead(props: Props, ref: React.Ref<unknown>) {
     </span>
   );
   if (render) {
-    return render(text, { mode, ...fieldProps }, <span>{dom}</span>);
+    return render(text, { ...fieldProps, mode }, <span>{dom}</span>);
   }
   return dom;
 }

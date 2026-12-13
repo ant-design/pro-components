@@ -3,7 +3,7 @@ import React from 'react';
 import type { ProFieldFC } from '../../types';
 
 export function FieldRateRead(
-  props: Parameters<ProFieldFC<{ text: string }>>[0],
+  props: Parameters<ProFieldFC<{ text: string }, import('antd').RateProps>>[0],
   ref: React.Ref<unknown>,
 ) {
   const { text, mode, render, fieldProps } = props;
@@ -11,13 +11,13 @@ export function FieldRateRead(
     <Rate
       allowHalf
       disabled
-      ref={ref as React.Ref<any>}
+      ref={ref as React.Ref<React.ComponentRef<typeof import('antd').Rate>>}
       {...fieldProps}
-      value={text}
+      value={Number(text)}
     />
   );
   if (render) {
-    return render(text, { mode, ...fieldProps }, <>{dom}</>);
+    return render(text, { ...fieldProps, mode }, <>{dom}</>);
   }
   return dom;
 }

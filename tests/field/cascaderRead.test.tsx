@@ -28,7 +28,7 @@ const options = [
 const renderInForm = (props: Record<string, unknown>) => {
   const { container } = render(
     <ProForm submitter={false}>
-      <ProFormCascader name="area" label="区域" {...(props as any)} />
+      <ProFormCascader name="area" label="区域" {...props} />
     </ProForm>,
   );
   return container.querySelector('.ant-form-item');

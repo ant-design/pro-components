@@ -36,16 +36,7 @@ type SelectOptionType = Partial<RequestOptionsType>[];
  * @param keyWords
  * @returns
  */
-function filerByItem(
-  item: {
-    label: string;
-    value: string;
-    optionType: string;
-    children: any[];
-    options: any[];
-  },
-  keyWords?: string,
-) {
+function filerByItem(item: RequestOptionsType, keyWords?: string) {
   if (!keyWords) return true;
   if (
     item?.label?.toString().toLowerCase().includes(keyWords.toLowerCase()) ||
@@ -54,7 +45,7 @@ function filerByItem(
     return true;
   }
   if (item.children || item.options) {
-    const findItem = [...(item.children || []), item.options || []].find(
+    const findItem = [...(item.children || []), ...(item.options || [])].find(
       (mapItem) => {
         return filerByItem(mapItem, keyWords);
       },
@@ -127,12 +118,18 @@ export const useFieldFetchData = (
       let i = 0;
       while (i < length) {
         const cur = _options[i++];
-        if (cur[children] || cur[label] || cur[value]) {
-          cur[type] =
-            cur[
-              type === 'children' ? children : type === 'label' ? label : value
-            ];
-          traverseFieldKey(cur[children], type);
+        const source =
+          type === 'children' ? children : type === 'label' ? label : value;
+        if (
+          source &&
+          ((children && cur[children]) ||
+            (label && cur[label]) ||
+            (value && cur[value]))
+        ) {
+          const record: Record<string, unknown> = cur;
+          record[type] = cur[source];
+          const nested = children && cur[children];
+          if (Array.isArray(nested)) traverseFieldKey(nested, type);
         }
       }
     };
@@ -225,7 +222,7 @@ export const useFieldFetchData = (
       return opt?.filter((item) => {
         if (!item) return false;
         if (!keyWords) return true;
-        return filerByItem(item as any, keyWords);
+        return filerByItem(item, keyWords);
       });
     }
 
@@ -251,7 +248,8 @@ export const useFieldFetchData = (
  * @param
  */
 const FieldSelect: ProFieldFC<
-  FieldSelectProps & Pick<SelectProps, 'fieldNames' | 'style' | 'className'>
+  FieldSelectProps &
+    Pick<SelectProps<unknown>, 'fieldNames' | 'style' | 'className'>
 > = (props, ref) => {
   const {
     mode,
@@ -272,7 +270,7 @@ const FieldSelect: ProFieldFC<
 
   const inputRef = useRef<GetRef<typeof Select>>(null);
   const intl = useIntl();
-  const { fieldNames } = fieldProps;
+  const { fieldNames } = fieldProps ?? {};
 
   const [loading, options, fetchData, resetData] = useFieldFetchData(props);
   const { componentSize: componentSizeFromConfig } =
@@ -309,7 +307,8 @@ const FieldSelect: ProFieldFC<
       while (i < length) {
         const cur = _options[i++];
         valuesMap.set(cur[valuePropsName], cur[labelPropsName]);
-        traverseOptions(cur[optionsPropsName]);
+        const nested = cur[optionsPropsName];
+        if (Array.isArray(nested)) traverseOptions(nested);
       }
       return valuesMap;
     };

@@ -25,8 +25,8 @@ export type ProFormCaptchaProps = ProFormFieldItemProps<InputProps> & {
   /** @name 获取按钮验证码的props */
   captchaProps?: ButtonProps;
 
-  value?: any;
-  onChange?: any;
+  value?: unknown;
+  onChange?: unknown;
 };
 
 export type CaptFieldRef = {
@@ -41,14 +41,14 @@ export type CaptFieldRef = {
 };
 
 const BaseProFormCaptcha: React.FC<ProFormCaptchaProps> = React.forwardRef(
-  (props, ref: any) => {
+  (props, ref: React.ForwardedRef<import('./typing').CaptFieldRef>) => {
     const form = Form.useFormInstance();
     const intl = useIntl();
     const [count, setCount] = useState<number>(props.countDown || 60);
     const [timing, setTiming] = useState(false);
     const [loading, setLoading] = useState<boolean>();
     const containerRef = React.useRef<HTMLDivElement>(null);
-    const inputRef = React.useRef<any>(null);
+    const inputRef = React.useRef<import('antd').InputRef>(null);
     // 这么写是为了防止restProps中 带入 onChange, defaultValue, rules props tabUtil
     const {
       rules: _rules,
@@ -94,7 +94,7 @@ const BaseProFormCaptcha: React.FC<ProFormCaptchaProps> = React.forwardRef(
     }));
 
     useEffect(() => {
-      let interval: any = 0;
+      let interval: ReturnType<typeof setInterval> | undefined;
       const { countDown } = props;
       if (timing) {
         interval = setInterval(() => {

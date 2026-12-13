@@ -25,7 +25,7 @@ const GlobalFooter = ({
   links,
   copyright,
   style,
-}: GlobalFooterProps) => {
+}: GlobalFooterProps): React.JSX.Element | null => {
   const context = useContext(ConfigProvider.ConfigContext);
   const baseClassName = context.getPrefixCls(prefixCls || 'pro-global-footer');
 

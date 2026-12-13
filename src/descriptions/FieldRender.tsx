@@ -1,27 +1,27 @@
-﻿import { CheckOutlined, CloseOutlined } from '@ant-design/icons';
+import { CheckOutlined, CloseOutlined } from '@ant-design/icons';
 import { get, set } from '@rc-component/util';
 import type { FormInstance } from 'antd';
 import React from 'react';
 import ProForm, { ProFormField } from '../form';
 import { proTheme } from '../provider';
 import type { ProCoreActionType, UseEditableMapUtilType } from '../utils';
-import type { ProFieldValueTypeInput } from '../utils/typing';
 import {
   InlineErrorFormItem,
   getFieldPropsOrFormItemProps,
   useDeepCompareMemo,
 } from '../utils';
+import type { ProFieldValueTypeInput } from '../utils/typing';
 import type { ProDescriptionsColumn } from './typing';
 
 /**
  * Descriptions 单列：只读 / 可编辑下的 ProFormField 渲染
  */
 export const FieldRender: React.FC<
-  Omit<ProDescriptionsColumn<any>, 'valueType'> & {
-    text: any;
+  Omit<ProDescriptionsColumn, 'valueType'> & {
+    text: unknown;
     valueType: ProFieldValueTypeInput;
-    entity: any;
-    action: ProCoreActionType<any>;
+    entity: Record<string, unknown>;
+    action: ProCoreActionType<{}, Partial<UseEditableMapUtilType>>;
     index: number;
     editableUtils?: UseEditableMapUtilType;
     emptyText?: React.ReactNode;
@@ -53,7 +53,7 @@ export const FieldRender: React.FC<
   const dependenciesValues = useDeepCompareMemo(() => {
     const deps = props.dependencies;
     if (!deps?.length) return undefined;
-    let values: Record<string, any> = {};
+    let values: Record<string, unknown> = {};
     deps.forEach((dep) => {
       const namePath = [dep].flat(1) as (string | number)[];
       const value = get(entity, namePath);
@@ -66,14 +66,14 @@ export const FieldRender: React.FC<
   }, [props.dependencies, entity]);
 
   const fieldConfig = {
-    text,
+    text: text as import('../utils').ProFieldTextType,
     valueEnum,
     mode: mode || 'read',
     dependenciesValues,
     proFieldProps: {
       emptyText,
       render: render
-        ? (finText: string) => {
+        ? (finText: React.ReactNode) => {
             return render?.(finText, entity, index, action, {
               ...props,
               type: 'descriptions',
@@ -84,7 +84,7 @@ export const FieldRender: React.FC<
     ignoreFormItem: true,
     valueType,
     request,
-    params,
+    params: params as Record<string, unknown> | undefined,
     plain,
   };
 
@@ -106,7 +106,7 @@ export const FieldRender: React.FC<
   const renderDom = () => {
     const formItemProps = getFieldPropsOrFormItemProps(
       props.formItemProps,
-      form as FormInstance<any>,
+      form as FormInstance,
       {
         ...props,
         rowKey: dataIndex,
@@ -115,7 +115,7 @@ export const FieldRender: React.FC<
     );
     const fieldProps = getFieldPropsOrFormItemProps(
       props.fieldProps,
-      form as FormInstance<any>,
+      form as FormInstance,
       {
         ...props,
         rowKey: dataIndex,
@@ -163,7 +163,7 @@ export const FieldRender: React.FC<
                         ),
                         type: 'descriptions',
                       },
-                      form as FormInstance<any>,
+                      form as FormInstance,
                     )
                 : undefined
             }

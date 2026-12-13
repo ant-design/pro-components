@@ -763,7 +763,7 @@ describe('descriptions', () => {
                       <Badge status="error" />
                     )}
                     &nbsp;
-                    {text}
+                    {text as React.ReactNode}
                   </span>
                 ) : (
                   text

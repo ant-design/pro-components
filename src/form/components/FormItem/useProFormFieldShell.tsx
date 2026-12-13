@@ -48,8 +48,8 @@ const WIDTH_SIZE_ENUM = {
 const ignoreWidthValueType = ['switch', 'radioButton', 'radio', 'rate'];
 
 export type ProFormFieldShellFunctionProps = {
-  getFormItemProps?: () => Record<string, any>;
-  getFieldProps?: () => Record<string, any>;
+  getFormItemProps?: () => Record<string, unknown>;
+  getFieldProps?: () => Record<string, unknown>;
 };
 
 export type UseProFormFieldShellOptions<P extends ProFormFieldItemProps> = {
@@ -61,9 +61,11 @@ export type UseProFormFieldShellOptions<P extends ProFormFieldItemProps> = {
  * Pro 表单项外壳：Form.Item、栅格、light、props 合并等逻辑。
  * 由 {@link createProFormField} 调用，一般无需直接使用。
  */
-export function useProFormFieldShell<P extends ProFormFieldItemProps = any>(
+export function useProFormFieldShell<
+  P extends ProFormFieldItemProps<object> = ProFormFieldItemProps,
+>(
   props: P & ExtendsProps & ProFormFieldShellFunctionProps,
-  forwardedRef: React.Ref<any>,
+  forwardedRef: React.Ref<unknown>,
   options: UseProFormFieldShellOptions<P>,
 ): React.ReactNode {
   const { Field, config } = options;
@@ -97,10 +99,11 @@ export function useProFormFieldShell<P extends ProFormFieldItemProps = any>(
     proFieldProps,
     ...rest
   } = { ...defaultProps, ...props };
-  const valueType = tmpValueType || rest.valueType;
+  const valueType =
+    tmpValueType || (rest.valueType as ProFormItemCreateConfig['valueType']);
 
   const isIgnoreWidth = useMemo(
-    () => ignoreWidth || ignoreWidthValueType.includes(valueType),
+    () => ignoreWidth || ignoreWidthValueType.includes(valueType ?? ''),
     [ignoreWidth, valueType],
   );
 
@@ -117,8 +120,14 @@ export function useProFormFieldShell<P extends ProFormFieldItemProps = any>(
     };
   }, [getFieldProps, getFormItemProps, rest.dependenciesValues, onlyChange]);
 
-  const fieldProps: Record<string, any> = useDeepCompareMemo(() => {
-    const newFieldProps: any = {
+  const fieldProps: Record<string, unknown> & {
+    onChange?(...args: unknown[]): void;
+    style?: React.CSSProperties;
+    className?: string;
+    format?: string;
+    variant?: 'outlined' | 'filled' | 'borderless';
+  } = useDeepCompareMemo(() => {
+    const newFieldProps = {
       ...(ignoreFormItem ? omitUndefined({ value: rest.value }) : {}),
       placeholder,
       disabled: props.disabled,
@@ -156,20 +165,22 @@ export function useProFormFieldShell<P extends ProFormFieldItemProps = any>(
     ],
   );
 
-  const otherProps = useDeepCompareMemo(
-    () => {
-      const merged: FormItemProps = {
-        messageVariables,
-        ...defaultFormItemProps,
-        ...formItemProps,
-      };
-      if (contextValue.skipFieldRules) {
-        return { ...merged, rules: [] };
-      }
-      return merged;
-    },
-    [defaultFormItemProps, formItemProps, messageVariables, contextValue.skipFieldRules],
-  );
+  const otherProps = useDeepCompareMemo(() => {
+    const merged: FormItemProps = {
+      messageVariables,
+      ...defaultFormItemProps,
+      ...formItemProps,
+    };
+    if (contextValue.skipFieldRules) {
+      return { ...merged, rules: [] };
+    }
+    return merged;
+  }, [
+    defaultFormItemProps,
+    formItemProps,
+    messageVariables,
+    contextValue.skipFieldRules,
+  ]);
 
   // Form.Item 的 valuePropName 可能是 checked 等自定义值；内层 Field 只读文本
   // 和 light 模式的 label 取值也要用同一个 key，否则会退回默认的 value。
@@ -186,7 +197,7 @@ export function useProFormFieldShell<P extends ProFormFieldItemProps = any>(
     return key;
   }, [stringify(otherProps?.name), prefixName, contextValue.formKey]);
 
-  const onChange = useRefFunction((...restParams: any[]) => {
+  const onChange = useRefFunction((...restParams: unknown[]) => {
     if (getFormItemProps || getFieldProps) {
       forceUpdateByOnChange([]);
     } else if (rest.formItemRender) {
@@ -251,10 +262,7 @@ export function useProFormFieldShell<P extends ProFormFieldItemProps = any>(
     };
   }, [allowClear, className, onChange, fieldProps, style]);
 
-  const mergedFieldRef = useComposeRef(
-    forwardedRef as any,
-    props?.fieldRef as any,
-  );
+  const mergedFieldRef = useComposeRef(forwardedRef, props?.fieldRef ?? null);
 
   const fieldComponentProps = useDeepCompareMemo(
     () => omitProFormItemProps(rest),
@@ -291,7 +299,7 @@ export function useProFormFieldShell<P extends ProFormFieldItemProps = any>(
   const formItem = useDeepCompareMemo(() => {
     const { help, ...restOtherProps } = otherProps as ProFormItemProps;
 
-    if (isLightMode && !isDropdownValueType(valueType)) {
+    if (isLightMode && !isDropdownValueType(valueType ?? '')) {
       const formItemKey = props.proFormFieldKey || otherProps.name?.toString();
       const messageVariablesMerged = {
         label: (label as string) || '',
@@ -328,8 +336,9 @@ export function useProFormFieldShell<P extends ProFormFieldItemProps = any>(
         messageVariables: messageVariablesMerged,
         convertValue,
         formItemKey,
-        variant: rest.variant ?? fieldProps?.variant,
-        placement: rest.placement,
+        variant:
+          (rest.variant as typeof fieldProps.variant) ?? fieldProps?.variant,
+        placement: rest.placement as string | undefined,
         allowClear,
         footerRender: (field as React.ReactElement)?.props?.footerRender,
         fieldAllowClear: (field as React.ReactElement)?.props?.allowClear,
@@ -337,7 +346,9 @@ export function useProFormFieldShell<P extends ProFormFieldItemProps = any>(
       };
 
       if (lightFilterFieldContext.renderLightPopoverField) {
-        return lightFilterFieldContext.renderLightPopoverField(lightPopoverProps);
+        return lightFilterFieldContext.renderLightPopoverField(
+          lightPopoverProps,
+        );
       }
 
       return (

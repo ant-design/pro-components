@@ -28,8 +28,18 @@ const PASSWORD_FALLBACK_VALUE_TYPE_MAP: Record<
   ValueTypeRenderFallback
 > = {
   password: {
-    render: (text, props) => <FieldPassword {...props} text={text} />,
-    formItemRender: (text, props) => <FieldPassword {...props} text={text} />,
+    render: (text, props) => (
+      <FieldPassword
+        {...props}
+        text={text as React.ComponentProps<typeof FieldPassword>['text']}
+      />
+    ),
+    formItemRender: (text, props) => (
+      <FieldPassword
+        {...props}
+        text={text as React.ComponentProps<typeof FieldPassword>['text']}
+      />
+    ),
   },
 };
 /**
@@ -38,8 +48,8 @@ const PASSWORD_FALLBACK_VALUE_TYPE_MAP: Record<
  * @param
  */
 type TextFieldRenderer = (
-  text: any,
-  props: any,
+  text: unknown,
+  props: Record<string, unknown>,
   dom: React.JSX.Element,
 ) => React.ReactNode;
 type ProFormTextRenderProps = ProFormFieldItemProps<InputProps, InputRef> & {
@@ -76,7 +86,7 @@ const ProFormText: React.FC<ProFormTextRenderProps> = ({
     if (!proFieldProps) return proFieldProps;
     const { render: proRender, formItemRender: proFormItemRender } =
       proFieldProps as TextProFieldCallbacks;
-    const next: Record<string, any> = { ...proFieldProps };
+    const next: Record<string, unknown> = { ...proFieldProps };
     if (proRender) next.render = withFieldCallbackProps(proRender);
     if (proFormItemRender) {
       next.formItemRender = withFieldCallbackProps(proFormItemRender);
@@ -94,8 +104,8 @@ const ProFormText: React.FC<ProFormTextRenderProps> = ({
           } as const
         }
         proFieldProps={wrappedProFieldProps as typeof proFieldProps}
-        render={fieldRender as any}
-        formItemRender={fieldFormItemRender as any}
+        render={fieldRender}
+        formItemRender={fieldFormItemRender}
         {...rest}
       />
     </ProConfigProvider>
@@ -221,11 +231,11 @@ const Password: React.FC<
                   'popoverProps',
                   'strengthText',
                 ]),
-                onBlur: (e: any) => {
+                onBlur: (e: React.FocusEvent<HTMLInputElement>) => {
                   fieldProps?.onBlur?.(e);
                   setOpen(false);
                 },
-                onClick: (e: any) => {
+                onClick: (e: React.MouseEvent<HTMLInputElement>) => {
                   fieldProps?.onClick?.(e);
                   setOpen(true);
                 },
@@ -261,11 +271,7 @@ const Password: React.FC<
   );
 };
 
-const WrappedProFormText: typeof ProFormText & {
-  Password: typeof Password;
-} = ProFormText as any;
-
-WrappedProFormText.Password = Password;
+const WrappedProFormText = Object.assign(ProFormText, { Password: Password });
 
 WrappedProFormText.displayName = 'ProFormComponent';
 

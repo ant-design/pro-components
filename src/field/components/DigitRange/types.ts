@@ -4,6 +4,15 @@ export type ValuePair = Value[];
 
 export type FieldDigitRangeProps = {
   text: ValuePair;
+  fieldProps?: {
+    value?: ValuePair;
+    defaultValue?: ValuePair;
+    onChange?: (next?: ValuePair) => void;
+    id?: string;
+    placeholder?: string[];
+    intlProps?: Intl.NumberFormatOptions;
+    formatter?: (value: Value) => string;
+  };
   placeholder?: string | string[];
   separator?: string;
   separatorWidth?: number;

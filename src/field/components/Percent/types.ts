@@ -6,6 +6,6 @@ export type PercentPropInt = {
   text?: number | string;
   precision?: number;
   showColor?: boolean;
-  showSymbol?: boolean | ((value: any) => boolean);
+  showSymbol?: boolean | ((value: string | number) => boolean);
   placeholder?: string;
 };

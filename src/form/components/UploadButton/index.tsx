@@ -164,7 +164,9 @@ const BaseProFormUploadButton: React.FC<ProFormUploadButtonProps> =
                 onOpenChange: (open: boolean) => setPreviewOpen(open),
                 afterOpenChange: (open: boolean) =>
                   !open && setPreviewImage(''),
-                ...((imageProps?.preview as any) || {}),
+                ...(typeof imageProps?.preview === 'object'
+                  ? imageProps.preview
+                  : {}),
               }}
               src={previewImage}
             />

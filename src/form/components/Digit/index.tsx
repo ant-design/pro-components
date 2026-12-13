@@ -14,14 +14,14 @@ const FALLBACK_VALUE_TYPE_MAP: Record<string, ValueTypeRenderFallback> = {
     render: (text, props) => (
       <FieldDigit
         {...props}
-        text={text}
+        text={text as React.ComponentProps<typeof FieldDigit>['text']}
         placeholder={props.placeholder as string}
       />
     ),
     formItemRender: (text, props) => (
       <FieldDigit
         {...props}
-        text={text}
+        text={text as React.ComponentProps<typeof FieldDigit>['text']}
         placeholder={props.placeholder as string}
       />
     ),
@@ -44,10 +44,10 @@ export type ProFormDigitProps = ProFormFieldItemProps<
  * @param rest
  * @param ref
  */
-const ProFormDigit: React.ForwardRefRenderFunction<any, ProFormDigitProps> = (
-  { fieldProps, min, proFieldProps, max, ...rest },
-  ref,
-) => {
+const ProFormDigit: React.ForwardRefRenderFunction<
+  unknown,
+  ProFormDigitProps
+> = ({ fieldProps, min, proFieldProps, max, ...rest }, ref) => {
   const proContext = useContext(ProProvider);
   const valueTypeMap = useMemo(
     () =>

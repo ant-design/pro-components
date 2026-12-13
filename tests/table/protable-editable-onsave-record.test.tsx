@@ -25,7 +25,11 @@ function createTable({
   onSave,
 }: {
   valueType: 'digit' | 'text';
-  onSave: (key: any, record: any, origin: any) => Promise<void>;
+  onSave: (
+    key: unknown,
+    record: Record<string, unknown>,
+    origin: unknown,
+  ) => Promise<void>;
 }) {
   const columns: ProColumns<DataSourceType>[] = [
     {
@@ -98,7 +102,9 @@ describe('ProTable editable onSave record', () => {
       expect(onSave).toHaveBeenCalledTimes(1);
     });
 
-    const record = (onSave.mock.calls[0] as unknown as [any, any, any])[1];
+    const record = (
+      onSave.mock.calls[0] as unknown as [unknown, DataSourceType, unknown]
+    )[1];
     expect(Number(record.all_money)).toBe(22);
     expect(record).not.toHaveProperty('0');
     expect(record).not.toHaveProperty('1');
@@ -128,7 +134,9 @@ describe('ProTable editable onSave record', () => {
       expect(onSave).toHaveBeenCalledTimes(1);
     });
 
-    const record = (onSave.mock.calls[0] as unknown as [any, any, any])[1];
+    const record = (
+      onSave.mock.calls[0] as unknown as [unknown, DataSourceType, unknown]
+    )[1];
     expect(String(record.all_money)).toBe('22');
     expect(record).not.toHaveProperty('0');
     expect(record).not.toHaveProperty('1');
@@ -136,7 +144,9 @@ describe('ProTable editable onSave record', () => {
 
   it('should keep dayjs value usable for valueType=date', async () => {
     type DateRecord = { id: number; createdAt: dayjs.Dayjs };
-    const onSave = vi.fn(async () => undefined);
+    const onSave = vi.fn(
+      async (_key: React.Key | React.Key[], _row: DateRecord) => undefined,
+    );
     const columns: ProColumns<DateRecord>[] = [
       {
         title: '创建时间',
@@ -182,7 +192,7 @@ describe('ProTable editable onSave record', () => {
       expect(onSave).toHaveBeenCalledTimes(1);
     });
 
-    const record = (onSave.mock.calls[0] as unknown as [any, any, any])[1];
+    const record = onSave.mock.calls[0][1];
     expect(record.createdAt).toBeInstanceOf(dayjs);
     expect(record.createdAt.format('YYYY-MM-DD')).toBe('2024-01-01');
   });

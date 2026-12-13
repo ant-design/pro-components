@@ -10,7 +10,7 @@ import { ProForm, ProFormList, ProFormText } from '../../src';
 describe('#8700 ProFormList transform on first submit', () => {
   it('list transform fires and merges consistently on every submit', async () => {
     const onFinish = vi.fn().mockResolvedValue(true);
-    const listTransform = vi.fn((value: any) => ({
+    const listTransform = vi.fn((value: unknown) => ({
       transformedList: value,
     }));
 

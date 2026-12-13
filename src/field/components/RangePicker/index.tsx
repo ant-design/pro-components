@@ -20,7 +20,8 @@ const FieldRangePicker: ProFieldFC<
     variant?: 'outlined' | 'borderless' | 'filled' | 'underlined';
     showTime?: boolean;
     picker?: 'time' | 'date' | 'week' | 'month' | 'quarter' | 'year';
-  } & ProFieldLightProps
+  } & ProFieldLightProps,
+  import('antd/es/date-picker').RangePickerProps
 > = (
   {
     text,

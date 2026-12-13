@@ -1,12 +1,7 @@
 import { ReloadOutlined } from '@ant-design/icons';
 import type { TableColumnType } from 'antd';
 import { Tooltip } from 'antd';
-import React, {
-  memo,
-  useCallback,
-  useContext,
-  useEffect,
-} from 'react';
+import React, { memo, useCallback, useContext, useEffect } from 'react';
 
 import type { IntlType } from '../../../provider';
 import { useIntl } from '../../../provider';
@@ -39,7 +34,7 @@ export type SettingOptionType = {
    */
   listItemTitleRender?: (
     title: React.ReactNode,
-    column: TableColumnType<any> & { key?: React.Key },
+    column: TableColumnType<unknown> & { key?: React.Key },
   ) => React.ReactNode;
 };
 export type OptionConfig = {
@@ -51,10 +46,7 @@ export type OptionConfig = {
    * 工具栏搜索框配置，支持传入自定义 ReactNode 完全接管渲染，
    * 自定义节点时内置的 keyword 提交逻辑不再生效
    */
-  search?:
-    | (OptionSearchProps & { name?: string })
-    | boolean
-    | React.ReactNode;
+  search?: (OptionSearchProps & { name?: string }) | boolean | React.ReactNode;
   reloadIcon?: React.ReactNode;
   densityIcon?: React.ReactNode;
 };
@@ -136,7 +128,7 @@ function renderDefaultOption<T>(
       let onClick =
         value === true
           ? defaultOptions[key as keyof OptionConfig]
-          : (event: any) => {
+          : (event: React.MouseEvent<HTMLSpanElement>) => {
               value?.(event, actions.current);
             };
 
@@ -236,7 +228,7 @@ function ToolBar<T>({
     ? toolBarRender(action?.current, { selectedRowKeys, selectedRows })
     : [];
 
-  let searchConfig: any = false;
+  let searchConfig: React.ComponentProps<typeof ListToolBar>['search'] = false;
   if (propsOptions && propsOptions.search) {
     // 自定义节点直接透传给 ListToolBar 渲染，不注入受控 keyword 逻辑
     if (React.isValidElement(propsOptions.search)) {
@@ -282,15 +274,15 @@ function ToolBar<T>({
 
 export type ToolbarRenderProps<T> = {
   hideToolbar: boolean;
-  onFormSearchSubmit: (params: any) => void;
+  onFormSearchSubmit: (params: Record<string, unknown>) => void;
   searchNode: React.ReactNode;
-  tableColumn: any[];
+  tableColumn: (TableColumnType<T> & { index?: number })[];
   tooltip?: string | LabelTooltipType;
   selectedRows: T[];
   selectedRowKeys: React.Key[] | (string | number)[];
   headerTitle: React.ReactNode;
-  toolbar: ProTableProps<T, any, any>['toolbar'];
-  options: ProTableProps<T, any, any>['options'];
+  toolbar: ProTableProps<T, unknown, unknown>['toolbar'];
+  options: ProTableProps<T, unknown, unknown>['options'];
   optionsRender?: (
     props: ToolBarProps<T>,
     defaultDom: React.ReactNode[],
@@ -344,7 +336,7 @@ const ToolbarRender = <T,>(props: ToolbarRenderProps<T>) => {
         omitUndefined({
           _timestamp: Date.now(),
           [name]: keyword,
-        }),
+        }) ?? {},
       );
     },
     [options, onFormSearchSubmit, actionRef],

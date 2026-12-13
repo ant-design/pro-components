@@ -17,7 +17,7 @@ const leaf = (name: string): Col => ({
   key: name,
 });
 
-const columns: any[] = [
+const columns: import('@ant-design/pro-components').ProColumns[] = [
   leaf('A'),
   {
     title: 'GroupL2',
@@ -35,7 +35,7 @@ const columns: any[] = [
 ];
 
 // #8988 variant: children WITHOUT explicit key (dataIndex only)
-const columnsNoKey: any[] = [
+const columnsNoKey: import('@ant-design/pro-components').ProColumns[] = [
   { title: 'A', dataIndex: 'A' },
   {
     title: 'GroupL2',
@@ -94,7 +94,7 @@ const visibleTreeItems = () =>
  *   三级及以下的列永远无法显示/勾选。
  */
 describe('#8988 multi-level header in ColumnSetting', () => {
-  it('group nodes at any depth are expandable (isLeaf follows children)', async () => {
+  it('group nodes at multiple depths are expandable (isLeaf follows children)', async () => {
     const wrapper = render(
       <ProTable
         columns={columns}

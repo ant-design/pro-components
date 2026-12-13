@@ -18,9 +18,9 @@ export type CustomizeResizeType = {
 };
 
 export type DrawerFormProps<
-  T = Record<string, any>,
-  U = Record<string, any>,
-> = Omit<FormProps, 'onFinish' | 'title' | 'size'> &
+  T = Record<string, unknown>,
+  U = Record<string, unknown>,
+> = Omit<FormProps, 'onFinish' | 'onReset' | 'title' | 'size'> &
   CommonFormProps<T, U> & {
     /**
      * 接收任意值，返回 真值 会关掉这个抽屉
@@ -33,7 +33,7 @@ export type DrawerFormProps<
      * @example 结束后不关闭抽屉
      * onFinish: async ()=> {await save(); return false}
      */
-    onFinish?: (formData: T) => Promise<any>;
+    onFinish?: (formData: T) => Promise<boolean | void>;
 
     /** @name 提交数据时，禁用取消按钮的超时时间（毫秒）。 */
     submitTimeout?: number;
@@ -72,7 +72,7 @@ export type DrawerFormProps<
     resize?: CustomizeResizeType | boolean;
   };
 
-function DrawerForm<T = Record<string, any>, U = Record<string, any>>({
+function DrawerForm<T = Record<string, unknown>, U = Record<string, unknown>>({
   children,
   trigger,
   drawerProps,
@@ -87,9 +87,9 @@ function DrawerForm<T = Record<string, any>, U = Record<string, any>>({
   onOpenChange,
   open: propsOpen,
   ...rest
-}: DrawerFormProps<T, U>) {
+}: DrawerFormProps<T, U>): React.JSX.Element {
   noteOnce(
-    !(rest as any).footer || !drawerProps?.footer,
+    !(rest as { footer?: React.ReactNode }).footer || !drawerProps?.footer,
     'DrawerForm 是一个 ProForm 的特殊布局，如果想自定义按钮，请使用 submit.render 自定义。',
   );
 
@@ -102,11 +102,13 @@ function DrawerForm<T = Record<string, any>, U = Record<string, any>>({
     if (typeof resize === 'boolean') {
       return resize ? defaultResize : {};
     }
-    return omitUndefined({
-      onResize: resize?.onResize ?? defaultResize.onResize,
-      maxWidth: resize?.maxWidth ?? defaultResize.maxWidth,
-      minWidth: resize?.minWidth ?? defaultResize.minWidth,
-    });
+    return (
+      omitUndefined({
+        onResize: resize?.onResize ?? defaultResize.onResize,
+        maxWidth: resize?.maxWidth ?? defaultResize.maxWidth,
+        minWidth: resize?.minWidth ?? defaultResize.minWidth,
+      }) ?? {}
+    );
   }, [resize]);
 
   const context = useContext(ConfigProvider.ConfigContext);
@@ -122,7 +124,7 @@ function DrawerForm<T = Record<string, any>, U = Record<string, any>>({
     : (resizable ?? drawerProps?.resizable);
   const resolvedSize = size ?? width ?? drawerProps?.size ?? 800;
 
-  const formRef = useRef<ProFormInstance>();
+  const formRef = useRef<ProFormInstance<T>>();
 
   const {
     open,
@@ -200,7 +202,7 @@ function DrawerForm<T = Record<string, any>, U = Record<string, any>>({
             : resize
               ? typeof drawerWidth === 'number'
                 ? drawerWidth
-                : (drawerWidth as any)
+                : drawerWidth
               : resolvedSize
         }
         open={open}

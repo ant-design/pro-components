@@ -94,7 +94,7 @@ const MOCK_ISSUES: GithubIssueItem[] = [
   },
 ];
 
-async function fetchIssues(params: Record<string, any> = {}) {
+async function fetchIssues(params: Record<string, unknown> = {}) {
   const state = params.state;
   const keyword = String(params.keyword ?? params.title ?? '')
     .trim()
@@ -212,7 +212,7 @@ const Demo = () => {
         <ProTable<GithubIssueItem>
           columns={columns}
           type={type as 'table'}
-          request={async (params = {} as Record<string, any>) =>
+          request={async (params = {} as Record<string, unknown>) =>
             fetchIssues(params)
           }
           pagination={{

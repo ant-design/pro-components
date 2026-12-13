@@ -38,11 +38,22 @@ const VALUE_TEXT_MISMATCH_VALUE_TYPES = new Set([
   'code',
 ]);
 
-export const isNeedTranText = (item: any): boolean => {
+type CopyableConfig = {
+  valueType?: unknown;
+  valueEnum?: unknown;
+  copyable?: boolean;
+  ellipsis?: ProEllipsis;
+  tooltip?: unknown;
+};
+export const isNeedTranText = (item: CopyableConfig): boolean => {
   if (item?.valueType?.toString().startsWith('date')) {
     return true;
   }
-  if (item?.valueEnum || VALUE_TEXT_MISMATCH_VALUE_TYPES.has(item?.valueType)) {
+  if (
+    item?.valueEnum ||
+    (typeof item?.valueType === 'string' &&
+      VALUE_TEXT_MISMATCH_VALUE_TYPES.has(item.valueType))
+  ) {
     return true;
   }
   return false;
@@ -55,14 +66,14 @@ export const isNeedTranText = (item: any): boolean => {
  * 注意：仅适用于 Table 场景（antd column 支持 ellipsis 透传）；
  * Descriptions 等无原生省略能力的场景仍需 Typography 渲染。
  */
-export const canUseNativeEllipsis = (item: any): boolean =>
+export const canUseNativeEllipsis = (item: CopyableConfig): boolean =>
   item?.ellipsis === true && !item?.copyable;
 
-const getEllipsis = (item: any): ProEllipsisTooltip | boolean => {
-  if (item.ellipsis?.showTitle === false) {
+const getEllipsis = (item: CopyableConfig): ProEllipsisTooltip | boolean => {
+  if (typeof item.ellipsis === 'object' && item.ellipsis?.showTitle === false) {
     return false;
   }
-  return item.ellipsis;
+  return item.ellipsis ?? false;
 };
 
 const normalizeCopyText = (text: unknown) => {
@@ -76,7 +87,7 @@ const isReactElement = (value: unknown): value is React.ReactElement =>
 
 const genEllipsis = (
   dom: React.ReactNode,
-  item: any,
+  item: CopyableConfig,
   text: string,
   rawText: unknown,
 ) => {
@@ -138,8 +149,8 @@ const genEllipsis = (
  */
 export const genCopyable = (
   dom: React.ReactNode,
-  item: any,
-  text: string | React.ReactNode,
+  item: CopyableConfig,
+  text: unknown,
   copyText?: unknown,
   enableNativeEllipsis?: boolean,
 ) => {

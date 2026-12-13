@@ -8,7 +8,7 @@ import { useRefFunction } from '../../../utils';
 import ProTable from '../../Table';
 import type { ProTableProps } from '../../typing';
 import { resolveTableViewDefaultDom } from '../../utils';
-import { useDragSort } from '../../utils/useDragSort';
+import { useDragSort, type DragHandleProps } from '../../utils/useDragSort';
 import { useStyle } from './style';
 
 export type DragSortProps<T> = {
@@ -28,10 +28,10 @@ export type DragTableProps<T, U, ValueType = 'text'> = DragSortProps<T> &
   ProTableProps<T, U, ValueType>;
 
 function DragSortTable<
-  T extends Record<string, any>,
+  T extends object,
   U extends ParamsType = ParamsType,
   ValueType = 'text',
->(props: DragTableProps<T, U, ValueType>) {
+>(props: DragTableProps<T, U, ValueType>): React.JSX.Element {
   const {
     rowKey,
     onRow,
@@ -76,7 +76,7 @@ function DragSortTable<
   // 用 useMemo 稳定 DragHandle 组件身份：deps 包含所有闭包变量
   const DragHandle = useMemo(() => {
     const dragHandlePrefixCls = getPrefixCls('pro-table-drag-icon');
-    return function DragHandleInner(dragHandleProps: any) {
+    return function DragHandleInner(dragHandleProps: DragHandleProps<T>) {
       const {
         rowData: _rowData,
         index: _index,
@@ -101,7 +101,7 @@ function DragSortTable<
 
   const processedColumns = useMemo(
     () =>
-      otherProps.columns?.map((item): any => {
+      otherProps.columns?.map((item) => {
         if (item.dataIndex == dragSortKey || item.key === dragSortKey) {
           return { ...item, render: item.render ?? (() => null) };
         }

@@ -16,12 +16,10 @@ import type { ProDescriptionsActionType, ProDescriptionsProps } from './typing';
 import type { ProDescriptionsRequestResult } from './useFetchData';
 import useFetchData from './useFetchData';
 
-const DefaultProDescriptionsDom = (dom: { children: any }) => dom.children;
+const DefaultProDescriptionsDom = (dom: { children: React.ReactNode }) =>
+  dom.children;
 
-const ProDescriptions = <
-  RecordType extends Record<string, any>,
-  ValueType = 'text',
->(
+const ProDescriptions = <RecordType extends object, ValueType = 'text'>(
   props: ProDescriptionsProps<RecordType, ValueType>,
 ) => {
   const {
@@ -124,8 +122,8 @@ const ProDescriptions = <
       });
 
     return schemaToDescriptionsItem(
-      resolvedColumns,
-      action.dataSource,
+      resolvedColumns as import('./typing').ProDescriptionsColumn[],
+      action.dataSource as Record<string, unknown> | undefined,
       coreAction,
       editable ? editableUtils : undefined,
       props.emptyText,

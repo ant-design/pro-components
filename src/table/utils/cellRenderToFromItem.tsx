@@ -26,12 +26,12 @@ import {
 import type { ProColumnType } from '../index';
 import type { ContainerType } from '../Store/Provide';
 
-const SHOW_EMPTY_TEXT_LIST = ['', null, undefined];
+const SHOW_EMPTY_TEXT_LIST: readonly unknown[] = ['', null, undefined];
 
 /**
  * 拼接用于编辑的表单字段路径（name path）
  */
-export const buildNamePath = (...rest: any[]): React.Key[] => {
+export const buildNamePath = (...rest: unknown[]): React.Key[] => {
   return rest
     .filter((index) => index !== undefined)
     .flat(1)
@@ -39,7 +39,7 @@ export const buildNamePath = (...rest: any[]): React.Key[] => {
       if (typeof item === 'number') {
         return item.toString();
       }
-      return item;
+      return item as React.Key;
     });
 };
 
@@ -48,11 +48,11 @@ export const buildNamePath = (...rest: any[]): React.Key[] => {
  *
  * @deprecated 请使用 buildNamePath，spellNamePath 是历史命名，保留以兼容外部引用
  */
-export const spellNamePath = (...rest: any[]): React.Key[] =>
+export const spellNamePath = (...rest: unknown[]): React.Key[] =>
   buildNamePath(...rest);
 
 type CellRenderFromItemProps<T extends AnyObject> = {
-  text: string | number | (string | number)[];
+  text: React.ReactNode;
   valueType: ProColumnType['valueType'];
   index: number;
   rowData?: T;
@@ -74,7 +74,7 @@ type CellRenderFromItemProps<T extends AnyObject> = {
   /** 由 cellRenderToFromItem 生成后传入内部组件；外层入口调用时可不传 */
   proFieldProps?: ProFormFieldProps;
   subName: string[];
-  editableUtils: UseEditableUtilType;
+  editableUtils: UseEditableUtilType<T & object>;
 };
 
 const CellRenderFromItem = <T extends AnyObject>(
@@ -101,7 +101,7 @@ const CellRenderFromItem = <T extends AnyObject>(
     target: string;
   }>();
 
-  const key = recordKey || index;
+  const key = recordKey ?? index;
   const realIndex = useMemo(
     () => editableUtils?.getRealIndex?.(rowData!) ?? index,
     [editableUtils, index, rowData],
@@ -194,8 +194,8 @@ const CellRenderFromItem = <T extends AnyObject>(
       : (text ?? formItemProps?.initialValue ?? columnProps?.initialValue);
     if (columnProps?.convertValue) {
       const userGetValueProps = formItemProps.getValueProps;
-      formItemProps.getValueProps = (value: any) => {
-        const getValueType = (item: any) => {
+      formItemProps.getValueProps = (value: unknown) => {
+        const getValueType = (item: unknown) => {
           if (item === null) return 'null';
           if (Array.isArray(item)) return 'array';
           return typeof item;
@@ -259,7 +259,7 @@ const CellRenderFromItem = <T extends AnyObject>(
           },
           isEditable: true,
         },
-        editableForm as any,
+        editableForm,
         props.editableUtils,
       );
       // 如果需要完全自定义可以不要name
@@ -362,9 +362,7 @@ function cellRenderToFromItem<T extends AnyObject>(
     config.mode === 'read'
   ) {
     // 如果是''、null、undefined 显示columnEmptyText
-    return SHOW_EMPTY_TEXT_LIST.includes(text as any)
-      ? config.columnEmptyText
-      : text;
+    return SHOW_EMPTY_TEXT_LIST.includes(text) ? config.columnEmptyText : text;
   }
 
   if (typeof valueType === 'function' && rowData) {
@@ -372,7 +370,7 @@ function cellRenderToFromItem<T extends AnyObject>(
     return cellRenderToFromItem({
       ...config,
       valueType: valueType(rowData, config.type) || 'text',
-    } as any);
+    });
   }
 
   const columnKey = columnProps?.key || columnProps?.dataIndex?.toString();
@@ -391,7 +389,7 @@ function cellRenderToFromItem<T extends AnyObject>(
    * record 为表格行数据透传字段，不在 ProFormFieldProps 公共类型上，用交叉类型补全
    */
   const proFieldProps: ProFormFieldProps & { record?: T } = {
-    valueEnum: runFunction<[T | undefined]>(columnProps?.valueEnum, rowData),
+    valueEnum: runFunction(columnProps?.valueEnum, rowData),
     request: columnProps?.request,
     dependencies: columnProps?.dependencies ? [dependencies] : undefined,
     originDependencies: columnProps?.dependencies

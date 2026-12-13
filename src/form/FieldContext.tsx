@@ -8,7 +8,11 @@ import type {
 import type { NamePath } from '../utils/antdTypes';
 import type { ProFieldValueType } from '../utils/typing';
 import type { ProFormRef } from './BaseForm/typing';
-import type { FieldProps, ProFormGridConfig, ProFormGroupProps } from './typing';
+import type {
+  FieldProps,
+  ProFormGridConfig,
+  ProFormGroupProps,
+} from './typing';
 
 export type FieldContextProps = {
   fieldProps?: FieldProps<unknown>;
@@ -42,8 +46,8 @@ export type FieldContextProps = {
    */
   skipFieldRules?: boolean;
   formRef?:
-    | React.MutableRefObject<ProFormRef<Record<string, any>> | undefined>
-    | React.RefObject<ProFormRef<Record<string, any>> | undefined>;
+    | React.MutableRefObject<ProFormRef<Record<string, unknown>> | undefined>
+    | React.RefObject<ProFormRef<Record<string, unknown>> | undefined>;
   grid?: ProFormGridConfig['grid'];
 };
 

@@ -57,12 +57,12 @@ export type ProHelpContentPanelProps = {
    */
   selectedKey: React.Key;
   className?: string;
-  parentItem?: ProHelpDataSource<any>;
+  parentItem?: ProHelpDataSource<unknown>;
 
   onScroll?: (key?: string) => void;
 };
 
-export const ProHelp = <ValueTypeMap = { text: any },>({
+export const ProHelp = <ValueTypeMap = { text: unknown },>({
   dataSource,
   valueTypeMap = new Map(),
   onLoadContext,
@@ -70,7 +70,13 @@ export const ProHelp = <ValueTypeMap = { text: any },>({
 }: ProHelpProps<ValueTypeMap>) => {
   return (
     <ProHelpProvide.Provider
-      value={{ onLoadContext, dataSource, valueTypeMap }}
+      value={
+        {
+          onLoadContext,
+          dataSource,
+          valueTypeMap,
+        } as unknown as React.ContextType<typeof ProHelpProvide>
+      }
     >
       {props.children}
     </ProHelpProvide.Provider>

@@ -11,17 +11,29 @@ import { FieldTextRead } from './FieldTextRead';
 /**
  * 最基本的组件，就是个普通的 Input
  */
-const FieldText: ProFieldFC<{
-  text: string;
-  emptyText?: React.ReactNode;
-}> = (
+const FieldText: ProFieldFC<
+  {
+    text: string;
+    emptyText?: React.ReactNode;
+  },
+  Pick<
+    import('antd').InputProps,
+    | 'autoFocus'
+    | 'placeholder'
+    | 'style'
+    | 'className'
+    | 'prefix'
+    | 'suffix'
+    | 'onChange'
+  >
+> = (
   { text, mode, render, formItemRender, fieldProps, emptyText = '-' },
   ref,
 ) => {
   const { autoFocus } = fieldProps || {};
 
   const intl = useIntl();
-  const inputRef = useRef<HTMLInputElement>(null);
+  const inputRef = useRef<import('antd').InputRef>(null);
 
   useImperativeHandle(ref, () => inputRef.current, []);
 

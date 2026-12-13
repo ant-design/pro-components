@@ -13,25 +13,21 @@ import { parseValueToDay } from '../../src/utils';
 describe('#8863 DatePicker custom format parsing', () => {
   it('parseValueToDay lenient retry for single-digit parts', () => {
     expect(
-      (parseValueToDay('23/3/2024', 'DD/MM/YYYY') as any)?.format('YYYY-MM-DD'),
+      parseValueToDay('23/3/2024', 'DD/MM/YYYY')?.format('YYYY-MM-DD'),
     ).toBe('2024-03-23');
     expect(
-      (parseValueToDay('23/03/2024', ['DD/MM/YYYY']) as any)?.format(
-        'YYYY-MM-DD',
-      ),
+      parseValueToDay('23/03/2024', ['DD/MM/YYYY'])?.format('YYYY-MM-DD'),
     ).toBe('2024-03-23');
+    expect(parseValueToDay('1728403200', 'YYYY')?.valueOf()).toBe(
+      1728403200000,
+    );
     expect(
-      (parseValueToDay('1728403200', 'YYYY') as any)?.valueOf(),
-    ).toBe(1728403200000);
-    expect(
-      (parseValueToDay('2024-03-23', 'YYYY-MM-DD HH:mm:ss') as any)?.format(
+      parseValueToDay('2024-03-23', 'YYYY-MM-DD HH:mm:ss')?.format(
         'YYYY-MM-DD HH:mm:ss',
       ),
     ).toBe('2024-03-23 00:00:00');
     expect(
-      (parseValueToDay('March 3, 2024', 'MMMM DD, YYYY') as any)?.format(
-        'YYYY-MM-DD',
-      ),
+      parseValueToDay('March 3, 2024', 'MMMM DD, YYYY')?.format('YYYY-MM-DD'),
     ).toBe('2024-03-03');
     expect(parseValueToDay('31/02/2024', 'DD/MM/YYYY')).toBeNull();
     // 非字符串输入也应兼容 string / string[] formatter 的兜底路径。
@@ -41,7 +37,7 @@ describe('#8863 DatePicker custom format parsing', () => {
     expect(parseValueToDay(invalidDate)).toBeNull();
     // 两位数不受影响
     expect(
-      (parseValueToDay('23/03/2024', 'DD/MM/YYYY') as any)?.format('YYYY-MM-DD'),
+      parseValueToDay('23/03/2024', 'DD/MM/YYYY')?.format('YYYY-MM-DD'),
     ).toBe('2024-03-23');
   });
 

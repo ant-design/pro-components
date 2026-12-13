@@ -7,7 +7,10 @@ import { waitForWaitTime } from '../util';
 describe('ProForm params change (#9133)', () => {
   it('params cycling back to a previous value still updates the form', async () => {
     const requestFn = vi.fn(
-      async (params: any, _props: any): Promise<{ name: string }> => ({
+      async (
+        params: { id?: number },
+        _props: unknown,
+      ): Promise<{ name: string }> => ({
         name: `name-${params.id}`,
       }),
     );

@@ -12,8 +12,8 @@ import ProFormField from '../Field';
  * @param
  */
 export const BaseDatePicker: React.FC<
-  ProFormFieldItemProps<any> & {
-    ref: any;
+  ProFormFieldItemProps & {
+    ref?: React.LegacyRef<unknown>;
     valueType:
       | 'date'
       | 'dateTime'
@@ -37,10 +37,9 @@ export const BaseDatePicker: React.FC<
       return nextFieldProps;
     }, [fieldProps, valueType]);
     const renderFieldDatePicker = useCallback(
-      (text: any, props: any) => {
-        const fieldPropsFromContext =
-          (props.fieldProps as any) ?? mergedFieldProps;
-        const fieldFormat = fieldPropsFromContext?.format;
+      (text: unknown, props: { fieldProps?: Record<string, unknown> }) => {
+        const fieldPropsFromContext = props.fieldProps ?? mergedFieldProps;
+        const fieldFormat = fieldPropsFromContext?.format as string | undefined;
 
         let format: string;
         let picker:
@@ -77,7 +76,7 @@ export const BaseDatePicker: React.FC<
             {...props}
             format={format}
             picker={picker}
-            text={text}
+            text={text as React.ComponentProps<typeof FieldDatePicker>['text']}
           />
         );
       },

@@ -4,9 +4,14 @@ import React from 'react';
 import type { ProFieldFC } from '../../types';
 import type { GroupProps } from './types';
 
-type Props = Omit<Parameters<ProFieldFC<GroupProps>>[0], 'options'> & {
+type Props = Omit<
+  Parameters<
+    ProFieldFC<GroupProps, import('antd/es/checkbox').CheckboxGroupProps>
+  >[0],
+  'options'
+> & {
   layout: 'horizontal' | 'vertical';
-  options: any[];
+  options: import('antd').RadioGroupProps['options'];
   loading: boolean;
   layoutClassName: string;
   wrapSSR: (node: React.ReactElement) => React.ReactElement;
@@ -37,7 +42,7 @@ export function FieldCheckboxEdit(props: Props) {
   const dom = wrapSSR(
     <Checkbox.Group
       {...restFieldProps}
-      variant={variant}
+      {...{ variant }}
       className={clsx(
         rest.fieldProps?.className,
         hashId,
@@ -54,7 +59,7 @@ export function FieldCheckboxEdit(props: Props) {
     return (
       formItemRender(
         rest.text,
-        { mode, ...rest.fieldProps, options, loading },
+        { ...rest.fieldProps, mode, options, loading },
         dom,
       ) ?? null
     );

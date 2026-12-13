@@ -19,7 +19,10 @@ export default () => {
         <ProFormItemRender name="projectName" label="项目名称">
           {(itemProps) => (
             <Input
-              {...pickControlProps(itemProps)}
+              {...pickControlProps<string>({
+                ...itemProps,
+                value: itemProps.value as string,
+              })}
               placeholder="输入项目名称"
             />
           )}

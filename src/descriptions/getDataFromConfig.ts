@@ -7,7 +7,7 @@ import type { ProDescriptionsColumn } from './typing';
 export function getDataFromConfig(
   item: ProDescriptionsColumn,
   entity: Record<string, unknown> | undefined,
-) {
+): unknown {
   const { dataIndex } = item;
   if (dataIndex != null && entity != null) {
     const data = Array.isArray(dataIndex)

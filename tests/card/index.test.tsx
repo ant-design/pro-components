@@ -5,7 +5,6 @@ import { act } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { genProCardStyle } from '../../src/card/components/Card/style';
 
-
 afterEach(() => {
   cleanup();
 });
@@ -16,7 +15,10 @@ describe('Card', () => {
       componentCls: '.pro-card',
       components: { Card: { headerFontSize: 22 } },
       fontSizeLG: 16,
-    } as any) as Record<string, any>;
+    } as unknown as Parameters<typeof genProCardStyle>[0]) as Record<
+      string,
+      Record<string, { fontSize: number }>
+    >;
 
     expect(
       style['.pro-card']['&.pro-card-legacy > .pro-card-header .pro-card-title']
@@ -479,9 +481,7 @@ describe('Card', () => {
     const card = wrapper.container.querySelector('.ant-pro-card');
     expect(card).toHaveClass('ant-card');
     expect(card).not.toHaveClass('ant-pro-card-legacy');
-    expect(
-      wrapper.container.querySelector('.ant-pro-card-actions'),
-    ).toBeNull();
+    expect(wrapper.container.querySelector('.ant-pro-card-actions')).toBeNull();
   });
 
   it('hides actions when collapsed on legacy path', () => {
@@ -498,9 +498,7 @@ describe('Card', () => {
     );
     const card = wrapper.container.querySelector('.ant-pro-card');
     expect(card).toHaveClass('ant-pro-card-legacy');
-    expect(
-      wrapper.container.querySelector('.ant-pro-card-actions'),
-    ).toBeNull();
+    expect(wrapper.container.querySelector('.ant-pro-card-actions')).toBeNull();
   });
 
   it('hides collapsible body without height panel when collapsed', () => {

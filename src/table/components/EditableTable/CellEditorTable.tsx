@@ -25,7 +25,7 @@ function buildColumnIdentifier(
 }
 
 export function CellEditorTable<
-  DataType extends Record<string, any>,
+  DataType extends object,
   Params extends ParamsType = ParamsType,
   ValueType = 'text',
 >(props: EditableProTableProps<DataType, Params, ValueType>) {
@@ -84,10 +84,10 @@ export function CellEditorTable<
   // 旧实现只 map 顶层列，分组 children 的叶子列没有 onDoubleClick。
   const columns = useMemo(() => {
     const wrapColumn = (
-      item: ProColumns<any, ValueType>,
+      item: ProColumns<DataType, ValueType>,
       columnIndex: number,
       parentPath: React.Key[] = [],
-    ): ProColumns<any, ValueType> => {
+    ): ProColumns<DataType, ValueType> => {
       const currentPath = [
         ...parentPath,
         item.key ?? item.dataIndex?.toString() ?? columnIndex,
@@ -106,13 +106,13 @@ export function CellEditorTable<
         children: item.children
           ? (item.children.map((child, childIndex) =>
               wrapColumn(
-                child as ProColumns<any, ValueType>,
+                child as ProColumns<DataType, ValueType>,
                 childIndex,
                 currentPath,
               ),
-            ) as ProColumns<any, ValueType>['children'])
+            ) as ProColumns<DataType, ValueType>['children'])
           : undefined,
-        onCell: (record: any, rowIndex: any) => {
+        onCell: (record: DataType, rowIndex?: number) => {
           const originCell = item.onCell?.(record, rowIndex) ?? {};
           const {
             onDoubleClick: originOnDoubleClick,
@@ -145,7 +145,7 @@ export function CellEditorTable<
     return (
       (props?.columns?.map((item, columnIndex) =>
         wrapColumn(item, columnIndex),
-      ) as ProColumns<any, ValueType>[] | undefined) ?? []
+      ) as ProColumns<DataType, ValueType>[] | undefined) ?? []
     );
   }, [
     props.columns,

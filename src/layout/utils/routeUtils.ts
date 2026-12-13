@@ -79,6 +79,7 @@ const formatRoutes = (
       ...restParent,
       ...source,
       ...(menuConfig === false ? {} : menuConfig),
+      children: undefined,
       menu: undefined,
       routes: undefined,
       path: path === '*' || path === '/*' ? '.' : path,
@@ -124,13 +125,33 @@ const filterMenuData = (menuData: readonly MenuDataItem[]): MenuDataItem[] =>
     return [next];
   });
 
+// Literal routes need only a case-insensitive segment boundary check.
+// Keep the dynamic matcher cache bounded across tenant/menu changes.
+const patterns = new Map<string, ReturnType<typeof match>>();
+export function matchesRoute(pattern: string, pathname: string, end = true) {
+  if (/^[a-zA-Z0-9_./-]+$/.test(pattern)) {
+    const path = pathname.toLowerCase();
+    const literal = pattern.toLowerCase();
+    return (
+      path === literal ||
+      (end ? path === literal + '/' : path.startsWith(literal + '/'))
+    );
+  }
+  const key = (end ? 'end:' : 'prefix:') + pattern;
+  let matcher = patterns.get(key);
+  if (!matcher) {
+    matcher = match(pattern, { end });
+    if (patterns.size >= 2048) patterns.delete(patterns.keys().next().value!);
+    patterns.set(key, matcher);
+  }
+  return Boolean(matcher(pathname));
+}
+
 const pathMatches = (pattern: string, pathname: string, end: boolean) => {
   if (!pattern || isUrl(pattern)) return false;
   if (pattern === '/') return pathname === '/';
   try {
-    return Boolean(
-      match(pattern, { decode: decodeURIComponent, end })(pathname),
-    );
+    return matchesRoute(pattern, pathname, end);
   } catch {
     const clean = stripQueryAndHash(pattern).replace(/\/\*$/, '');
     return end
@@ -166,36 +187,80 @@ export const transformRoute = (
   locale: boolean,
   formatMessage?: (message: MessageDescriptor) => string,
 ) => {
-  const originalMenuData = formatRoutes([...routes], locale, formatMessage);
+  const originalMenuData = formatRoutes(routes, locale, formatMessage);
   const breadcrumb = new RouteMap();
-  flatten(originalMenuData).forEach((item, path) => breadcrumb.set(path, item));
+  flatten(originalMenuData, breadcrumb);
   const menuData = filterMenuData(originalMenuData);
   return { menuData, breadcrumb };
 };
+
+// Own these indexes for the lifetime of one menu, independently of navigation.
+export function createMenuMatcher(menuData: readonly MenuDataItem[]) {
+  const flatMenus = flatten(menuData);
+  const byKey = new Map<string | undefined, MenuDataItem>();
+  const literals = new Map<string, string[]>();
+  const patterns: string[] = [];
+  const order = new Map<string, number>();
+  for (const [path, item] of flatMenus) {
+    if (!byKey.has(item.key)) byKey.set(item.key, item);
+    order.set(path, order.size);
+    if (!/^\/[a-zA-Z0-9_./-]*$/.test(path)) {
+      patterns.push(path);
+      continue;
+    }
+    const key = path.toLowerCase();
+    const group = literals.get(key);
+    if (group) group.push(path);
+    else literals.set(key, [path]);
+  }
+
+  return (pathname: string, fullKeys = false, exact = false) => {
+    const url = pathname || '/';
+    const paths = patterns.filter((path) => pathMatches(path, url, exact));
+    const addLiteral = (key: string) => {
+      if (key === '/' && url !== '/') return;
+      const matches = literals.get(key);
+      if (matches) paths.push(...matches);
+    };
+    const normalized = url.toLowerCase();
+    addLiteral(normalized);
+    if (exact) {
+      if (normalized.endsWith('/')) addLiteral(normalized.slice(0, -1));
+    } else {
+      for (
+        let i = normalized.indexOf('/', 1);
+        i !== -1;
+        i = normalized.indexOf('/', i + 1)
+      ) {
+        addLiteral(normalized.slice(0, i));
+      }
+    }
+    paths.sort(
+      (a, b) =>
+        a.split('/').length - b.split('/').length ||
+        order.get(a)! - order.get(b)!,
+    );
+    const seen = new Set<string>();
+    const result: MenuDataItem[] = [];
+    for (const path of fullKeys ? paths : paths.slice(-1)) {
+      const item = flatMenus.get(path)!;
+      for (const key of [...(item.pro_layout_parentKeys || []), item.key]) {
+        const entry = byKey.get(key);
+        if (!entry) continue;
+        const id = String(entry.key || entry.path || '');
+        if (!seen.has(id)) {
+          seen.add(id);
+          result.push(entry);
+        }
+      }
+    }
+    return result;
+  };
+}
 
 export const getMatchMenu = (
   pathname: string,
   menuData: readonly MenuDataItem[],
   fullKeys = false,
   exact = false,
-) => {
-  const flatMenus = flatten(menuData);
-  let paths = [...flatMenus.keys()]
-    .filter((path) => pathMatches(path, pathname || '/', exact))
-    .sort((left, right) => left.split('/').length - right.split('/').length);
-  if (!fullKeys && paths.length) paths = [paths[paths.length - 1]];
-  const seen = new Set<string>();
-  return paths.flatMap((path) => {
-    const item = flatMenus.get(path);
-    if (!item) return [];
-    const chain = [...(item.pro_layout_parentKeys || []), item.key]
-      .map((key) => [...flatMenus.values()].find((entry) => entry.key === key))
-      .filter((entry): entry is MenuDataItem => Boolean(entry));
-    return chain.filter((entry) => {
-      const key = String(entry.key || entry.path || '');
-      if (seen.has(key)) return false;
-      seen.add(key);
-      return true;
-    });
-  });
-};
+) => createMenuMatcher(menuData)(pathname, fullKeys, exact);

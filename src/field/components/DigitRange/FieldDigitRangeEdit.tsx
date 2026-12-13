@@ -34,7 +34,7 @@ export function FieldDigitRangeEdit(props: Props, _ref: React.Ref<unknown>) {
     token,
     placeholderValue,
   } = props;
-  const { defaultValue } = fieldProps;
+  const { defaultValue } = fieldProps ?? {};
 
   const handleGroupBlur = () => {
     if (Array.isArray(valuePairRef.current)) {
@@ -68,12 +68,12 @@ export function FieldDigitRangeEdit(props: Props, _ref: React.Ref<unknown>) {
 
   const dom = (
     <Space.Compact block onBlur={handleGroupBlur}>
-      <InputNumber<number>
+      <InputNumber<string | number>
         {...fieldProps}
         placeholder={getInputNumberPlaceholder(0)}
         style={{ width: `calc((100% - ${separatorWidth}px) / 2)` }}
         value={valuePair?.[0]}
-        defaultValue={defaultValue?.[0]}
+        defaultValue={defaultValue?.[0] ?? undefined}
         onChange={(changedValue) => handleChange(0, changedValue)}
       />
       <span
@@ -93,7 +93,7 @@ export function FieldDigitRangeEdit(props: Props, _ref: React.Ref<unknown>) {
       >
         {separator}
       </span>
-      <InputNumber<number>
+      <InputNumber<string | number>
         {...fieldProps}
         placeholder={getInputNumberPlaceholder(1)}
         style={{
@@ -101,13 +101,13 @@ export function FieldDigitRangeEdit(props: Props, _ref: React.Ref<unknown>) {
           borderInlineStart: 0,
         }}
         value={valuePair?.[1]}
-        defaultValue={defaultValue?.[1]}
+        defaultValue={defaultValue?.[1] ?? undefined}
         onChange={(changedValue) => handleChange(1, changedValue)}
       />
     </Space.Compact>
   );
   if (formItemRender) {
-    return formItemRender(text, { mode: type, ...fieldProps }, dom);
+    return formItemRender(text, { ...fieldProps, mode: type }, dom);
   }
   return dom;
 }

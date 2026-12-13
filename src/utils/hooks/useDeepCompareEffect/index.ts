@@ -3,11 +3,11 @@ import { useEffect, useRef } from 'react';
 import { isDeepEqualReact } from '../../isDeepEqualReact';
 import { useDebounceFn } from '../useDebounceFn';
 
-export const isDeepEqual = (a: any, b: any, ignoreKeys?: string[]) =>
+export const isDeepEqual = (a: unknown, b: unknown, ignoreKeys?: string[]) =>
   isDeepEqualReact(a, b, ignoreKeys);
 
-export function useDeepCompareMemoize(value: any, ignoreKeys?: any) {
-  const ref = useRef();
+export function useDeepCompareMemoize<T>(value: T, ignoreKeys?: string[]) {
+  const ref = useRef(value);
   // it can be done by using useMemo as well
   // but useRef is rather cleaner and easier
   if (!isDeepEqual(value, ref.current, ignoreKeys)) {

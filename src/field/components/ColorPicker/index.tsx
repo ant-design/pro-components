@@ -17,7 +17,7 @@ const FieldColorPicker: ProFieldFC<
     text: string;
     mode?: 'read' | 'edit' | 'update';
   } & Partial<Omit<ColorPickerProps, 'value' | 'mode'>>
-> = (props, ref: any) => {
+> = (props, ref: unknown) => {
   const { mode: type } = props;
 
   if (isProFieldReadMode(type)) {

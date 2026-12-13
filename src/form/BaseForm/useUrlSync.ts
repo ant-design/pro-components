@@ -1,39 +1,40 @@
 import { useEffect, useRef, useState } from 'react';
-import { runFunction, useRefFunction, useUrlSearchParams } from '../../utils';
+import { useRefFunction, useUrlSearchParams } from '../../utils';
 import type { SyncToUrl } from './typing';
 
 /**
  * 将 syncToUrl 的 boolean | function 形式统一转为实际参数对象。
  * 纯函数，方便单独测试。
  */
-export const genUrlSyncParams = (
-  syncUrl: SyncToUrl<any> | undefined,
-  params: Record<string, any>,
+export const genUrlSyncParams = <T>(
+  syncUrl: SyncToUrl<T> | undefined,
+  params: Record<string, unknown>,
   type: 'get' | 'set',
-): Record<string, any> => {
+): Record<string, unknown> => {
   if (syncUrl === true) {
     return params;
   }
-  return runFunction(syncUrl, params, type);
+  if (!syncUrl) return {};
+  return syncUrl(params as T, type) as Record<string, unknown>;
 };
 
 export type UseUrlSyncOptions<T> = {
   syncToUrl?: boolean | ((values: T, type: 'get' | 'set') => T);
   syncToInitialValues?: boolean;
-  extraUrlParams?: Record<string, any>;
+  extraUrlParams?: Record<string, unknown>;
 };
 
 export type UseUrlSyncResult = {
   /** URL 参数解析后要合并到 initialValues 的值 */
-  urlParamsMergeInitialValues: Record<string, any>;
+  urlParamsMergeInitialValues: Record<string, unknown>;
   /**
    * 在 Submitter.onReset 中调用，清空 URL 上的参数
    * @param finalValues 已经经过 transformKey 处理的当前表单值
    * @param extraUrlParams 当前的 extraUrlParams（需透传，避免闭包过期）
    */
   onUrlSyncReset: (
-    finalValues: Record<string, any>,
-    extraUrlParams?: Record<string, any>,
+    finalValues: Record<string, unknown>,
+    extraUrlParams?: Record<string, unknown>,
   ) => void;
   /**
    * 在 onFinish 中调用，将提交值同步写入 URL
@@ -42,9 +43,9 @@ export type UseUrlSyncResult = {
    * @param extraUrlParams 当前的 extraUrlParams
    */
   onUrlSyncFinish: (
-    finalValues: Record<string, any>,
+    finalValues: Record<string, unknown>,
     allFieldKeys: string[],
-    extraUrlParams?: Record<string, any>,
+    extraUrlParams?: Record<string, unknown>,
   ) => void;
 };
 
@@ -61,7 +62,7 @@ export type UseUrlSyncResult = {
  * - `syncToInitialValues=false` 时清空已合并的 URL 参数
  * - `extraUrlParams` 变化时同步更新 URL
  */
-export function useUrlSync<T = Record<string, any>>({
+export function useUrlSync<T = Record<string, unknown>>({
   syncToUrl,
   syncToInitialValues,
   extraUrlParams,
@@ -72,7 +73,7 @@ export function useUrlSync<T = Record<string, any>>({
   );
 
   const [urlParamsMergeInitialValues, setUrlParamsMergeInitialValues] =
-    useState<Record<string, any>>(() => {
+    useState<Record<string, unknown>>(() => {
       if (!syncToUrl) return {};
       return genUrlSyncParams(syncToUrl, urlSearch, 'get');
     });
@@ -103,11 +104,11 @@ export function useUrlSync<T = Record<string, any>>({
   // 重置时清空 URL 参数
   const onUrlSyncReset = useRefFunction(
     (
-      finalValues: Record<string, any>,
-      currentExtraUrlParams?: Record<string, any>,
+      finalValues: Record<string, unknown>,
+      currentExtraUrlParams?: Record<string, unknown>,
     ) => {
       if (!syncToUrl) return;
-      const params = Object.keys(finalValues).reduce<Record<string, any>>(
+      const params = Object.keys(finalValues).reduce<Record<string, unknown>>(
         (accumulated, key) => ({
           ...accumulated,
           [key]: finalValues[key] || undefined,
@@ -121,13 +122,13 @@ export function useUrlSync<T = Record<string, any>>({
   // 提交时同步表单值到 URL
   const onUrlSyncFinish = useRefFunction(
     (
-      finalValues: Record<string, any>,
+      finalValues: Record<string, unknown>,
       allFieldKeys: string[],
-      currentExtraUrlParams?: Record<string, any>,
+      currentExtraUrlParams?: Record<string, unknown>,
     ) => {
       if (!syncToUrl) return;
 
-      const syncToUrlParams = allFieldKeys.reduce<Record<string, any>>(
+      const syncToUrlParams = allFieldKeys.reduce<Record<string, unknown>>(
         (accumulated, key) => ({
           ...accumulated,
           [key]: finalValues[key] ?? undefined,

@@ -137,7 +137,7 @@ describe('ProFormFieldSet', () => {
       <ProForm>
         <ProFormFieldSet
           name="list"
-          transform={(value) => {
+          transform={(value: string[]) => {
             return {
               list: [...value],
               listKey: value[0],

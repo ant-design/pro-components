@@ -102,7 +102,7 @@ function ListView<RecordType extends AnyObject>(
     }
 
     return (record: RecordType, index?: number) =>
-      (record as any)[rowKey as string] || index;
+      record[rowKey as string] || index;
   }, [rowKey]);
 
   const [getRecordByKey] = useLazyKVMap(dataSource, 'children', getRowKey);
@@ -159,7 +159,7 @@ function ListView<RecordType extends AnyObject>(
       expandType: 'row',
       childrenColumnName: 'children',
       locale: {},
-    } as any,
+    },
     rowSelection,
   );
 
@@ -241,7 +241,8 @@ function ListView<RecordType extends AnyObject>(
         ? column.render(rawData, item, index)
         : rawData;
       const propKey = column.listSlot === 'aside' ? 'extra' : column.listSlot;
-      if (data !== '-') (listItemProps as any)[propKey] = data;
+      if (data !== '-')
+        (listItemProps as Record<string, unknown>)[propKey] = data;
     });
     const checkboxDom = selectItemDom?.render?.(
       item,
@@ -251,7 +252,7 @@ function ListView<RecordType extends AnyObject>(
 
     // #9779: getCheckboxProps 返回 disabled 的行在卡片模式下同样不可选中
     const checkboxDisabled = React.isValidElement(checkboxDom)
-      ? !!(checkboxDom.props as any)?.disabled
+      ? !!checkboxDom.props?.disabled
       : false;
 
     const { isEditable, recordKey } =
@@ -267,7 +268,7 @@ function ListView<RecordType extends AnyObject>(
           disabled: checkboxDisabled || !!gridCardStaticProps.disabled,
           onChange: React.isValidElement(checkboxDom)
             ? (changeChecked: boolean) =>
-                ((checkboxDom as React.JSX.Element)?.props as any)?.onChange({
+                (checkboxDom as React.JSX.Element)?.props?.onChange({
                   nativeEvent: {},
                   target: { checked: changeChecked },
                   changeChecked,

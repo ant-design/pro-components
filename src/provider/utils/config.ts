@@ -7,13 +7,15 @@ type WithoutUndefined<T> = Partial<{
   [P in keyof T]: Exclude<T[P], undefined>;
 }>;
 
-export function omitUndefined<T extends Record<string, any>>(
+export function omitUndefined<T extends object>(
   obj: T,
 ): WithoutUndefined<T> | undefined {
   const result = Object.fromEntries(
     Object.entries(obj).filter(([, value]) => value !== undefined),
   );
-  return Object.keys(result).length ? (result as WithoutUndefined<T>) : undefined;
+  return Object.keys(result).length
+    ? (result as WithoutUndefined<T>)
+    : undefined;
 }
 
 export function isNeedOpenHash(): boolean {

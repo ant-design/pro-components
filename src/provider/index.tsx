@@ -116,7 +116,7 @@ const ConfigProviderContainer: React.FC<ProConfigProviderProps> = (props) => {
   ]);
 
   const [, nativeHashId] = useCacheToken<ProAliasToken>(
-    tokenContext.theme as unknown as Theme<any, any>,
+    tokenContext.theme as unknown as Theme<object, object>,
     [tokenContext.token, finalToken],
     {
       salt: proComponentsCls,
@@ -143,7 +143,7 @@ const ConfigProviderContainer: React.FC<ProConfigProviderProps> = (props) => {
       intl: resolveIntl(intl, proProvide.intl, locale?.locale),
       valueTypeMap: valueTypeMap || proProvide.valueTypeMap,
       token: finalToken,
-      theme: tokenContext.theme as unknown as Theme<any, any>,
+      theme: tokenContext.theme as unknown as Theme<object, object>,
       hashed,
       hashId,
       prefixCls: resolvedPrefixCls,

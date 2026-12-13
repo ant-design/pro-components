@@ -3,7 +3,9 @@ import React from 'react';
 import type { ProFieldFC } from '../../types';
 import type { PercentPropInt } from './types';
 
-type Props = Parameters<ProFieldFC<PercentPropInt>>[0] & {
+type Props = Parameters<
+  ProFieldFC<PercentPropInt, import('antd').InputNumberProps<string | number>>
+>[0] & {
   placeholderValue: string;
 };
 
@@ -12,12 +14,14 @@ export function FieldPercentEdit(props: Props, ref: React.Ref<unknown>) {
     props;
   const dom = (
     <InputNumber
-      ref={ref as React.Ref<any>}
+      ref={
+        ref as React.Ref<React.ComponentRef<typeof import('antd').InputNumber>>
+      }
       formatter={(value) => {
         if (value && prefix) {
           return `${prefix} ${value}`.replace(/\B(?=(\d{3})+(?!\d)$)/g, ',');
         }
-        return value;
+        return String(value ?? '');
       }}
       parser={(value) => (value ? value.replace(/.*\s|,/g, '') : '')}
       placeholder={placeholderValue}
@@ -25,7 +29,7 @@ export function FieldPercentEdit(props: Props, ref: React.Ref<unknown>) {
     />
   );
   if (formItemRender) {
-    return formItemRender(text, { mode, ...fieldProps }, dom);
+    return formItemRender(text, { ...fieldProps, mode }, dom);
   }
   return dom;
 }

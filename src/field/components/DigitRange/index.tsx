@@ -29,7 +29,7 @@ const FieldDigitRange: ProFieldFC<FieldDigitRangeProps> = (
   },
   ref,
 ) => {
-  const { value, defaultValue, onChange, id } = fieldProps;
+  const { value, defaultValue, onChange, id: _id } = fieldProps ?? {};
   const intl = useIntl();
 
   const { token } = proTheme.useToken();

@@ -14,7 +14,8 @@ type Props = Parameters<
       showTime?: boolean;
       variant?: 'outlined' | 'borderless' | 'filled' | 'underlined';
       picker?: 'time' | 'date' | 'week' | 'month' | 'quarter' | 'year';
-    } & ProFieldLightProps
+    } & ProFieldLightProps,
+    import('antd').DatePickerProps
   >
 >[0] & {
   format: string;
@@ -43,7 +44,7 @@ export function FieldDatePickerLightEdit(
     setOpen,
   } = props;
 
-  const { disabled, value } = fieldProps;
+  const { disabled, value } = fieldProps ?? {};
 
   /** #8863:字符串值按 format 解析,避免非 ISO 格式(如 '23/3/2024')解析失败 */
   const dayValue = parseValueToDay(value, format) as dayjs.Dayjs;
@@ -72,7 +73,11 @@ export function FieldDatePickerLightEdit(
             picker={picker}
             showTime={showTime}
             format={format}
-            ref={ref as React.Ref<any>}
+            ref={
+              ref as React.Ref<
+                React.ComponentRef<typeof import('antd').DatePicker>
+              >
+            }
             {...fieldProps}
             variant={variant ?? fieldProps?.variant}
             value={dayValue}
@@ -92,7 +97,7 @@ export function FieldDatePickerLightEdit(
   );
 
   if (formItemRender) {
-    return formItemRender(text, { mode, ...fieldProps }, dom);
+    return formItemRender(text, { ...fieldProps, mode }, dom);
   }
   return dom;
 }

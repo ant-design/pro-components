@@ -219,7 +219,7 @@ const ProBreadcrumb: React.FC<BreadcrumbProps> = (props) => {
 const memoRenderPageHeader = (
   props: PageContainerProps & {
     prefixedClassName: string;
-    value: any;
+    value: React.ContextType<typeof RouteContext>;
     hashId: string;
   },
 ) => {

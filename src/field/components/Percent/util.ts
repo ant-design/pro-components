@@ -29,7 +29,7 @@ export function getRealTextWithPrecision(
  * 转化为数字
  * @copy from https://github.com/toss/es-toolkit/blob/32a183828c244d675f46810935e45dfefec81a54/src/compat/util/toNumber.ts#L19
  */
-export function toNumber(value: any): number {
+export function toNumber(value: unknown): number {
   if (typeof value === 'symbol' || value instanceof Symbol) {
     return NaN;
   }

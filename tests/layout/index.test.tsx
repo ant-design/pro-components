@@ -75,7 +75,7 @@ describe('BasicLayout', () => {
             cb({ matches: query === '(min-width: 768px)' });
           },
           removeListener: vi.fn(),
-        }) as any,
+        }) as unknown as MediaQueryList,
     );
   });
   it('🥩 base use', async () => {
@@ -256,7 +256,7 @@ describe('BasicLayout', () => {
                   },
                 ],
               },
-            ],
+            ] as unknown as import('../../src/layout/typing').Route,
           ],
         }}
       />,
@@ -383,7 +383,7 @@ describe('BasicLayout', () => {
                   },
                 ],
               },
-            ],
+            ] as unknown as import('../../src/layout/typing').Route,
           ],
         }}
       />,
@@ -677,7 +677,7 @@ describe('BasicLayout', () => {
                   },
                 ],
               },
-            ],
+            ] as unknown as import('../../src/layout/typing').Route,
           ],
         }}
       />,
@@ -1522,17 +1522,13 @@ describe('BasicLayout', () => {
 
   it('🥩 ProLayout support menu.request', async () => {
     const fn = vi.fn();
-    const actionRef = React.createRef<
-      | {
-          reload: () => void;
-        }
-      | undefined
-    >();
+    const actionRef: React.MutableRefObject<
+      { reload: () => void } | undefined
+    > = { current: undefined };
 
     const Demo = () => {
       return (
         <ProLayout
-          // @ts-ignore
           actionRef={actionRef}
           menu={{
             locale: false,
@@ -1600,7 +1596,7 @@ describe('BasicLayout', () => {
   it('🥩 ProLayout support menu.params', async () => {
     const fn = vi.fn();
     const defaultMenu = {
-      request: async (params: any) => {
+      request: async (params: unknown) => {
         fn(params);
         return [
           {
@@ -1774,7 +1770,9 @@ describe('BasicLayout', () => {
 
   it('opens all asynchronously loaded menus by default', async () => {
     const Demo = () => {
-      const [menuData, setMenuData] = useState<any[]>([]);
+      const [menuData, setMenuData] = useState<
+        import('../../src').MenuDataItem[]
+      >([]);
       useEffect(() => {
         setMenuData([
           {
@@ -1826,11 +1824,13 @@ describe('BasicLayout', () => {
   });
 
   it('updates defaultOpenAll when BaseMenu data arrives', async () => {
-    const TestBaseMenu = BaseMenu as React.ComponentType<any>;
+    const TestBaseMenu = BaseMenu as React.ComponentType<
+      Partial<React.ComponentProps<typeof BaseMenu>>
+    >;
     const baseProps = {
       prefixCls: 'ant-pro',
-      mode: 'inline',
-      layout: 'side',
+      mode: 'inline' as const,
+      layout: 'side' as const,
       collapsed: false,
       matchMenuKeys: [],
       menu: { defaultOpenAll: true, ignoreFlatMenu: true },
@@ -1915,7 +1915,9 @@ describe('BasicLayout', () => {
   });
 
   it('restores all open groups after the sidebar expands with ignoreFlatMenu', async () => {
-    const TestBaseMenu = BaseMenu as React.ComponentType<any>;
+    const TestBaseMenu = BaseMenu as React.ComponentType<
+      Partial<React.ComponentProps<typeof BaseMenu>>
+    >;
     const menuData = [
       {
         key: '/projects',
@@ -2213,12 +2215,11 @@ describe('BasicLayout', () => {
         name: '例子',
       },
     ];
-    const actionRef = React.createRef<{
-      reload: () => void;
-    }>();
+    const actionRef: React.MutableRefObject<
+      { reload: () => void } | undefined
+    > = { current: undefined };
     const html = render(
       <ProLayout
-        // @ts-ignore
         actionRef={actionRef}
         suppressSiderWhenMenuEmpty
         location={{ pathname: '/' }}

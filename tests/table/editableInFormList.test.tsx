@@ -1,5 +1,12 @@
-import type { EditableFormInstance, ProColumns } from '@ant-design/pro-components';
-import { EditableProTable, ProForm, ProFormList } from '@ant-design/pro-components';
+import type {
+  EditableFormInstance,
+  ProColumns,
+} from '@ant-design/pro-components';
+import {
+  EditableProTable,
+  ProForm,
+  ProFormList,
+} from '@ant-design/pro-components';
 import { act, render } from '@testing-library/react';
 import React from 'react';
 import { describe, expect, it, vi } from 'vitest';
@@ -10,9 +17,7 @@ type RowType = {
   title?: string;
 };
 
-const columns: ProColumns<RowType>[] = [
-  { dataIndex: 'title', title: '标题' },
-];
+const columns: ProColumns<RowType>[] = [{ dataIndex: 'title', title: '标题' }];
 
 const tableA: RowType[] = [
   { id: 'a1', title: 'A-行1' },
@@ -26,7 +31,8 @@ const tableA: RowType[] = [
  */
 describe('#6508 ProFormList 嵌套 EditableProTable', () => {
   it('setFieldsValue 更新后嵌套表格内容跟随更新', async () => {
-    const formRef = React.createRef<any>();
+    const formRef =
+      React.createRef<import('@ant-design/pro-components').ProFormInstance>();
 
     const wrapper = render(
       <ProForm formRef={formRef}>
@@ -54,9 +60,9 @@ describe('#6508 ProFormList 嵌套 EditableProTable', () => {
     await waitForWaitTime(200);
 
     // 初始渲染出第一组的空表格
-    expect(
-      wrapper.container.querySelectorAll('tr.ant-table-row').length,
-    ).toBe(0);
+    expect(wrapper.container.querySelectorAll('tr.ant-table-row').length).toBe(
+      0,
+    );
 
     // 外部 setFieldsValue 注入第一组数据
     await act(async () => {

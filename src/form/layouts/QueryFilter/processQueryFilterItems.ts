@@ -45,15 +45,27 @@ export const flatMapQueryFilterItems = (
   items: React.ReactNode[],
   ignoreRules?: boolean,
 ): React.ReactNode[] => {
-  return items?.flatMap((item: any) => {
-    if (item?.type?.displayName === 'ProForm-Group' && !item.props?.title) {
+  return items?.flatMap((item) => {
+    if (
+      !React.isValidElement<{
+        title?: React.ReactNode;
+        children?: React.ReactNode;
+        formItemProps?: object;
+      }>(item)
+    )
+      return item;
+    if (
+      (item.type as { displayName?: string })?.displayName ===
+        'ProForm-Group' &&
+      !item.props?.title
+    ) {
       return item.props.children;
     }
     if (ignoreRules && React.isValidElement(item)) {
       return React.cloneElement(item, {
-        ...(item.props as any),
+        ...item.props,
         formItemProps: {
-          ...(item.props as any)?.formItemProps,
+          ...item.props?.formItemProps,
           rules: [],
         },
       });
@@ -91,7 +103,7 @@ export function processQueryFilterItems({
 
   const processedList: ProcessedQueryFilterItem[] = flatItems.map(
     (item, index) => {
-      const colSize = React.isValidElement<any>(item)
+      const colSize = React.isValidElement<unknown>(item)
         ? (item?.props?.colSize ?? 1)
         : 1;
       const colSpan = Math.min(spanSize.span * (colSize || 1), 24);
@@ -111,7 +123,7 @@ export function processQueryFilterItems({
 
       const itemKey =
         (React.isValidElement(item) &&
-          (item.key || `${(item.props as Record<string, any>)?.name}`)) ||
+          (item.key || `${(item.props as Record<string, unknown>)?.name}`)) ||
         index;
 
       if (React.isValidElement(item) && hidden) {
@@ -122,7 +134,7 @@ export function processQueryFilterItems({
           itemDom: React.cloneElement(item, {
             hidden: true,
             key: itemKey || index,
-          } as Record<string, any>),
+          } as Record<string, unknown>),
           hidden: true,
           colSpan: 0,
         };

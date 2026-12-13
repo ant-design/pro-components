@@ -8,18 +8,10 @@ import type {
 export const proFieldParsingValueEnumToArray = (
   valueEnumParams: ProFieldValueEnumType,
 ): Partial<RequestOptionsType>[] => {
-  const enumArray: Partial<
-    RequestOptionsType & { text: string; disabled?: boolean }
-  >[] = [];
-  const valueEnum = objectToMap(valueEnumParams);
-
-  valueEnum.forEach((_, key) => {
-    const value = (valueEnum.get(key) || valueEnum.get(`${key}`)) as {
-      text: string;
-      disabled?: boolean;
-    };
-    if (!value) return;
-    if (typeof value === 'object' && value?.text) {
+  const enumArray: RequestOptionsType[] = [];
+  objectToMap(valueEnumParams).forEach((value, key) => {
+    if (value == null) return;
+    if (typeof value === 'object' && 'text' in value) {
       enumArray.push({
         text: value.text,
         value: key,
@@ -28,7 +20,7 @@ export const proFieldParsingValueEnumToArray = (
       });
       return;
     }
-    enumArray.push({ text: value as unknown as string, value: key });
+    enumArray.push({ text: value, value: key });
   });
   return enumArray;
 };

@@ -30,8 +30,8 @@ import type { ProSchemaValueEnumType } from '../provider';
 import type { UseEditableUtilType } from './useEditableArray';
 
 // 兼容 antd 6.x 版本
-export type LabelTooltipType = any;
-export type WrapperTooltipProps = any;
+export type LabelTooltipType = FormItemProps['tooltip'];
+export type WrapperTooltipProps = Exclude<LabelTooltipType, ReactNode>;
 
 export type ProFormBaseGroupProps = {
   /**
@@ -131,13 +131,13 @@ export type ProFieldValueTypeWithFieldProps = {
   /** 密码输入框 */
   password: PasswordProps;
   /** 金额 */
-  money: Record<string, any>;
+  money: Record<string, unknown>;
   /** 索引 */
-  index: Record<string, any>;
+  index: Record<string, unknown>;
   /** 索引带边框 */
-  indexBorder: Record<string, any>;
+  indexBorder: Record<string, unknown>;
   /** 下拉选择 */
-  option: Record<string, any>;
+  option: Record<string, unknown>;
   /** 多行文本 */
   textarea: TextAreaProps;
   /** 日期选择器 */
@@ -203,7 +203,7 @@ export type ProFieldValueTypeWithFieldProps = {
   /** 图片 */
   image: ImageProps | InputProps;
   /** 级联选择 */
-  cascader: CascaderProps<any>;
+  cascader: CascaderProps;
   /** 树形选择 */
   treeSelect: TreeSelectProps;
   /** 颜色选择器 */
@@ -221,9 +221,9 @@ export type ProFieldValueTypeWithFieldProps = {
   /** 分组 */
   group: ProFormBaseGroupProps;
   /** 表单列表 */
-  formList: Record<string, any>;
+  formList: Record<string, unknown>;
   /** 表单集合 */
-  formSet: Record<string, any>;
+  formSet: Record<string, unknown>;
   /** 分割线 */
   divider: DividerProps;
   /** 显示/隐藏 */
@@ -279,13 +279,13 @@ export type ProFieldBuiltinValueType = Exclude<
 
 /** fieldProps：固定类型、函数 `(form, config) => …` 或宽松 Record */
 type FieldPropsTypeBase<
-  Entity = Record<string, any>,
+  Entity = Record<string, unknown>,
   ComponentsType = 'text',
-  ExtraProps = Record<string, any>,
+  ExtraProps = Record<string, unknown>,
   FieldPropsType = ProFieldValueTypeWithFieldProps['text'],
 > =
   | ((
-      form: FormInstance<any>,
+      form: FormInstance<Entity>,
       config: ProSchema<Entity, ExtraProps> & {
         type: ComponentsType;
         isEditable?: boolean;
@@ -293,9 +293,9 @@ type FieldPropsTypeBase<
         rowIndex?: number;
         entity: Entity;
       },
-    ) => FieldPropsType | Record<string, any>)
+    ) => FieldPropsType | Record<string, unknown>)
   | FieldPropsType
-  | Record<string, any>;
+  | Record<string, unknown>;
 
 /** 泛型：仅 progress | money | percent | image 时有属性，否则 never */
 export type ProFieldValueObject<Type> = Type extends
@@ -305,7 +305,7 @@ export type ProFieldValueObject<Type> = Type extends
       status?: 'normal' | 'active' | 'success' | 'exception' | undefined;
       locale?: string;
       /** Percent */
-      showSymbol?: ((value: any) => boolean) | boolean;
+      showSymbol?: ((value: number | string) => boolean) | boolean;
       showColor?: boolean;
       precision?: number;
       moneySymbol?: boolean;
@@ -317,9 +317,9 @@ export type ProFieldValueObject<Type> = Type extends
 
 /** ProColumns / ProSchema：`valueType` + 按类型收窄的 `fieldProps` */
 type ValueTypeWithFieldPropsBase<
-  Entity = Record<string, any>,
+  Entity = Record<string, unknown>,
   ComponentsType = 'form',
-  ExtraProps = Record<string, any>,
+  ExtraProps = Record<string, unknown>,
   ValueType = 'text',
 > = {
   valueType?:
@@ -356,29 +356,34 @@ export type PageInfo = {
   current: number;
 };
 
-export type RequestOptionsType = {
-  /**
-   * 选项的文本内容，可以是一个 React 组件。
-   */
-  label?: React.ReactNode;
-  /**
-   * 选项的值，可以是一个字符串或数字类型。
-   */
-  value?: string | number | boolean;
-  /** 渲染的节点类型 */
-  optionType?: 'optGroup' | 'option';
-  /**
-   * 当节点类型为 optGroup 时，可以使用该属性来定义其包含的子选项，每个子选项也可以使用 RequestOptionsType 类型来定义。
-   */
-  options?: Omit<RequestOptionsType, 'children' | 'optionType'>[];
-  /** 其他自定义属性。 */
-  [key: string]: any;
-};
+export type RequestOptionsType<Extra extends object = Record<string, unknown>> =
+  {
+    /**
+     * 选项的文本内容，可以是一个 React 组件。
+     */
+    label?: React.ReactNode;
+    /**
+     * 选项的值，可以是一个字符串或数字类型。
+     */
+    value?: string | number | boolean;
+    /** 渲染的节点类型 */
+    optionType?: 'optGroup' | 'option';
+    /**
+     * 当节点类型为 optGroup 时，可以使用该属性来定义其包含的子选项，每个子选项也可以使用 RequestOptionsType 类型来定义。
+     */
+    options?: RequestOptionsType<Extra>[];
+    children?: RequestOptionsType<Extra>[];
+    title?: React.ReactNode;
+    text?: React.ReactNode;
+    key?: React.Key | boolean;
+    disabled?: boolean;
+  } & Extra;
 
-export type ProFieldRequestData<U = any> = (
-  params: U,
-  props: any,
-) => Promise<RequestOptionsType[]>;
+export type ProFieldRequestData<
+  U = { keyWords?: string; title?: string } & Record<string, unknown>,
+  Props = Record<string, unknown>,
+  Option extends RequestOptionsType = RequestOptionsType,
+> = (params: U, props: Props) => Promise<Option[]>;
 
 export type ProFieldValueEnumType =
   ProSchemaValueEnumMap | ProSchemaValueEnumObj;
@@ -388,7 +393,7 @@ export type ProFieldValueEnumType =
  * @property {('progress' | 'money' | 'percent' | 'image')} type - 值的类型。
  * @property {('normal' | 'active' | 'success' | 'exception' | undefined)} [status] - 状态。
  * @property {string} [locale] - 本地化语言。
- * @property {((value: any) => boolean) | boolean} [showSymbol] - 是否显示符号。
+ * @property {((value: number | string) => boolean) | boolean} [showSymbol] - 是否显示符号。
  * @property {boolean} [showColor] - 是否显示颜色。
  * @property {number} [precision] - 精度。
  * @property {boolean} [moneySymbol] - 是否显示货币符号。
@@ -420,7 +425,7 @@ export type ProFieldValueObjectType = {
    * - showColor?: 是否显示颜色条，默认为 false
    * - precision?: 保留几位小数，默认为 2
    */
-  showSymbol?: ((value: any) => boolean) | boolean;
+  showSymbol?: ((value: number | string) => boolean) | boolean;
   showColor?: boolean;
   precision?: number;
   /**
@@ -441,7 +446,7 @@ export type ProFieldValueTypeInput =
   ProFieldValueType | ProFieldValueObjectType;
 
 /**
- * 支持 Map 和 Record<string,any>
+ * 支持 Map 和 Record<string,unknown>
  *
  * @name ValueEnum 的类型
  */
@@ -456,24 +461,30 @@ export type ProSchemaValueEnumObj = Record<
 >;
 
 export type ProFieldTextType =
+  | import('dayjs').Dayjs
+  | import('dayjs').Dayjs[]
   | React.ReactNode
   | React.ReactNode[]
-  | Record<string, any>
-  | Record<string, any>[];
+  | Record<string, unknown>
+  | Record<string, unknown>[];
 
-export type SearchTransformKeyFn = (
-  value: any,
-  namePath: string[],
-  allValues: any,
-) => any;
-export type SearchConvertKeyFn = (
-  value: any,
-  field: NamePath,
-  entity?: Record<string, any>,
-) => any;
+export type SearchTransformKeyFn<
+  Value = unknown,
+  Values = Record<string, unknown>,
+  Result = unknown,
+> = {
+  transform(value: Value, namePath: string[], allValues: Values): Result;
+}['transform'];
+export type SearchConvertKeyFn<
+  Value = unknown,
+  Entity = Record<string, unknown>,
+  Result = unknown,
+> = {
+  convert(value: Value, field: NamePath, entity?: Entity): Result;
+}['convert'];
 
-export type ProTableEditableFnType<T> = (
-  value: any,
+export type ProTableEditableFnType<T, Value = unknown> = (
+  value: Value,
   record: T,
   index: number,
 ) => boolean;
@@ -519,15 +530,28 @@ export type ProCoreActionType<
 > = ProCoreActionBase & EditableUtil & T;
 
 export type ProSchemaFieldProps<T> =
-  Record<string, any> | T | Partial<InputProps>;
+  Record<string, unknown> | T | Partial<InputProps>;
 
 /** 各个组件公共支持的 render */
+type SchemaAction<C, Entity> = [C] extends ['descriptions']
+  ? ProCoreActionType<
+      {},
+      Partial<import('./useEditableMap').UseEditableMapUtilType>
+    >
+  : ProCoreActionType<
+      {},
+      Omit<
+        UseEditableUtilType<Entity & object>,
+        'newLineRecord' | 'editableKeys' | 'actionRender' | 'setEditableRowKeys'
+      >
+    >;
 export type ProSchema<
-  Entity = Record<string, any>,
+  Entity = Record<string, unknown>,
   ExtraProps = unknown,
   ComponentsType extends ProSchemaComponentTypes = 'form',
   ValueType = 'text',
   ExtraFormItemProps = unknown,
+  FieldValue = unknown,
 > = {
   /** @name 确定这个列的唯一值,一般用于 dataIndex 重复的情况 */
   key?: React.Key;
@@ -552,7 +576,8 @@ export type ProSchema<
           ExtraProps,
           ComponentsType,
           ValueType,
-          ExtraFormItemProps
+          ExtraFormItemProps,
+          FieldValue
         >,
         type: ComponentsType,
         dom: React.ReactNode,
@@ -579,13 +604,14 @@ export type ProSchema<
   formItemProps?:
     | (FormItemProps & ExtraFormItemProps)
     | ((
-        form: FormInstance<any>,
+        form: FormInstance<Entity>,
         config: ProSchema<
           Entity,
           ExtraProps,
           ComponentsType,
           ValueType,
-          ExtraFormItemProps
+          ExtraFormItemProps,
+          FieldValue
         > & {
           type: ComponentsType;
           isEditable?: boolean;
@@ -601,11 +627,11 @@ export type ProSchema<
    * @name 自定义 render 内容
    */
   renderText?: (
-    text: any,
+    text: FieldValue,
     record: Entity,
     index: number,
-    action: ProCoreActionType,
-  ) => any;
+    action: SchemaAction<ComponentsType, Entity>,
+  ) => unknown;
   /**
    * Render 方法只管理的只读模式，编辑模式需要使用 formItemRender
    *
@@ -615,13 +641,14 @@ export type ProSchema<
     dom: React.ReactNode,
     entity: Entity,
     index: number,
-    action: ProCoreActionType | undefined,
+    action: SchemaAction<ComponentsType, Entity> | undefined,
     schema: ProSchema<
       Entity,
       ExtraProps,
       ComponentsType,
       ValueType,
-      ExtraFormItemProps
+      ExtraFormItemProps,
+      FieldValue
     > & {
       isEditable?: boolean;
       /** cell 粒度编辑：当前列的复合键（`rowKey:dataIndex`）激活时为 true */
@@ -632,7 +659,7 @@ export type ProSchema<
     | React.ReactNode
     | {
         children: React.ReactNode;
-        props: any;
+        props: React.TdHTMLAttributes<HTMLTableCellElement>;
       };
 
   /**
@@ -646,19 +673,22 @@ export type ProSchema<
       ExtraProps,
       ComponentsType,
       ValueType,
-      ExtraFormItemProps
+      ExtraFormItemProps,
+      FieldValue
     > & {
       isEditable?: boolean;
       index?: number;
       type: ComponentsType;
-      originProps?: any;
+      originProps?: Record<string, unknown>;
     },
     config: {
       /** Form.Item may inject custom value/trigger prop names. */
-      [key: string]: any;
-      onSelect?: (value: any) => void;
-      onChange?: <T = any>(value: T) => void;
-      value?: any;
+      [key: string]: unknown;
+      [trigger: `on${string}`]:
+        ((...args: FieldValue[]) => unknown) | undefined;
+      onSelect?: (value: FieldValue) => void;
+      onChange?: (value: FieldValue) => void;
+      value?: FieldValue;
       type: ComponentsType;
       recordKey?: React.Key | React.Key[];
       record?: Entity;
@@ -669,7 +699,7 @@ export type ProSchema<
     },
     form: FormInstance,
     action?: Omit<
-      UseEditableUtilType,
+      UseEditableUtilType<Entity & object>,
       'newLineRecord' | 'editableKeys' | 'actionRender' | 'setEditableRowKeys'
     >,
   ) => React.ReactNode;
@@ -694,8 +724,8 @@ export type ProSchema<
     | ((
         record: Entity,
         column: ProSchema<Entity, ExtraProps>,
-      ) => Record<string, any>)
-    | Record<string, any>;
+      ) => Record<string, unknown>)
+    | Record<string, unknown>;
   /** @name 依赖字段的name，暂时只在拥有 request 的项目中生效，会自动注入到 params 中 */
   dependencies?: NamePath[];
 
@@ -712,11 +742,17 @@ export type ProSchema<
   hideInTable?: boolean;
 
   /** 设置到 ProField 上面的 Props，内部属性 */
-  proFieldProps?: ProFieldProps & Record<string, any>;
+  proFieldProps?: ProFieldProps;
 } & ExtraProps &
   ValueTypeWithFieldProps<Entity, ComponentsType, ExtraProps, ValueType>;
 
 export interface ProFieldProps {
+  locale?: string;
+  formItemRender?: (
+    text: unknown,
+    props: ProFieldProps & Record<string, unknown>,
+    dom: React.JSX.Element,
+  ) => ReactNode;
   /**
    * 是否启用轻量模式
    */
@@ -740,7 +776,15 @@ export interface ProFieldProps {
   /**
    * 自定义渲染函数
    */
-  render?: any;
+  render?: (
+    dom: ReactNode,
+    props: ProFieldProps & Record<string, unknown>,
+  ) =>
+    | ReactNode
+    | {
+        children: ReactNode;
+        props: React.TdHTMLAttributes<HTMLTableCellElement>;
+      };
   /**
    * 是否只读
    */

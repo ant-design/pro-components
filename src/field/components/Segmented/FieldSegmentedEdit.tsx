@@ -9,10 +9,11 @@ type Props = Parameters<
     {
       text: string;
       emptyText?: React.ReactNode;
-    } & FieldSelectProps
+    } & FieldSelectProps,
+    Partial<import('antd').SegmentedProps>
   >
 >[0] & {
-  options: any[];
+  options: unknown[];
   loading: boolean;
   inputRef: React.RefObject<HTMLInputElement | null>;
 };
@@ -22,14 +23,14 @@ export function FieldSegmentedEdit(props: Props) {
     props;
   const dom = (
     <Segmented
-      ref={inputRef as React.Ref<any>}
+      ref={inputRef as React.Ref<HTMLDivElement>}
       {...(omit(fieldProps || {}, ['allowClear']) as object)}
       options={options}
     />
   );
 
   if (formItemRender) {
-    return formItemRender(text, { mode, ...fieldProps, options, loading }, dom);
+    return formItemRender(text, { ...fieldProps, mode, options, loading }, dom);
   }
   return dom;
 }

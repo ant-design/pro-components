@@ -22,10 +22,12 @@ const waitForErrorDebounce = () =>
 
 describe('#9709/#8942 校验信息出现/消失时高度稳定', () => {
   it('addon 字段校验前后 explain 区域结构不变', async () => {
-    const formRef: { current?: ProFormInstance } = {};
+    const formRef: { current: ProFormInstance | undefined } = {
+      current: undefined,
+    };
 
     const { container } = render(
-      <ProForm formRef={formRef as any} submitter={false}>
+      <ProForm formRef={formRef} submitter={false}>
         <ProFormText
           name="code"
           label="代码"
@@ -62,10 +64,12 @@ describe('#9709/#8942 校验信息出现/消失时高度稳定', () => {
   });
 
   it('普通字段（无 addon）校验错误正常显示', async () => {
-    const formRef: { current?: ProFormInstance } = {};
+    const formRef: { current: ProFormInstance | undefined } = {
+      current: undefined,
+    };
 
     const { container } = render(
-      <ProForm formRef={formRef as any} submitter={false}>
+      <ProForm formRef={formRef} submitter={false}>
         <ProFormText
           name="name"
           label="名称"
@@ -84,10 +88,12 @@ describe('#9709/#8942 校验信息出现/消失时高度稳定', () => {
   });
 
   it('校验通过后错误消失且不残留布局占位（margin-offset 复位）', async () => {
-    const formRef: { current?: ProFormInstance } = {};
+    const formRef: { current: ProFormInstance | undefined } = {
+      current: undefined,
+    };
 
     const { container } = render(
-      <ProForm formRef={formRef as any} submitter={false}>
+      <ProForm formRef={formRef} submitter={false}>
         <ProFormText
           name="code"
           label="代码"

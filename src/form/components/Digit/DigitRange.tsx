@@ -14,14 +14,14 @@ const FALLBACK_VALUE_TYPE_MAP: Record<string, ValueTypeRenderFallback> = {
     render: (text, props) => (
       <FieldDigitRange
         {...props}
-        text={text}
+        text={text as React.ComponentProps<typeof FieldDigitRange>['text']}
         placeholder={props.placeholder as string}
       />
     ),
     formItemRender: (text, props) => (
       <FieldDigitRange
         {...props}
-        text={text}
+        text={text as React.ComponentProps<typeof FieldDigitRange>['text']}
         placeholder={props.placeholder as string}
       />
     ),
@@ -55,7 +55,7 @@ export type ProFormDigitRangeProps =
  * @param ref
  */
 const ProFormDigit: React.ForwardRefRenderFunction<
-  any,
+  unknown,
   ProFormDigitRangeProps
 > = ({ fieldProps, proFieldProps, ...rest }, ref) => {
   const proContext = useContext(ProProvider);

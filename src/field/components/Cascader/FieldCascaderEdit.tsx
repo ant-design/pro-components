@@ -7,7 +7,10 @@ import type { IntlType } from '../../../provider';
 import type { ProFieldFC } from '../../types';
 import type { GroupProps } from './types';
 
-type Props = Omit<Parameters<ProFieldFC<GroupProps>>[0], 'options'> & {
+type Props = Omit<
+  Parameters<ProFieldFC<GroupProps, import('antd').CascaderProps>>[0],
+  'options'
+> & {
   options: NonNullable<CascaderProps['options']>;
   loading: boolean;
   layoutClassName: string;
@@ -17,7 +20,7 @@ type Props = Omit<Parameters<ProFieldFC<GroupProps>>[0], 'options'> & {
   intl: IntlType;
 };
 
-export function FieldCascaderEdit(props: Props) {
+export function FieldCascaderEdit(props: Props): React.JSX.Element {
   const {
     placeholder,
     formItemRender,
@@ -43,7 +46,10 @@ export function FieldCascaderEdit(props: Props) {
         placeholder || intl.getMessage('tableForm.selectPlaceholder', '请选择')
       }
       allowClear={fieldProps?.allowClear !== false}
-      {...fieldProps}
+      {...(fieldProps as Omit<
+        import('antd').CascaderProps,
+        'multiple' | 'value' | 'defaultValue' | 'onChange'
+      >)}
       onOpenChange={(isOpen) => {
         fieldProps?.onOpenChange?.(isOpen);
         setOpen(isOpen);
@@ -57,7 +63,7 @@ export function FieldCascaderEdit(props: Props) {
     dom =
       formItemRender(
         rest.text,
-        { mode, ...fieldProps, options, loading },
+        { ...fieldProps, mode, options, loading },
         dom,
       ) ?? null;
   }

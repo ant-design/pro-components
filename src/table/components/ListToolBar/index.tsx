@@ -33,7 +33,9 @@ export type ListToolBarMenu = ListToolBarHeaderMenuProps;
 
 type SearchPropType =
   | (SearchProps & {
-      onSearch: (searchValue: string) => Promise<false | void> | false | void;
+      onSearch?: (
+        searchValue: string,
+      ) => Promise<boolean | void> | boolean | void;
     })
   | React.ReactNode
   | boolean;
@@ -186,7 +188,9 @@ const ListToolBar: React.FC<ListToolBarProps> = ({
           placeholder={placeholder}
           {...(search as SearchProps)}
           onSearch={async (...restParams) => {
-            const success = await (search as any).onSearch?.(...restParams);
+            const success = await (
+              search as { onSearch?: (...args: typeof restParams) => unknown }
+            ).onSearch?.(...restParams);
             if (success !== false) {
               onSearch?.(restParams?.[0]);
             }

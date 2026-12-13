@@ -25,10 +25,10 @@
 - `ProFormInstance` / `ProFormRef` / `SyncToUrl`：优先 `BaseForm/typing.ts`（不经过 `BaseForm` 运行时 barrel）。
 - `CommonFormProps` / `BaseFormProps`：类型仅 import 时可用 `BaseForm/BaseForm.tsx`（类型仍在该文件，尚未拆到纯类型模块）。
 
-## 已知松散类型（后续收紧）
+## 表单类型约定
 
-- `ProFormRenderValueTypeItem.label`、`getFieldProps` / `getFormItemProps` 返回 `any`（Schema 运行时函数形态）。
-- `ProFormItemCreateConfig.defaultProps?: Record<string, any>`。
+- `ProFormRenderValueTypeItem.label` 为 `React.ReactNode`，两个属性获取函数分别返回泛型参数 `FieldProps` 和 `ItemProps`。
+- `ProFormItemCreateConfig.defaultProps` 由泛型参数 `DefaultProps` 指定，默认为 `Record<string, unknown>`。
 - `ExtendsProps` 与 `ProFormFieldItemProps` 均含 `secondary`（重复但合并无害）。
 - `FiledContextProps` 拼写别名保留，`FieldContextProps` 为推荐名。
 

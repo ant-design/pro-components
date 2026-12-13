@@ -16,8 +16,12 @@ import type { ActionType, ProColumns } from '../../src';
 describe('#9062 light dateTimeRange 显示更新', () => {
   it('打开弹层后 RangePicker 可编辑（无初值也渲染）', async () => {
     const request = vi.fn().mockResolvedValue({ data: [], success: true });
-    const formRef: { current?: any } = {};
-    const actionRef: { current?: ActionType } = {};
+    const formRef: {
+      current: import('../../src').ProFormInstance | undefined;
+    } = { current: undefined };
+    const actionRef: { current: ActionType | undefined } = {
+      current: undefined,
+    };
 
     const columns: ProColumns[] = [
       {
@@ -31,10 +35,10 @@ describe('#9062 light dateTimeRange 显示更新', () => {
     const html = render(
       <ProTable
         columns={columns}
-        request={request as any}
+        request={request}
         search={{ filterType: 'light' }}
-        formRef={formRef as any}
-        actionRef={actionRef as any}
+        formRef={formRef}
+        actionRef={actionRef}
       />,
     );
 
@@ -60,9 +64,7 @@ describe('#9062 light dateTimeRange 显示更新', () => {
     // 打开弹层 → RangePicker 应直接渲染（修复点）
     fireEvent.click(label);
     await waitFor(() => {
-      expect(
-        document.querySelector('.ant-picker-range'),
-      ).toBeTruthy();
+      expect(document.querySelector('.ant-picker-range')).toBeTruthy();
     });
 
     // 关闭弹层，通过 form 设置日期值（模拟用户选择后确认）

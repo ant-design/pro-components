@@ -11,8 +11,18 @@ import ProField from '../Field';
 
 const FALLBACK_VALUE_TYPE_MAP: Record<string, ValueTypeRenderFallback> = {
   textarea: {
-    render: (text, props) => <FieldTextArea {...props} text={text} />,
-    formItemRender: (text, props) => <FieldTextArea {...props} text={text} />,
+    render: (text, props) => (
+      <FieldTextArea
+        {...props}
+        text={text as React.ComponentProps<typeof FieldTextArea>['text']}
+      />
+    ),
+    formItemRender: (text, props) => (
+      <FieldTextArea
+        {...props}
+        text={text as React.ComponentProps<typeof FieldTextArea>['text']}
+      />
+    ),
   },
 };
 /**
@@ -21,7 +31,7 @@ const FALLBACK_VALUE_TYPE_MAP: Record<string, ValueTypeRenderFallback> = {
  * @param
  */
 const ProFormTextArea: React.ForwardRefRenderFunction<
-  any,
+  unknown,
   ProFormFieldItemProps<TextAreaProps, TextAreaRef>
 > = ({ fieldProps, proFieldProps, ...rest }, ref) => {
   const proContext = useContext(ProProvider);

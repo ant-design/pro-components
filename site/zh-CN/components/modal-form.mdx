@@ -133,7 +133,7 @@ ModalForm 组合了 Modal 和 ProForm 可以减少繁琐的状态管理。
 | modalProps    | Modal 的 props，使用方式与 [antd](https://ant.design/components/modal-cn/) 相同。注意：不支持传入 `open`，请使用顶层的 `open` 控制 | `Omit<ModalProps, 'open'>`      | -      |
 | title         | 弹框的标题                                                                                                                         | `ModalProps['title']`           | -      |
 | width         | 弹框的宽度                                                                                                                         | `ModalProps['width']`           | -      |
-| onFinish      | 提交数据时触发，返回真值会关闭弹框；若配置了 `destroyOnHidden` 还会在关闭后重置表单                                                | `(values: any) => Promise<any>` | -      |
+| onFinish      | 提交数据时触发，返回真值会关闭弹框；若配置了 `destroyOnHidden` 还会在关闭后重置表单                                                | `(values: unknown) => Promise<unknown>` | -      |
 | submitTimeout | 提交数据时，禁用取消按钮的超时时间（毫秒）                                                                                         | `number`                        | -      |
 | submitter     | 提交按钮相关配置，使用方式与 [ProForm](/components/form) 相同                                                                      | `SubmitterProps \| false`       | -      |
 
@@ -153,5 +153,5 @@ DrawerForm 组合了 Drawer 和 ProForm 可以减少繁琐的状态管理。
 | width         | 抽屉的宽度，已废弃，请使用 `size`                                                                                                    | `DrawerProps['size']`            | -       |
 | resizable     | 是否使用 antd 原生拖拽调整尺寸（配置 `resize` 时无效）                                                                               | `DrawerProps['resizable']`       | -       |
 | resize        | 是否允许拖拽调整抽屉宽度；为 `true` 时使用默认配置，也可以传入对象进行配置                                                           | `CustomizeResizeType \| boolean` | `false` |
-| onFinish      | 提交数据时触发，返回真值会关闭抽屉；若配置了 `destroyOnHidden` 还会在关闭后重置表单                                                  | `(values: any) => Promise<any>`  | -       |
+| onFinish      | 提交数据时触发，返回真值会关闭抽屉；若配置了 `destroyOnHidden` 还会在关闭后重置表单                                                  | `(values: unknown) => Promise<unknown>`  | -       |
 | submitTimeout | 提交数据时，禁用取消按钮的超时时间（毫秒）                                                                                           | `number`                         | -       |

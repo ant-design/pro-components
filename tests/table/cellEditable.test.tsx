@@ -20,7 +20,7 @@ const dataSource: Row[] = [
   { key: '2', name: 'Bob', age: 22, address: 'Paris' },
 ];
 
-const baseProps: EditableProTableProps<Row, any> = {
+const baseProps: EditableProTableProps<Row, Record<string, unknown>> = {
   rowKey: 'key',
   value: dataSource,
   columns: [
@@ -113,20 +113,16 @@ describe('ProTable onCell editing state (#9043)', () => {
 
     const row1 = container.querySelector('tbody tr');
     expect(row1).toBeTruthy();
-    const editingTds = container.querySelectorAll(
-      'td[data-editing="true"]',
-    );
+    const editingTds = container.querySelectorAll('td[data-editing="true"]');
     // 整行标记编辑中
     expect(editingTds.length).toBeGreaterThan(0);
 
     // cell 级激活的列带复合键
-    const cellEditingTds = container.querySelectorAll(
-      'td[data-cell-editing]',
-    );
+    const cellEditingTds = container.querySelectorAll('td[data-cell-editing]');
     expect(cellEditingTds.length).toBe(3);
-    expect(
-      (cellEditingTds[0] as HTMLElement).dataset.cellEditing,
-    ).toBe('1:name');
+    expect((cellEditingTds[0] as HTMLElement).dataset.cellEditing).toBe(
+      '1:name',
+    );
   });
 
   it('📦 非编辑行不带 data-editing', async () => {

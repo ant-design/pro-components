@@ -67,6 +67,7 @@ const MenuItemTooltip = (props: {
 };
 
 export type BaseMenuProps = {
+  onSelect?: ((keys: string[]) => void) | MenuProps['onSelect'];
   className?: string;
   /** 默认的是否展开，会受到 breakpoint 的影响 */
   defaultCollapsed?: boolean;
@@ -137,7 +138,7 @@ export type BaseMenuProps = {
    */
   postMenuData?: (menusData?: MenuDataItem[]) => MenuDataItem[];
 } & Partial<RouterTypes> &
-  Omit<MenuProps, 'openKeys' | 'onOpenChange' | 'title'> &
+  Omit<MenuProps, 'onSelect' | 'openKeys' | 'onOpenChange' | 'title'> &
   Partial<PureSettings>;
 
 let IconFont = createFromIconfontCN({
@@ -231,13 +232,13 @@ class MenuUtil {
     const isGroup = menu?.type === 'group' && layout !== 'top';
     const designToken = this.props.token;
 
-    const name = this.getIntlName(item);
     const children = item?.children;
 
     const menuType = isGroup && level === 0 ? ('group' as const) : undefined;
 
     if (Array.isArray(children) && children.length > 0) {
       /** Menu 第一级可以有icon，或者 isGroup 时第二级别也要有 */
+      const name = this.getIntlName(item);
       const shouldHasIcon = level === 0 || (isGroup && level === 1);
 
       //  get defaultTitle by menuItemRender
@@ -527,7 +528,7 @@ const getOpenKeysProps = (
 ): {
   openKeys?: undefined | string[];
 } => {
-  let openKeysProps = {} as Record<string, any>;
+  let openKeysProps = {} as Record<string, unknown>;
 
   if (openKeys && !collapsed && ['side', 'mix'].includes(layout || 'mix')) {
     openKeysProps = {
@@ -611,7 +612,7 @@ const BaseMenu: React.FC<BaseMenuProps & PrivateSiderMenuProps> = (props) => {
               )
             : updater;
         if (onSelect && next) {
-          onSelect(next as any);
+          (onSelect as (keys: string[]) => void)(next);
         }
         return next;
       });
@@ -681,7 +682,16 @@ const BaseMenu: React.FC<BaseMenuProps & PrivateSiderMenuProps> = (props) => {
   );
   const { wrapSSR, hashId } = useStyle(baseClassName, mode);
 
-  const menuUtils = useMemo(() => {
+  // Custom renderers receive all props. Default items depend only on their
+  // presentation, so selection/open state can reuse the entire item tree.
+  const renderProps =
+    props.menuItemRender || props.subMenuItemRender || props.menuTextRender
+      ? props
+      : undefined;
+  const nav = useMemo(() => {
+    if (menu?.loading) return;
+    const data = props.postMenuData ? props.postMenuData(menuData) : menuData;
+    if (data && !data.length) return;
     return new MenuUtil({
       ...props,
       token: designToken,
@@ -689,10 +699,22 @@ const BaseMenu: React.FC<BaseMenuProps & PrivateSiderMenuProps> = (props) => {
       baseClassName,
       hashId,
       iconPrefixCls,
-    });
+    }).getNavMenuItems(data, 0, 0);
   }, [
-    props,
-    designToken,
+    renderProps,
+    menuData,
+    props.postMenuData,
+    props.collapsed,
+    props.layout,
+    props.formatMessage,
+    props.iconPrefixes,
+    menu?.loading,
+    menu?.locale,
+    menu?.type,
+    menu?.collapsedShowTitle,
+    menu?.collapsedShowGroupTitle,
+    prefixCls,
+    designToken?.layout?.sider?.colorMenuItemDivider,
     menuRenderType,
     baseClassName,
     hashId,
@@ -728,17 +750,11 @@ const BaseMenu: React.FC<BaseMenuProps & PrivateSiderMenuProps> = (props) => {
     defaultOpenKeysRef.current = matchMenuKeys;
   }
 
-  const finallyData = props.postMenuData
-    ? props.postMenuData(menuData)
-    : menuData;
-
-  if (finallyData && finallyData?.length < 1) {
-    return null;
-  }
+  if (!nav) return null;
   return wrapSSR(
     <Menu
-      {...(openKeysProps as any)}
-      {...({ tooltip: false } as any)}
+      {...openKeysProps}
+      {...{ tooltip: false }}
       key="Menu"
       mode={mode}
       inlineIndent={16}
@@ -754,7 +770,7 @@ const BaseMenu: React.FC<BaseMenuProps & PrivateSiderMenuProps> = (props) => {
         [`${baseClassName}-horizontal`]: mode === 'horizontal',
         [`${baseClassName}-collapsed`]: props.collapsed,
       })}
-      items={menuUtils.getNavMenuItems(finallyData, 0, 0)}
+      items={nav}
       onOpenChange={(_openKeys) => {
         if (!props.collapsed) {
           // 用户手动更改过展开状态后，不再用 defaultOpenAll 覆盖其选择

@@ -3,7 +3,9 @@ import { ProForm, useControlModel } from '@ant-design/pro-components';
 import { Input } from 'antd';
 import { useState } from 'react';
 
-const TextEditor = (props: WithControlPropsType<{ placeholder: string }>) => {
+const TextEditor = (
+  props: WithControlPropsType<{ value?: string; placeholder: string }>,
+) => {
   const model = useControlModel(props);
   return <Input {...model} placeholder={props.placeholder} />;
 };

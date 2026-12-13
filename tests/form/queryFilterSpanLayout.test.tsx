@@ -26,9 +26,7 @@ describe('#8836 QueryFilter responsive span keeps vertical layout', () => {
     );
 
     // vertical 布局下 label 与控件上下排列(antd 标记 ant-form-item-vertical)
-    const verticalItems = container.querySelectorAll(
-      '.ant-form-item-vertical',
-    );
+    const verticalItems = container.querySelectorAll('.ant-form-item-vertical');
     expect(verticalItems.length).toBeGreaterThanOrEqual(2);
 
     // 不应出现 horizontal 标记
@@ -44,7 +42,7 @@ describe('#8836 QueryFilter responsive span keeps vertical layout', () => {
       2000,
       { xs: 1, sm: 2, md: 2, lg: 3, xl: 3, xxl: 4 },
       {
-        breakpoints: {} as any,
+        breakpoints: { vertical: [], default: [] },
         configSpanBreakpoints: {
           xs: 0,
           sm: 576,

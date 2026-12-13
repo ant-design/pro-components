@@ -8,7 +8,9 @@ import {
   getSymbolByRealValue,
 } from './util';
 
-type Props = Parameters<ProFieldFC<PercentPropInt>>[0] & {
+type Props = Parameters<
+  ProFieldFC<PercentPropInt, import('antd').InputNumberProps<string | number>>
+>[0] & {
   realValue: number;
   showSymbol: boolean | undefined;
 };
@@ -40,7 +42,7 @@ export function FieldPercentRead(props: Props, ref: React.Ref<unknown>) {
   if (render) {
     return render(
       text,
-      { mode, ...fieldProps, prefix, precision, showSymbol, suffix },
+      { ...fieldProps, mode, prefix, precision, showSymbol, suffix },
       dom,
     );
   }

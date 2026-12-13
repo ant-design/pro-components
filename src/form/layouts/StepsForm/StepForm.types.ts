@@ -2,8 +2,8 @@ import type { FormProps, StepsProps } from 'antd';
 import type { CommonFormProps } from '../../BaseForm/BaseForm';
 
 export type StepFormProps<
-  T = Record<string, any>,
-  U = Record<string, any>,
+  T = Record<string, unknown>,
+  U = Record<string, unknown>,
 > = {
   step?: number;
   stepProps?: NonNullable<StepsProps['items']>[number];

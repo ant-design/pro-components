@@ -6,10 +6,10 @@ import { waitForWaitTime } from '../util';
 
 describe('ProDescriptions dependencies (#9170)', () => {
   it('dependencies inject dependency values into request params', async () => {
-    const requestFn = vi.fn(async (params: any) => {
+    const requestFn = vi.fn(async (params: unknown) => {
       return [
-        { label: `t-${params?.type}`, value: 'a' },
-        { label: `t-${params?.type}`, value: 'b' },
+        { label: `t-${(params as { type?: string })?.type}`, value: 'a' },
+        { label: `t-${(params as { type?: string })?.type}`, value: 'b' },
       ];
     });
 
@@ -38,7 +38,7 @@ describe('ProDescriptions dependencies (#9170)', () => {
   });
 
   it('nested dependency paths inject nested values', async () => {
-    const requestFn = vi.fn(async (params: any) => {
+    const requestFn = vi.fn(async (params: unknown) => {
       return [{ label: 'a', value: 'a' }];
     });
 
@@ -64,7 +64,7 @@ describe('ProDescriptions dependencies (#9170)', () => {
   });
 
   it('without dependencies, request params stay unchanged', async () => {
-    const requestFn = vi.fn(async (params: any) => {
+    const requestFn = vi.fn(async (params: unknown) => {
       return [{ label: 'a', value: 'a' }];
     });
 

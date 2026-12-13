@@ -180,11 +180,11 @@ interface RequestData {
 | formProps                     | 可以配置 form 的属性，但是不支持 onFinish                                                               | [`FormProps`](https://procomponents.ant.design/components/form#proform) | -                  |
 | editableKeys                  | 正在编辑的行，受控属性。 默认 `key` 会使用 `rowKey` 的配置，如果没有配置会使用 `index`，建议使用 rowKey | `Key[]`                                                                 | -                  |
 | onChange                      | 行数据被修改的时候触发                                                                                  | `(editableKeys: Key[], editableRows: T[]) => void`                      | -                  |
-| onSave                        | 保存一行的时候触发                                                                                      | `(key: Key, row: T,originRow:T,newLine?:newLineConfig) => Promise<any>` | -                  |
+| onSave                        | 保存一行的时候触发                                                                                      | `(key: Key, row: T,originRow:T,newLine?:newLineConfig) => Promise<unknown>` | -                  |
 | saveText                      | 保存一行的文字                                                                                          | `React.ReactNode`                                                       | `保存`             |
-| onDelete                      | 删除一行的时候触发                                                                                      | `(key: Key, row: T) => Promise<any>`                                    | -                  |
+| onDelete                      | 删除一行的时候触发                                                                                      | `(key: Key, row: T) => Promise<unknown>`                                    | -                  |
 | deleteText                    | 删除一行的文字                                                                                          | `React.ReactNode`                                                       | `删除`             |
-| onCancel                      | 取消编辑一行时触发                                                                                      | `(key: Key, row: T,originRow:T,newLine?:newLineConfig) => Promise<any>` | -                  |
+| onCancel                      | 取消编辑一行时触发                                                                                      | `(key: Key, row: T,originRow:T,newLine?:newLineConfig) => Promise<unknown>` | -                  |
 | cancelText                    | 取消编辑一行的文字                                                                                      | `React.ReactNode`                                                       | `取消`             |
 | actionRender                  | 自定义编辑模式的操作栏                                                                                  | `(row: T, config: ActionRenderConfig,defaultDom) => ReactNode[]`        | -                  |
 | deletePopconfirmMessage       | 删除时弹出的确认框提示消息                                                                              | `ReactNode`                                                             | `删除此项？`       |
@@ -204,9 +204,9 @@ interface RequestData {
 | span      | 包含列的数量（对应 antd Descriptions 列跨度）                               | number                                                       | 1      |
 | valueType | 格式化的类型                                                                | `ValueType`                                                  | -      |
 | valueEnum | 当前列值的枚举 [valueEnum](/components/table#valueenum)                     | `Record`                                                     | -      |
-| request   | 从网络请求枚举数据                                                          | `()=>Promise<{[key:string`\|`number]:any}>`                  | -      |
+| request   | 从网络请求枚举数据                                                          | `()=>Promise<{[key:string`\|`number]:unknown}>`                  | -      |
 | dataIndex | 返回数据的 key 与 ProDescriptions 的 request 配合使用，用于配置式的定义列表 | `React.Text` \| `React.Text[]`                               | -      |
-| editable  | 在编辑表格中是否可编辑的，函数的参数和 table 的 render 一样                 | `false` \| `(text: any, record: T,index: number) => boolean` | true   |
+| editable  | 在编辑表格中是否可编辑的，函数的参数和 table 的 render 一样                 | `false` \| `(text: unknown, record: T,index: number) => boolean` | true   |
 
 > `span={2}` 会占用两个描述单元格的宽度。
 

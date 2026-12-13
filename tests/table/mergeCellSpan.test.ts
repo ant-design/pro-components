@@ -113,7 +113,7 @@ describe('normalizeMergeFieldKey', () => {
 
 describe('resolveMergeFieldDescriptors', () => {
   it('mergeFields 顺序优先，autoMerge 列按列顺序补充并去重', () => {
-    const columns: any[] = [
+    const columns: import('@ant-design/pro-components').ProColumns[] = [
       { title: '城市', dataIndex: 'city', autoMerge: true },
       { title: '姓名', dataIndex: 'name' },
       { title: '区域', dataIndex: 'area', autoMerge: true },
@@ -123,7 +123,7 @@ describe('resolveMergeFieldDescriptors', () => {
   });
 
   it('未配置 mergeFields 时仅收集 autoMerge 列，分组表头递归拍平', () => {
-    const columns: any[] = [
+    const columns: import('@ant-design/pro-components').ProColumns[] = [
       { title: '城市', dataIndex: 'city', autoMerge: true },
       {
         title: '分组',
@@ -149,7 +149,9 @@ describe('wrapColumnsWithRowSpan', () => {
   const spanMap = calcRowSpanMap(rows, [cityField]);
 
   it('命中合并字段的列注入计算出的 rowSpan', () => {
-    const columns: any[] = [{ title: '城市', dataIndex: 'city' }];
+    const columns: import('antd').TableColumnType<Row>[] = [
+      { title: '城市', dataIndex: 'city' },
+    ];
     const [wrapped] = wrapColumnsWithRowSpan(columns, spanMap);
     expect(wrapped.onCell!(rows[0], 0)).toMatchObject({ rowSpan: 2 });
     expect(wrapped.onCell!(rows[1], 1)).toMatchObject({ rowSpan: 0 });
@@ -157,11 +159,11 @@ describe('wrapColumnsWithRowSpan', () => {
   });
 
   it('用户 onCell 显式返回 rowSpan 时优先于自动合并', () => {
-    const columns: any[] = [
+    const columns: import('antd').TableColumnType<Row>[] = [
       {
         title: '城市',
         dataIndex: 'city',
-        onCell: (record: any) => ({
+        onCell: (record) => ({
           rowSpan: record.city === '北京' ? 5 : undefined,
         }),
       },
@@ -174,7 +176,7 @@ describe('wrapColumnsWithRowSpan', () => {
   });
 
   it('用户 onCell 的其他单元格属性保留', () => {
-    const columns: any[] = [
+    const columns: import('antd').TableColumnType<Row>[] = [
       {
         title: '城市',
         dataIndex: 'city',
@@ -189,7 +191,7 @@ describe('wrapColumnsWithRowSpan', () => {
   });
 
   it('未命中合并字段的列保持原引用', () => {
-    const columns: any[] = [
+    const columns: import('antd').TableColumnType<Row>[] = [
       { title: '城市', dataIndex: 'city' },
       { title: '姓名', dataIndex: 'name' },
     ];
@@ -199,10 +201,12 @@ describe('wrapColumnsWithRowSpan', () => {
   });
 
   it('spanMap 之外的记录（如树形子行）默认 rowSpan 为 1', () => {
-    const columns: any[] = [{ title: '城市', dataIndex: 'city' }];
+    const columns: import('antd').TableColumnType<Row>[] = [
+      { title: '城市', dataIndex: 'city' },
+    ];
     const [wrapped] = wrapColumnsWithRowSpan(columns, spanMap);
     const orphanRow = { city: '上海' };
-    expect(wrapped.onCell!(orphanRow as any, 0)).toMatchObject({ rowSpan: 1 });
+    expect(wrapped.onCell!(orphanRow, 0)).toMatchObject({ rowSpan: 1 });
   });
 
   it('同一记录对象重复出现时按行位置计算 rowSpan', () => {

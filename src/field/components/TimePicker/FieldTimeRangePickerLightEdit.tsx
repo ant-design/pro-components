@@ -12,7 +12,8 @@ type Props = Parameters<
       text: string[] | number[];
       format?: string;
       variant?: 'outlined' | 'borderless' | 'filled' | 'underlined';
-    } & ProFieldLightProps
+    } & ProFieldLightProps,
+    import('antd').TimeRangePickerProps
   >
 >[0] & {
   finalFormat: string;
@@ -42,10 +43,10 @@ export function FieldTimeRangePickerLightEdit(
     intl,
   } = props;
 
-  const dayValue = parseValueToDay(
-    fieldProps.value,
-    finalFormat,
-  ) as dayjs.Dayjs[];
+  const dayValue = parseValueToDay(fieldProps?.value, finalFormat) as [
+    dayjs.Dayjs,
+    dayjs.Dayjs,
+  ];
 
   const {
     disabled,
@@ -53,7 +54,7 @@ export function FieldTimeRangePickerLightEdit(
       intl.getMessage('tableForm.selectPlaceholder', '请选择'),
       intl.getMessage('tableForm.selectPlaceholder', '请选择'),
     ],
-  } = fieldProps;
+  } = fieldProps ?? {};
 
   const handleLabelClick = () => {
     if (disabled) return;
@@ -72,14 +73,18 @@ export function FieldTimeRangePickerLightEdit(
           : undefined
       }
       label={label}
-      disabled={disabled}
+      disabled={Array.isArray(disabled) ? disabled.every(Boolean) : disabled}
       variant={variant}
       placeholder={placeholder}
       value={
         dayValue || open || popoverOpen ? (
           <TimePicker.RangePicker
             format={format}
-            ref={ref as React.Ref<any>}
+            ref={
+              ref as React.Ref<
+                React.ComponentRef<typeof import('antd').TimePicker.RangePicker>
+              >
+            }
             {...fieldProps}
             variant={variant ?? fieldProps?.variant}
             placeholder={placeholder}
@@ -99,7 +104,7 @@ export function FieldTimeRangePickerLightEdit(
   );
 
   if (formItemRender) {
-    return formItemRender(text, { mode, ...fieldProps }, dom);
+    return formItemRender(text, { ...fieldProps, mode }, dom);
   }
   return dom;
 }

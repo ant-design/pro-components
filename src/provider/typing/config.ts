@@ -6,9 +6,9 @@ import type {
 import type { IntlType } from '../intl';
 import type { ProAliasToken } from './aliasToken';
 
-export type BaseProFieldFC = {
+export type BaseProFieldFC<FieldProps = Record<string, unknown>> = {
   text: React.ReactNode;
-  fieldProps?: any;
+  fieldProps?: FieldProps;
   mode?: ProFieldFCMode;
   light?: boolean;
   label?: React.ReactNode;
@@ -18,28 +18,39 @@ export type BaseProFieldFC = {
 
 export type ProFieldFCMode = 'read' | 'edit' | 'update';
 
-export type ProFieldFCRenderProps = {
+export type ProFieldFCRenderProps<
+  Value = unknown,
+  FieldProps = Record<string, unknown>,
+  ChangeArgs extends unknown[] = unknown[],
+> = {
   mode?: ProFieldFCMode;
   readonly?: boolean;
-  placeholder?: string | string[];
-  value?: any;
-  onChange?: (...rest: any[]) => void;
-} & BaseProFieldFC;
+  placeholder?: React.ReactNode;
+  value?: Value;
+  onChange?(...args: ChangeArgs): void;
+} & Partial<BaseProFieldFC<FieldProps>>;
 
-export type ProRenderFieldPropsType = {
+export type ProRenderFieldPropsType<
+  Value = unknown,
+  FieldProps = Record<string, unknown>,
+> = {
   render?: (
-    text: any,
-    props: Omit<ProFieldFCRenderProps, 'value' | 'onChange'>,
+    text: Value,
+    props: Omit<
+      ProFieldFCRenderProps<Value, FieldProps>,
+      'value' | 'onChange'
+    > &
+      Record<string, unknown>,
     dom: React.JSX.Element,
   ) => React.JSX.Element;
   formItemRender?: (
-    text: any,
-    props: ProFieldFCRenderProps,
+    text: Value,
+    props: ProFieldFCRenderProps<Value, FieldProps> & Record<string, unknown>,
     dom: React.JSX.Element,
   ) => React.JSX.Element;
 };
 
-export type ParamsType = Record<string, any>;
+export type ParamsType = Record<string, unknown>;
 
 export type ConfigContextPropsType = {
   intl?: IntlType;

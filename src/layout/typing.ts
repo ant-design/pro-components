@@ -5,7 +5,7 @@ export interface StaticContext {
 }
 
 export interface match<
-  Params extends { [K in keyof Params]?: string } = Record<string, any>,
+  Params extends { [K in keyof Params]?: string } = Record<string, string>,
 > {
   params: Params;
   isExact: boolean;
@@ -19,9 +19,11 @@ export type LinkProps = {
   innerRef?: React.Ref<HTMLAnchorElement>;
 } & React.AnchorHTMLAttributes<HTMLAnchorElement>;
 
-export type MenuDataItem = {
+// Keep custom application fields on every level of the menu tree.
+export type MenuDataItem<Extra extends object = Record<string, unknown>> = {
+  pro_layout_parentKeys?: string[];
   /** @name 子菜单 */
-  children?: MenuDataItem[];
+  children?: MenuDataItem<Extra>[];
   routes?: undefined;
   /** @name 在菜单中隐藏子节点 */
   hideChildrenInMenu?: boolean;
@@ -55,24 +57,30 @@ export type MenuDataItem = {
    * menuItem 的 tooltip 显示的路径
    */
   tooltip?: string;
-  [key: string]: any;
-};
+  onTitleClick?: import('antd').MenuProps['onClick'];
+} & Extra;
 
-export type Route = Omit<MenuDataItem, 'routes'> & {
-  routes?: Route[];
-  children?: Route[];
-};
+export type Route<Extra extends object = Record<string, unknown>> = Omit<
+  MenuDataItem<{}>,
+  'routes' | 'children'
+> &
+  Extra & {
+    menu?: false | (MenuDataItem<{}> & { hideChildren?: boolean });
+    originPath?: string;
+    routes?: Route<Extra>[];
+    children?: Route<Extra>[];
+  };
 
 export type WithFalse<T> = T | false;
 
 export type RouterTypes = {
-  computedMatch?: match<any>;
+  computedMatch?: match;
   route?: Route;
   location: { pathname?: string };
 };
 
 export type MessageDescriptor = {
-  id: any;
+  id: string;
   description?: string;
   defaultMessage?: string;
 };

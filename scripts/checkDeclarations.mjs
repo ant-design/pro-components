@@ -2,10 +2,13 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { findExplicitAny } from './checkNoExplicitAny.mjs';
+
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const outputDirectories = ['es', 'lib'];
 const invalidImport = /(?:from\s+|import\()['"]src(?:\/|['"])/;
 const invalidFiles = [];
+const explicitAny = [];
 
 const visit = (directory) => {
   for (const entry of fs.readdirSync(directory, { withFileTypes: true })) {
@@ -13,7 +16,9 @@ const visit = (directory) => {
     if (entry.isDirectory()) {
       visit(file);
     } else if (entry.name.endsWith('.d.ts')) {
-      if (invalidImport.test(fs.readFileSync(file, 'utf8'))) {
+      const source = fs.readFileSync(file, 'utf8');
+      explicitAny.push(...findExplicitAny(file, source));
+      if (invalidImport.test(source)) {
         invalidFiles.push(path.relative(root, file));
       }
     }
@@ -34,4 +39,13 @@ if (invalidFiles.length > 0) {
   );
 }
 
-console.log('Declaration imports are package-relative.');
+if (explicitAny.length) {
+  throw new Error(
+    'Explicit any types in published declarations at\n' +
+      explicitAny.join('\n'),
+  );
+}
+
+console.log(
+  'Declaration imports are package-relative and declarations contain no explicit any types.',
+);

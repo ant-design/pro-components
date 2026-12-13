@@ -16,13 +16,23 @@ import ProField from '../Field';
 
 const FALLBACK_VALUE_TYPE_MAP: Record<string, ValueTypeRenderFallback> = {
   rate: {
-    render: (text, props) => <FieldRate {...props} text={text} />,
-    formItemRender: (text, props) => <FieldRate {...props} text={text} />,
+    render: (text, props) => (
+      <FieldRate
+        {...props}
+        text={text as React.ComponentProps<typeof FieldRate>['text']}
+      />
+    ),
+    formItemRender: (text, props) => (
+      <FieldRate
+        {...props}
+        text={text as React.ComponentProps<typeof FieldRate>['text']}
+      />
+    ),
   },
 };
 
 const ProFormRate: React.ForwardRefRenderFunction<
-  any,
+  unknown,
   ProFormFieldItemProps<RateProps>
 > = ({ fieldProps, proFieldProps, ...rest }, ref) => {
   const proContext = useContext(ProProvider);

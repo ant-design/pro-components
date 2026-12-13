@@ -19,15 +19,15 @@ import { ProFormListItem } from './ListItem';
  * - 无 guard 时直接执行 action 并触发回调
  * - guard 与回调拿到的都是当前列表的实际行数，不基于上一次渲染推算
  */
-async function wrapWithGuard<TArgs extends any[]>(
+async function wrapWithGuard<TArgs extends unknown[]>(
   args: TArgs,
   guard:
     ((...params: [...TArgs, number]) => boolean | Promise<boolean>) | undefined,
   countRef: React.MutableRefObject<number>,
-  doAction: (...args: TArgs) => any,
+  doAction: (...args: TArgs) => unknown,
   getCount: () => number,
   afterCallback?: (...params: [...TArgs, number]) => void,
-): Promise<any> {
+): Promise<unknown> {
   countRef.current = getCount();
   if (guard) {
     const success = await guard(...args, countRef.current);

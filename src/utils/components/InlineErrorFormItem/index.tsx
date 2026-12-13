@@ -1,23 +1,24 @@
 import { LoadingOutlined } from '@ant-design/icons';
 import { FieldContext } from '@rc-component/form';
 import type { NamePath } from '@rc-component/form/es/interface';
-import { get, toArray } from '@rc-component/util';
+import { get } from '@rc-component/util';
 import type { FormItemProps, PopoverProps } from 'antd';
 import { ConfigProvider, Form, Popover, theme } from 'antd';
 import { clsx } from 'clsx';
 import React, { useContext, useEffect, useState } from 'react';
+import { isDeepEqualReact } from '../../isDeepEqualReact';
 import { useStyle } from './style';
 
 interface InlineErrorFormItemProps extends FormItemProps {
   errorType?: 'popover' | 'default';
   popoverProps?: PopoverProps;
-  children: any;
+  children: FormItemProps['children'];
 }
 
 interface InternalProps extends InlineErrorFormItemProps {
   name: NamePath;
   rules: FormItemProps['rules'];
-  children: any;
+  children: FormItemProps['children'];
 }
 
 const FIX_INLINE_STYLE = {
@@ -32,20 +33,11 @@ const FIX_INLINE_STYLE = {
  * 提取为共享函数，避免 InternalFormItemFunction 和默认分支重复定义。
  */
 const createShouldUpdate = (name: NamePath) => {
-  return (prev: any, next: any) => {
+  const path = [name].flat(1);
+  if (path.length > 1) path.pop();
+  return (prev: unknown, next: unknown) => {
     if (prev === next) return false;
-    const shouldName = [name].flat(1);
-    if (shouldName.length > 1) {
-      shouldName.pop();
-    }
-    try {
-      return (
-        JSON.stringify(get(prev, shouldName)) !==
-        JSON.stringify(get(next, shouldName))
-      );
-    } catch (_error) {
-      return true;
-    }
+    return !isDeepEqualReact(get(prev, path), get(next, path));
   };
 };
 
@@ -180,11 +172,11 @@ const InlineErrorFormItemPopover: React.FC<{
  * `value`）仍按原规则被注入值覆盖，避免把受控值合并成一个返回 undefined 的函数。
  */
 const mergeControlProps = (
-  controlProps: Record<string, any>,
-  childProps: Record<string, any>,
+  controlProps: Record<string, unknown>,
+  childProps: Record<string, unknown>,
   eventNames: string[],
 ) => {
-  const mergedProps: Record<string, any> = { ...controlProps };
+  const mergedProps: Record<string, unknown> = { ...controlProps };
   eventNames.forEach((name) => {
     const controlHandler = controlProps[name];
     const childHandler = childProps[name];
@@ -192,7 +184,7 @@ const mergeControlProps = (
       typeof controlHandler === 'function' &&
       typeof childHandler === 'function'
     ) {
-      mergedProps[name] = (...args: any[]) => {
+      mergedProps[name] = (...args: unknown[]) => {
         controlHandler(...args);
         childHandler(...args);
       };
@@ -208,26 +200,23 @@ const mergeControlProps = (
  * extra 由 Form.Item 原生 additionalDom 渲染，无需在此处理。
  */
 const InlineErrorPopoverShell = React.forwardRef<
-  any,
+  unknown,
   {
     popoverProps?: PopoverProps;
     /** Form.Item 实际注入到子元素上的事件名（trigger + validateTrigger） */
     eventNames?: string[];
     children?: React.ReactNode;
-  } & Record<string, any>
+  }
 >(({ popoverProps, eventNames = [], children, ...controlProps }, ref) => {
   const fieldChild = React.isValidElement(children)
-    ? React.cloneElement(
-        children,
-        {
-          ...mergeControlProps(
-            controlProps,
-            (children.props || {}) as Record<string, any>,
-            eventNames,
-          ),
-          ...(ref ? { ref } : {}),
-        } as any,
-      )
+    ? React.cloneElement(children, {
+        ...mergeControlProps(
+          controlProps,
+          (children.props || {}) as Record<string, unknown>,
+          eventNames,
+        ),
+        ...(ref ? { ref } : {}),
+      })
     : children;
 
   return (
@@ -251,13 +240,13 @@ const InternalFormItemFunction: React.FC<InternalProps & FormItemProps> = ({
   // 只有这些事件会被 Form.Item 注入到子元素上，也只需要串联这些。
   const { validateTrigger: contextValidateTrigger } = useContext(FieldContext);
   const { getPrefixCls } = useContext(ConfigProvider.ConfigContext);
-  const mergedValidateTrigger =
-    rest.validateTrigger ?? contextValidateTrigger;
+  const mergedValidateTrigger = rest.validateTrigger ?? contextValidateTrigger;
   const eventNames = Array.from(
-    new Set([
-      ...toArray((rest as { trigger?: string | string[] }).trigger ?? 'onChange'),
-      ...toArray(mergedValidateTrigger),
-    ]),
+    new Set(
+      [rest.trigger ?? 'onChange', mergedValidateTrigger]
+        .flat()
+        .filter((name): name is string => typeof name === 'string'),
+    ),
   );
 
   return (
@@ -283,7 +272,7 @@ const InternalFormItemFunction: React.FC<InternalProps & FormItemProps> = ({
         popoverProps={popoverProps}
         eventNames={eventNames}
       >
-        {children}
+        {children as React.ReactNode}
       </InlineErrorPopoverShell>
     </Form.Item>
   );

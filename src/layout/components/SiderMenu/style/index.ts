@@ -15,7 +15,7 @@ export const proLayoutTitleHide = new Keyframes('antBadgeLoadingCircle', {
     display: 'unset',
     opacity: 1,
   },
-}) as any;
+});
 
 export const genSiderMenuStyle: GenerateStyle<SiderMenuToken> = (token) => {
   return {

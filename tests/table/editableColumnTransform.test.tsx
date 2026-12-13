@@ -10,9 +10,11 @@ import { waitForWaitTime } from '../util';
  */
 describe('#9032 ProTable transform/convertValue on columns', () => {
   it('ProTable search: search.transform converts params', async () => {
-    const request = vi.fn(
-      async (params: any) => ({ data: [], total: 0, success: true }),
-    );
+    const request = vi.fn(async (params: Record<string, unknown>) => ({
+      data: [],
+      total: 0,
+      success: true,
+    }));
     const { container } = render(
       <ProTable
         request={request}
@@ -27,7 +29,7 @@ describe('#9032 ProTable transform/convertValue on columns', () => {
             valueType: 'dateTimeRange',
             hideInTable: true,
             search: {
-              transform: (value: any) => ({
+              transform: (value: string[]) => ({
                 startTime: value?.[0],
                 endTime: value?.[1],
               }),
@@ -59,7 +61,9 @@ describe('#9032 ProTable transform/convertValue on columns', () => {
   });
 
   it('EditableProTable: column transform applies on row save (serialize)', async () => {
-    const onSave = vi.fn(async (_key: any, _row: any) => undefined);
+    const onSave = vi.fn(
+      async (_key: unknown, _row: Record<string, unknown>) => undefined,
+    );
     const { container } = render(
       <EditableProTable
         rowKey="id"
@@ -76,7 +80,7 @@ describe('#9032 ProTable transform/convertValue on columns', () => {
             dataIndex: 'count',
             valueType: 'digit',
             // serialize:提交/保存时把展示值还原为提交值(如 分<->元 换算)
-            transform: (value: any) => Number(value) * 100,
+            transform: (value: unknown) => Number(value) * 100,
           },
           {
             title: '操作',

@@ -3,7 +3,16 @@ import type { ProFieldFC } from '../../types';
 import { getTextByLocale } from './moneyFormat';
 import type { FieldMoneyProps } from './types';
 
-type Props = Omit<Parameters<ProFieldFC<FieldMoneyProps>>[0], 'moneySymbol'> & {
+type Props = Omit<
+  Parameters<
+    ProFieldFC<
+      FieldMoneyProps,
+      import('antd').InputNumberProps<string | number> &
+        Partial<FieldMoneyProps> & { visible?: boolean; open?: boolean }
+    >
+  >[0],
+  'moneySymbol'
+> & {
   precision: number;
   moneySymbol: string | undefined;
 };
@@ -25,13 +34,13 @@ export function FieldMoneyRead(props: Props, ref: React.Ref<unknown>) {
         locale || false,
         text,
         precision,
-        numberFormatOptions ?? fieldProps.numberFormatOptions,
+        numberFormatOptions ?? fieldProps?.numberFormatOptions,
         moneySymbol,
       )}
     </span>
   );
   if (render) {
-    return render(text, { mode: type, ...fieldProps }, dom);
+    return render(text, { ...fieldProps, mode: type }, dom);
   }
   return dom;
 }

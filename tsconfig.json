@@ -22,6 +22,7 @@
   },
   "include": [
     "vitest.config.mts",
+    "rslib.config.mts",
     "tests/**/**/*.tsx",
     "tests/**/**/*.ts",
     "src/**/*.ts",

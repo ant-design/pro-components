@@ -11,8 +11,18 @@ import ProField from '../Field';
 
 const FALLBACK_VALUE_TYPE_MAP: Record<string, ValueTypeRenderFallback> = {
   switch: {
-    render: (text, props) => <FieldSwitch {...props} text={text} />,
-    formItemRender: (text, props) => <FieldSwitch {...props} text={text} />,
+    render: (text, props) => (
+      <FieldSwitch
+        {...props}
+        text={text as React.ComponentProps<typeof FieldSwitch>['text']}
+      />
+    ),
+    formItemRender: (text, props) => (
+      <FieldSwitch
+        {...props}
+        text={text as React.ComponentProps<typeof FieldSwitch>['text']}
+      />
+    ),
   },
 };
 
@@ -31,7 +41,7 @@ export type ProFormSwitchProps = Omit<
 const ProFormSwitch: React.FC<ProFormSwitchProps> = React.forwardRef(
   (
     { fieldProps, unCheckedChildren, checkedChildren, proFieldProps, ...rest },
-    ref: any,
+    ref: React.ForwardedRef<unknown>,
   ) => {
     const proContext = useContext(ProProvider);
     const valueTypeMap = useMemo(

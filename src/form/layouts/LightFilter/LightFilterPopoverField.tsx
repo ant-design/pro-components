@@ -46,7 +46,9 @@ export function LightFilterPopoverField({
         variant={variant}
         allowClear={fieldAllowClear ?? allowClear}
         footerRender={footerRender}
-        placement={placement as any}
+        placement={
+          placement as import('../../../utils/antdTypes').TooltipPlacement
+        }
         labelFormatter={labelFormatter}
         valueType={valueType}
       >

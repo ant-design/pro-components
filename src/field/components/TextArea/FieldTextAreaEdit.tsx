@@ -3,7 +3,9 @@ import React from 'react';
 import type { IntlType } from '../../../provider';
 import type { ProFieldFC } from '../../types';
 
-type Props = Parameters<ProFieldFC<{ text: string }>>[0] & {
+type Props = Parameters<
+  ProFieldFC<{ text: string }, import('antd/es/input').TextAreaProps>
+>[0] & {
   intl: IntlType;
 };
 
@@ -11,7 +13,11 @@ export function FieldTextAreaEdit(props: Props, ref: React.Ref<unknown>) {
   const { text, mode, formItemRender, fieldProps, intl } = props;
   const dom = (
     <Input.TextArea
-      ref={ref as React.Ref<any>}
+      ref={
+        ref as React.Ref<
+          React.ComponentRef<typeof import('antd').Input.TextArea>
+        >
+      }
       rows={3}
       onKeyDown={(e) => {
         if (e.key === 'Enter') {
@@ -23,7 +29,7 @@ export function FieldTextAreaEdit(props: Props, ref: React.Ref<unknown>) {
     />
   );
   if (formItemRender) {
-    return formItemRender(text, { mode, ...fieldProps }, dom);
+    return formItemRender(text, { ...fieldProps, mode }, dom);
   }
   return dom;
 }

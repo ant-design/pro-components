@@ -1,0 +1,198 @@
+import type React from 'react';
+import type { GetRowKey } from '../antdTypes';
+import { recordKeyToString } from './keys';
+import type { RecordKey } from './types';
+
+type Entry<T> = T & {
+  map_row_key: string;
+  map_row_parentKey?: React.Key;
+  isNewRecord?: boolean;
+};
+/**
+ * 扁平化记录树结构为 Map
+ */
+function flattenRecordsToMap<RecordType>(
+  records: RecordType[],
+  getRowKey: GetRowKey<RecordType>,
+  childrenColumnName: string,
+  parentKey?: React.Key,
+  parentIndex?: number,
+): Map<string, Entry<RecordType>> {
+  const kvMap = new Map<string, Entry<RecordType>>();
+  // #8893 name 模式（或 rowKey 缺失）下 getRowKey 会退化为 index，父与子的 key 可能
+  // 完全相同（如顶层第 0 行与其第 0 个子行都是 '0'）。旧实现直接互相覆盖：
+  //  - 先子后父 → 父覆盖子，rebuild 丢整棵 children；
+  //  - 先父后子 → 子覆盖父，rebuild 的父子挂接产生自引用（children 里包含自己）→ 深递归爆栈。
+  // 这里先用递归方式为冲突的 key 追加父 key 后缀，保证 map 中每个槽位唯一，
+  // 且 map_row_key / map_row_parentKey 全程指向去重后的 key，rebuild 才能正确重建树。
+  const fillRecords = (
+    list: RecordType[],
+    parentSlotKey: string | undefined,
+    parentIndexInner: number | undefined,
+  ) => {
+    list.forEach((record, index) => {
+      // 历史实现：用 `parentIndex * 10 + index` 把"全局扁平后的位置"传给 getRowKey 的第二参数，
+      // 用于嵌套树场景下当 rowKey 退化到 index 时仍尽量保持唯一性。
+      // 这种拼法在「兄弟节点超过 9 个」时会哈希冲突（如父1的第10个孩子和父2的第0个孙都是 20），
+      // 但 editor-table 等测试已经依赖了这种 index 的具体值（重建 dataSource 时反查 map），
+      // 直接改成 `index` 会让保存编辑后丢行（`saveEditable should save and quit editing` 测试）。
+      // → 暂保留原实现，待用 path 字符串替代上层 map 的 key 维度后再彻底重构。
+      const eachIndex = (parentIndexInner || 0) * 10 + index;
+      const rawKey = getRowKey(record, eachIndex).toString();
+      const recordKey = kvMap.has(rawKey)
+        ? `${rawKey}#${parentSlotKey ?? 'top'}`
+        : rawKey;
+
+      const newRecord = {
+        ...record,
+        map_row_key: recordKey,
+        map_row_parentKey: parentSlotKey,
+      };
+      delete (newRecord as Record<string, unknown>)[childrenColumnName];
+      if (parentSlotKey === undefined) {
+        delete newRecord.map_row_parentKey;
+      }
+      kvMap.set(recordKey, newRecord);
+
+      const hasChildren =
+        record && typeof record === 'object' && childrenColumnName in record;
+
+      if (hasChildren) {
+        const children =
+          (record as Record<string, RecordType[]>)[childrenColumnName] || [];
+        fillRecords(children, recordKey, eachIndex);
+      }
+    });
+  };
+
+  fillRecords(records, parentKey?.toString(), parentIndex);
+
+  return kvMap;
+}
+
+/**
+ * 按业务 rowKey（getRowKey(record, -1) 的返回值）在树中定位父记录，
+ * 并返回该记录在 flattenRecordsToMap 里的 map key。
+ *
+ * #8893 name 模式下 flatten 的 key 是数组 index，而用户传入的 parentKey 是
+ * 业务 id，两者对不上会导致 rebuildTreeStructure 把 children 全部丢弃；
+ * 本方法以与 flatten 完全一致的 eachIndex 计算路径，保证 key 匹配。
+ * 找不到时返回 undefined（调用方回退为原始 parentKey，保持旧行为）。
+ */
+export function resolveFlattenParentKey<RecordType>(
+  records: RecordType[],
+  getRowKey: GetRowKey<RecordType>,
+  childrenColumnName: string,
+  parentKey: React.Key,
+): string | undefined {
+  const usedKeys = new Set<string>();
+  const walk = (
+    list: RecordType[],
+    parentSlotKey?: string,
+    parentIndex?: number,
+  ): string | undefined => {
+    for (let index = 0; index < list.length; index++) {
+      const record = list[index];
+      const eachIndex = (parentIndex || 0) * 10 + index;
+      const rawKey = getRowKey(record, eachIndex).toString();
+      const slotKey = usedKeys.has(rawKey)
+        ? `${rawKey}#${parentSlotKey ?? 'top'}`
+        : rawKey;
+      usedKeys.add(slotKey);
+      if (String(getRowKey(record, -1)) === String(parentKey)) {
+        return slotKey;
+      }
+      const children =
+        record &&
+        typeof record === 'object' &&
+        (record as Record<string, RecordType[]>)[childrenColumnName];
+      if (Array.isArray(children)) {
+        const found = walk(children, slotKey, eachIndex);
+        if (found !== undefined) return found;
+      }
+    }
+    return undefined;
+  };
+  return walk(records);
+}
+
+// Register each row once. Child arrays are shared with their parent, so even
+// wide trees need no sibling scans or second pass to strip bookkeeping keys.
+function rebuildTreeStructure<T>(
+  map: Map<string, Entry<T>>,
+  childrenColumnName: string,
+  action: 'update' | 'top' | 'delete',
+): T[] {
+  const children = new Map<string, T[]>();
+  const roots: T[] = [];
+  for (const entry of map.values()) {
+    const parent = entry.map_row_parentKey;
+    if (parent != null && !children.has(String(parent))) {
+      children.set(String(parent), []);
+    }
+  }
+  for (const {
+    map_row_key,
+    map_row_parentKey,
+    isNewRecord,
+    ...fields
+  } of map.values()) {
+    const nested = children.get(map_row_key);
+    const row = (
+      nested ? { ...fields, [childrenColumnName]: nested } : fields
+    ) as T;
+    if (map_row_parentKey == null) roots.push(row);
+    else {
+      const siblings = children.get(String(map_row_parentKey))!;
+      if (isNewRecord && action === 'top') siblings.unshift(row);
+      else siblings.push(row);
+    }
+  }
+  return roots;
+}
+
+function applyEdit<T>(map: Map<string, Entry<T>>, key: string, row: T) {
+  const existing = map.get(key);
+  map.set(
+    key,
+    existing
+      ? { ...existing, ...row }
+      : { ...row, map_row_key: key, isNewRecord: true },
+  );
+}
+
+// Form change events contain all active rows. Flatten and rebuild only once.
+export function updateEditableRows<T>(
+  data: T[],
+  getRowKey: GetRowKey<T>,
+  childrenColumnName: string,
+  edits: ReadonlyMap<string, T>,
+) {
+  if (!edits.size) return data;
+  const map = flattenRecordsToMap(data, getRowKey, childrenColumnName);
+  edits.forEach((row, key) => applyEdit(map, key, row));
+  return rebuildTreeStructure(map, childrenColumnName, 'update');
+}
+
+export function editableRowByKey<RecordType>(
+  keyProps: {
+    data: RecordType[];
+    childrenColumnName: string;
+    getRowKey: GetRowKey<RecordType>;
+    key: RecordKey;
+    row: RecordType;
+  },
+  action: 'update' | 'top' | 'delete',
+) {
+  const { getRowKey, row, data, childrenColumnName = 'children' } = keyProps;
+  const key = recordKeyToString(keyProps.key)?.toString();
+
+  const kvMap = flattenRecordsToMap(data, getRowKey, childrenColumnName);
+
+  if (action === 'delete') {
+    kvMap.delete(key);
+  } else {
+    applyEdit(kvMap, key, row);
+  }
+  return rebuildTreeStructure(kvMap, childrenColumnName, action);
+}

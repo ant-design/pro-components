@@ -4,7 +4,15 @@
 } from '../../../utils';
 import type { ProFieldLightProps } from '../../types';
 
-export type FieldSelectProps<FieldProps = any> = {
+export type FieldSelectProps<
+  FieldProps = Omit<import('antd').SelectProps<unknown>, 'options'> & {
+    fetchDataOnSearch?: boolean;
+    fieldNames?: { children?: string };
+    treeData?: import('../../../utils').RequestOptionsType[];
+    options?: import('../../../utils').RequestOptionsType[];
+    debounceTime?: number;
+  },
+> = {
   text: string;
   /** 值的枚举，如果存在枚举，Search 中会生成 select */
   valueEnum?: ProFieldValueEnumType;
@@ -13,7 +21,7 @@ export type FieldSelectProps<FieldProps = any> = {
   /** 从服务器读取选项 */
   request?: ProFieldRequestData;
   /** 重新触发的时机 */
-  params?: any;
+  params?: Record<string, unknown>;
 
   /** 组件的全局设置 */
   fieldProps?: FieldProps;

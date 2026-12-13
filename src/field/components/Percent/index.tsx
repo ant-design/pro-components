@@ -15,13 +15,16 @@ export type { PercentPropInt };
 /**
  * 百分比组件
  */
-const FieldPercent: ProFieldFC<PercentPropInt> = (props, ref) => {
+const FieldPercent: ProFieldFC<
+  PercentPropInt,
+  import('antd').InputNumberProps<string | number>
+> = (props, ref) => {
   const {
     text,
     mode,
-    render,
-    formItemRender,
-    fieldProps,
+    render: _render,
+    formItemRender: _formItemRender,
+    fieldProps: _fieldProps,
     placeholder,
     showSymbol: propsShowSymbol,
   } = props;
@@ -37,7 +40,7 @@ const FieldPercent: ProFieldFC<PercentPropInt> = (props, ref) => {
   );
   const showSymbol = useMemo(() => {
     if (typeof propsShowSymbol === 'function') {
-      return propsShowSymbol?.(text);
+      return propsShowSymbol?.(text as string | number);
     }
     return propsShowSymbol;
   }, [propsShowSymbol, text]);

@@ -29,12 +29,12 @@ export type StepsFormRef = {
    * 合并所有分步表单的 `getFieldsValue`（后者覆盖同名字段，与最终 `onFinish` 合并规则一致）
    * @description 各步表单在 DOM 中均会挂载（非当前步仅隐藏），故包含尚未展示步骤里已有初值/已填值
    */
-  getAllFieldsValue: () => Record<string, any>;
+  getAllFieldsValue: () => Record<string, unknown>;
   /**
    * 合并所有分步表单的 `getFieldsFormatValue`（含 transform）
    * @description 与各步挂载方式同 `getAllFieldsValue`
    */
-  getAllFieldsFormatValue: (omitNil?: boolean) => Record<string, any>;
+  getAllFieldsFormatValue: (omitNil?: boolean) => Record<string, unknown>;
   getCurrentStep: () => number;
   /** 跳转到指定步，不触发表单校验；越界则忽略 */
   setCurrentStep: (stepIndex: number) => void;
@@ -43,7 +43,7 @@ export type StepsFormRef = {
   resetSteps: () => void;
 };
 
-type StepsFormProps<T = Record<string, any>> = {
+type StepsFormProps<T = Record<string, unknown>> = {
   /**
    * 返回 true 会重置步数，并且清空表单
    *
@@ -63,7 +63,7 @@ type StepsFormProps<T = Record<string, any>> = {
     defaultDom: React.ReactNode,
   ) => React.ReactNode;
   /** @name 当前展示表单的 formRef */
-  formRef?: React.MutableRefObject<ProFormInstance<any> | undefined | null>;
+  formRef?: React.MutableRefObject<ProFormInstance | undefined | null>;
   /**
    * 分步容器 ref：合并取值、指定步表单实例、无校验跳转等
    * @name 分步容器 ref
@@ -71,7 +71,7 @@ type StepsFormProps<T = Record<string, any>> = {
   stepsFormRef?: React.MutableRefObject<StepsFormRef | null | undefined>;
   /** @name 所有表单的 formMapRef */
   formMapRef?: React.MutableRefObject<
-    React.MutableRefObject<FormInstance<any> | undefined>[]
+    React.MutableRefObject<FormInstance | undefined>[]
   >;
   /**
    * 是否允许点击步骤条切换步骤（不触发表单校验；若多步存在同名字段，合并规则与提交一致）
@@ -100,7 +100,7 @@ type StepsFormProps<T = Record<string, any>> = {
     | SubmitterProps<{
         step: number;
         onPre: () => void;
-        form?: FormInstance<any>;
+        form?: FormInstance;
       }>
     | false;
 
@@ -182,7 +182,7 @@ const StepsLayoutStrategy: Record<
 /**
  * 给  StepForm 传递信息
  */
-function StepsForm<T = Record<string, any>>(
+function StepsForm<T = Record<string, unknown>>(
   props: StepsFormProps<T> & {
     children: React.ReactNode;
   },
@@ -211,10 +211,10 @@ function StepsForm<T = Record<string, any>>(
     ...rest
   } = props;
 
-  const formDataRef = useRef(new Map<string, Record<string, any>>());
+  const formDataRef = useRef(new Map<string, Record<string, unknown>>());
   const formMapRef = useRef(new Map<string, StepFormProps>());
   const formArrayRef = useRef<
-    React.MutableRefObject<FormInstance<any> | undefined>[]
+    React.MutableRefObject<FormInstance | undefined>[]
   >([]);
   const [formArray, setFormArray] = useState<string[]>([]);
   const [loading, setLoading] = useState<boolean>(false);
@@ -313,7 +313,7 @@ function StepsForm<T = Record<string, any>>(
     propsStepsFormRef,
     (): StepsFormRef => ({
       getAllFieldsValue: () => {
-        const parts: Record<string, any>[] = [];
+        const parts: Record<string, unknown>[] = [];
         formArrayRef.current.forEach((ref) => {
           const inst = ref.current;
           if (inst?.getFieldsValue) {
@@ -323,7 +323,7 @@ function StepsForm<T = Record<string, any>>(
         return merge({}, ...parts);
       },
       getAllFieldsFormatValue: (omitNil?: boolean) => {
-        const parts: Record<string, any>[] = [];
+        const parts: Record<string, unknown>[] = [];
         formArrayRef.current.forEach((ref) => {
           const inst = ref.current as ProFormInstance | undefined;
           if (inst?.getFieldsFormatValue) {
@@ -355,18 +355,15 @@ function StepsForm<T = Record<string, any>>(
    * ProForm处理了一下 from 的数据，在其中做了一些操作 如果使用 Provider 自带的，自带的数据处理就无法生效了
    */
   const onFormFinish = useCallback(
-    async (name: string, formData: any) => {
-      formDataRef.current.set(name, formData);
+    async (name: string, formData: unknown) => {
+      formDataRef.current.set(name, formData as Record<string, unknown>);
       // 如果不是最后一步
       if (!lastStep || !onFinish) {
         return;
       }
 
       setLoading(true);
-      const values: any = merge(
-        {},
-        ...Array.from(formDataRef.current.values()),
-      );
+      const values = merge<T>({}, ...Array.from(formDataRef.current.values()));
       try {
         const success = await onFinish(values);
         if (success) {
@@ -386,7 +383,7 @@ function StepsForm<T = Record<string, any>>(
     const itemsProps = {
       items: formArray.map((item) => {
         const itemProps = formMapRef.current.get(item);
-        const stepItemProps: any = {
+        const stepItemProps = {
           key: item,
           title: itemProps?.title,
           ...itemProps?.stepProps,
@@ -512,11 +509,13 @@ function StepsForm<T = Record<string, any>>(
     }
 
     if (submitter?.render) {
-      const submitterProps: any = {
+      const submitterProps = {
         form: formArrayRef.current[step]?.current,
         onSubmit,
         step,
         onPre: prePage,
+        submit: onSubmit,
+        reset: () => formArrayRef.current[step]?.current?.resetFields(),
       };
       return submitter.render(submitterProps, buttons) as React.ReactNode;
     }
@@ -549,13 +548,15 @@ function StepsForm<T = Record<string, any>>(
           key={name}
         >
           <StepFormProvide.Provider
-            value={{
-              ...config,
-              ...formProps,
-              ...itemProps,
-              name,
-              step: index,
-            }}
+            value={
+              {
+                ...config,
+                ...formProps,
+                ...itemProps,
+                name,
+                step: index,
+              } as StepFormProps
+            }
           >
             {item}
           </StepFormProvide.Provider>
@@ -645,9 +646,9 @@ function StepsForm<T = Record<string, any>>(
     </div>,
   );
 }
-function StepsFormWarp<T = Record<string, any>>(
+function StepsFormWarp<T = Record<string, unknown>>(
   props: StepsFormProps<T> & {
-    children: any;
+    children: React.ReactNode;
   },
 ) {
   return (

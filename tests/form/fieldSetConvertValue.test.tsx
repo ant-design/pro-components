@@ -26,18 +26,21 @@ describe('#8907 ProFormFieldSet convertValue/transform 一致性', () => {
       >
         <ProFormFieldSet
           name="printing_time"
-          convertValue={(value: any) => {
+          convertValue={(value: unknown) => {
             if (typeof value === 'string') {
               return value.split(':').map((item) => Number(item));
             }
             return value;
           }}
-          transform={(value: any) => ({
+          transform={(value: string[]) => ({
             printing_time: `${value?.[0]}:${value?.[1]}`,
           })}
         >
           <ProFormDigit fieldProps={{ id: 'hours', controls: false }} noStyle />
-          <ProFormDigit fieldProps={{ id: 'minutes', controls: false }} noStyle />
+          <ProFormDigit
+            fieldProps={{ id: 'minutes', controls: false }}
+            noStyle
+          />
         </ProFormFieldSet>
       </ProForm>,
     );
@@ -63,17 +66,20 @@ describe('#8907 ProFormFieldSet convertValue/transform 一致性', () => {
       >
         <ProFormFieldSet
           name="printing_time"
-          convertValue={(value: any) => {
+          convertValue={(value: unknown) => {
             if (typeof value === 'string') {
               return value.split(':').map((item) => Number(item));
             }
             return value;
           }}
-          transform={(value: any) => ({
+          transform={(value: string[]) => ({
             printing_time: `${value?.[0]}:${value?.[1]}`,
           })}
         >
-          <ProFormDigit fieldProps={{ id: 'hours2', controls: false }} noStyle />
+          <ProFormDigit
+            fieldProps={{ id: 'hours2', controls: false }}
+            noStyle
+          />
           <ProFormDigit
             fieldProps={{ id: 'minutes2', controls: false }}
             noStyle

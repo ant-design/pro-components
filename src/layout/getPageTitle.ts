@@ -1,10 +1,11 @@
-import { match } from 'path-to-regexp';
 import type { ProSettings } from './defaultSettings';
 import type { MenuDataItem } from './typing';
+import { matchesRoute } from './utils/routeUtils';
 
-type BreadcrumbItem = Omit<MenuDataItem, 'children' | 'routes'> & {
-  routes?: BreadcrumbItem;
-};
+type BreadcrumbItem = Omit<MenuDataItem<{}>, 'children' | 'routes'> &
+  Record<string, unknown> & {
+    routes?: BreadcrumbItem | BreadcrumbItem[];
+  };
 export const matchParamsPath = (
   pathname: string,
   breadcrumb?: Record<string, BreadcrumbItem>,
@@ -18,7 +19,7 @@ export const matchParamsPath = (
         if (key.startsWith('http')) {
           return false;
         }
-        return match(key)(pathname);
+        return matchesRoute(key, pathname);
       } catch (error) {
         console.log('key', key, error);
         return false;
@@ -37,7 +38,7 @@ export const matchParamsPath = (
         if (key?.startsWith('http')) {
           return false;
         }
-        return match(key)(pathname);
+        return matchesRoute(key, pathname);
       } catch (error) {
         console.log('key', key, error);
         return false;
@@ -61,7 +62,7 @@ export type GetPageTitleProps = {
   menu?: ProSettings['menu'];
   title?: ProSettings['title'];
   pageName?: string;
-  formatMessage?: (data: { id: any; defaultMessage?: string }) => string;
+  formatMessage?: (data: { id: string; defaultMessage?: string }) => string;
 };
 
 /**

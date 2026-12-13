@@ -18,10 +18,10 @@ import { FieldTimeRangePickerRead } from './FieldTimeRangePickerRead';
  */
 const FieldTimePicker: ProFieldFC<
   {
-    text: string | number;
+    text: string | number | null;
     format?: string;
     variant?: 'outlined' | 'borderless' | 'filled' | 'underlined';
-  } & ProFieldLightProps
+  } & ProFieldLightProps & { fieldProps?: { format?: string } }
 > = (
   {
     text,
@@ -98,7 +98,7 @@ const FieldTimeRangePickerComponents: ProFieldFC<
     text: string[] | number[];
     format?: string;
     variant?: 'outlined' | 'borderless' | 'filled' | 'underlined';
-  } & ProFieldLightProps
+  } & ProFieldLightProps & { fieldProps?: { format?: string } }
 > = (
   {
     text,

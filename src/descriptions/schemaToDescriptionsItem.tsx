@@ -10,9 +10,9 @@ import { resolveDescriptionsValueType } from './resolveValueType';
 import type { ProDescriptionsColumn } from './typing';
 
 export function schemaToDescriptionsItem(
-  items: ProDescriptionsColumn<any, any>[],
+  items: ProDescriptionsColumn[],
   entity: Record<string, unknown> | undefined,
-  action: ProCoreActionType<any>,
+  action: ProCoreActionType<{}, Partial<UseEditableMapUtilType>>,
   editableUtils?: UseEditableMapUtilType,
   emptyText?: React.ReactNode,
 ) {

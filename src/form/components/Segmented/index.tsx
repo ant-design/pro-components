@@ -20,13 +20,23 @@ import ProFormField from '../Field';
 
 const FALLBACK_VALUE_TYPE_MAP: Record<string, ValueTypeRenderFallback> = {
   segmented: {
-    render: (text, props) => <FieldSegmented {...props} text={text} />,
-    formItemRender: (text, props) => <FieldSegmented {...props} text={text} />,
+    render: (text, props) => (
+      <FieldSegmented
+        {...props}
+        text={text as React.ComponentProps<typeof FieldSegmented>['text']}
+      />
+    ),
+    formItemRender: (text, props) => (
+      <FieldSegmented
+        {...props}
+        text={text as React.ComponentProps<typeof FieldSegmented>['text']}
+      />
+    ),
   },
 };
 
 const ProFormSegmented: React.ForwardRefRenderFunction<
-  any,
+  unknown,
   ProFormFieldItemProps<SegmentedProps> & ProFormFieldRemoteProps
 > = ({ fieldProps, request, params, proFieldProps, ...rest }, ref) => {
   const proContext = useContext(ProProvider);

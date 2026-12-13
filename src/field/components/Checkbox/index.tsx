@@ -16,10 +16,10 @@ export type { GroupProps };
 /**
  * 多选组件
  */
-const FieldCheckbox: ProFieldFC<GroupProps> = (
-  { layout = 'horizontal', formItemRender, mode, render, ...rest },
-  ref,
-) => {
+const FieldCheckbox: ProFieldFC<
+  GroupProps,
+  import('antd/es/checkbox').CheckboxGroupProps<string | number | boolean>
+> = ({ layout = 'horizontal', formItemRender, mode, render, ...rest }, ref) => {
   const { getPrefixCls } = useContext(ConfigProvider.ConfigContext);
   const layoutClassName = getPrefixCls('pro-field-checkbox');
   const status = Form.Item?.useStatus?.();
@@ -69,8 +69,8 @@ const FieldCheckbox: ProFieldFC<GroupProps> = (
   }
 
   const optionsValueEnum = options?.length
-    ? options?.reduce((pre: any, cur) => {
-        return { ...pre, [(cur.value as any) ?? '']: cur.label };
+    ? options?.reduce<Record<string, React.ReactNode>>((pre, cur) => {
+        return { ...pre, [String(cur.value ?? '')]: cur.label };
       }, {})
     : undefined;
 
@@ -94,7 +94,7 @@ const FieldCheckbox: ProFieldFC<GroupProps> = (
         formItemRender={formItemRender}
         mode={mode}
         render={render}
-        options={options}
+        options={options as import('antd').RadioGroupProps['options']}
         loading={loading}
         layoutClassName={layoutClassName}
         wrapSSR={wrapSSR}

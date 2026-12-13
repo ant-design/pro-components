@@ -44,7 +44,21 @@ export const DRAG_SORT_RECORD = 'data-pro-drag-sort-record';
  * @param props
  * @returns
  */
-const SortableRow = (props: any) => {
+export type DragHandleProps<T> = React.HTMLAttributes<HTMLElement> & {
+  rowData: T;
+  index: number;
+};
+type BodyRowProps = React.ComponentPropsWithoutRef<'tr'> & {
+  'data-row-key': React.Key;
+};
+type BodyProps = React.ComponentPropsWithoutRef<'tbody'>;
+const SortableRow = <T,>(
+  props: BodyRowProps & {
+    id: string;
+    dragSortKey?: string;
+    DragHandle: React.FC<DragHandleProps<T>>;
+  },
+) => {
   const { attributes, listeners, setNodeRef, transform, transition } =
     useSortable({ id: props.id });
   const style = {
@@ -56,8 +70,11 @@ const SortableRow = (props: any) => {
 
   if (dragSortKey) {
     const doms: React.ReactNode[] = [];
-    React.Children.forEach(rest.children, (child: any, index) => {
-      if (child.key === dragSortKey) {
+    React.Children.forEach(rest.children, (child, index) => {
+      if (
+        React.isValidElement<{ record: T; index: number }>(child) &&
+        child.key === dragSortKey
+      ) {
         doms.push(
           <SortableItemContextValue.Provider
             key={child.key || index}
@@ -100,26 +117,28 @@ const SortableRow = (props: any) => {
 /**
  * 拖拽排序表格的 cell，用与判断要不要展示 handle
  */
-const SortableItemCell = React.memo((props: any) => {
-  const { dragSortKey: _dragSortKey, ...rest } = props;
-  const { handle } = useContext(SortableItemContextValue);
-  if (handle) {
-    return (
-      <td {...rest}>
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-          }}
-        >
-          {handle} {rest.children}
-        </div>
-      </td>
-    );
-  }
+const SortableItemCell = React.memo(
+  (props: React.ComponentPropsWithoutRef<'td'> & { dragSortKey?: string }) => {
+    const { dragSortKey: _dragSortKey, ...rest } = props;
+    const { handle } = useContext(SortableItemContextValue);
+    if (handle) {
+      return (
+        <td {...rest}>
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+            }}
+          >
+            {handle} {rest.children}
+          </div>
+        </td>
+      );
+    }
 
-  return <td {...rest} />;
-});
+    return <td {...rest} />;
+  },
+);
 
 export interface UseDragSortOptions<T> {
   dataSource?: T[];
@@ -132,10 +151,10 @@ export interface UseDragSortOptions<T> {
   components?: TableComponents<T>;
   onRow?: GetComponentProps<T>;
   rowKey: PropertyKey | GetRowKey<T>;
-  DragHandle: React.FC<any>;
+  DragHandle: React.FC<DragHandleProps<T>>;
 }
 
-const SortContainer = (p: any) => <tbody {...p} />;
+const SortContainer = (p: BodyProps) => <tbody {...p} />;
 
 function hasSameFields(source: unknown, copy: Record<string, unknown>) {
   if (!source || typeof source !== 'object') {
@@ -172,25 +191,26 @@ function findUniqueIndex<T>(items: T[], matches: (item: T) => boolean) {
  * page and can't be evaluated again for the original, so then the fields are compared instead.
  * A copy that matches several records can't be told from them, so it is left out as well.
  */
-function findRecordIndex<T extends Record<PropertyKey, any>>(
+function findRecordIndex<T extends object>(
   dataSource: T[],
-  record: unknown,
+  positions: ReadonlyMap<T, number>,
+  record: T | undefined,
   rowKey: PropertyKey | GetRowKey<T>,
   renderedKey: unknown,
 ) {
-  const byReference = dataSource.indexOf(record as T);
-  if (byReference !== -1 || !record || typeof record !== 'object') {
-    return byReference;
-  }
+  if (!record) return -1;
+  const byReference = positions.get(record);
+  if (byReference !== undefined) return byReference;
   const copy = record as Record<string, unknown>;
   return typeof rowKey === 'function'
     ? findUniqueIndex(dataSource, (item) => hasSameFields(item, copy))
-    : findUniqueIndex(dataSource, (item) => item?.[rowKey] === renderedKey);
+    : findUniqueIndex(
+        dataSource,
+        (item) => item?.[rowKey as keyof T] === renderedKey,
+      );
 }
 
-export function useDragSort<T extends Record<PropertyKey, any>>(
-  props: UseDragSortOptions<T>,
-) {
+export function useDragSort<T extends object>(props: UseDragSortOptions<T>) {
   const {
     dataSource = [],
     onDragSortEnd,
@@ -225,41 +245,50 @@ export function useDragSort<T extends Record<PropertyKey, any>>(
     onDragSortEnd?.(from, to, arrayMove<T>(dataSource || [], from, to) || []);
   });
 
-  const DraggableContainer = useRefFunction((p: any) => (
-    <SortableContext
-      items={dataSource.map((_, index) => index?.toString())}
-      strategy={verticalListSortingStrategy}
-    >
+  const { items, positions } = useMemo(() => {
+    const positions = new Map<T, number>();
+    const items = dataSource.map((row, index) => {
+      if (!positions.has(row)) positions.set(row, index);
+      return String(index);
+    });
+    return { items, positions };
+  }, [dataSource]);
+
+  const DraggableContainer = useRefFunction((p: BodyProps) => (
+    <SortableContext items={items} strategy={verticalListSortingStrategy}>
       <SortContainer {...p} />
     </SortableContext>
   ));
 
-  const DraggableBodyRow = useRefFunction((p: any) => {
-    const { [DRAG_SORT_RECORD]: record, ...restProps } = p;
-    const position = findRecordIndex(
-      dataSource,
-      record,
-      rowKey,
-      restProps['data-row-key'],
-    );
-    // A row without a record of its own, such as a tree child, is neither draggable nor a
-    // drop target. It used to get the sortable id -1, which arrayMove read as the last record.
-    if (position === -1) {
-      return <tr {...restProps} />;
-    }
-    // dnd-kit matches this id against the SortableContext items, which are strings
-    const index = position.toString();
+  const DraggableBodyRow = useRefFunction(
+    (p: BodyRowProps & { [DRAG_SORT_RECORD]?: T }) => {
+      const { [DRAG_SORT_RECORD]: record, ...restProps } = p;
+      const position = findRecordIndex(
+        dataSource,
+        positions,
+        record,
+        rowKey,
+        restProps['data-row-key'],
+      );
+      // A row without a record of its own, such as a tree child, is neither draggable nor a
+      // drop target. It used to get the sortable id -1, which arrayMove read as the last record.
+      if (position === -1) {
+        return <tr {...restProps} />;
+      }
+      // dnd-kit matches this id against the SortableContext items, which are strings
+      const index = position.toString();
 
-    return (
-      <SortableRow
-        id={index}
-        dragSortKey={dragSortKey}
-        DragHandle={DragHandle}
-        key={index}
-        {...restProps}
-      />
-    );
-  });
+      return (
+        <SortableRow
+          id={index}
+          dragSortKey={dragSortKey}
+          DragHandle={DragHandle}
+          key={index}
+          {...restProps}
+        />
+      );
+    },
+  );
 
   const components = useMemo<TableComponents<T>>(() => {
     if (!dragSortKey) return props.components || {};
@@ -286,7 +315,7 @@ export function useDragSort<T extends Record<PropertyKey, any>>(
   }));
 
   const memoDndContext = useMemo(
-    () => (contextProps: any) => {
+    () => (contextProps: React.PropsWithChildren) => {
       return (
         <DndContext
           autoScroll={DRAG_SORT_AUTO_SCROLL}

@@ -13,7 +13,7 @@ export type ProHelpContentPanelProps = {
    */
   selectedKey: React.Key;
   className?: string;
-  parentItem?: ProHelpDataSource<any>;
+  parentItem?: ProHelpDataSource<unknown>;
 
   onScroll?: (key?: string) => void;
 };
@@ -100,7 +100,7 @@ export const ProHelpContentPanel: React.FC<ProHelpContentPanelProps> = ({
   const dataSourceMap = useMemo(() => {
     const map = new Map<
       React.Key,
-      ProHelpDataSource<any>['children'][number] & {
+      ProHelpDataSource<unknown>['children'][number] & {
         parentKey?: React.Key;
       }
     >();
@@ -112,7 +112,7 @@ export const ProHelpContentPanel: React.FC<ProHelpContentPanelProps> = ({
     return map;
   }, [dataSource]);
 
-  const renderItem = (item: ProHelpDataSource<any>['children'][number]) => {
+  const renderItem = (item: ProHelpDataSource<unknown>['children'][number]) => {
     if (item?.asyncLoad) {
       return (
         <div className={clsx(className, hashId)} id={item.title}>

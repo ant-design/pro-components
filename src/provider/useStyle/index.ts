@@ -43,10 +43,9 @@ export const lighten = (baseColor: string, brightness: number) => {
 export type GenerateStyle<
   ComponentToken extends object = GlobalToken,
   ReturnType = CSSInterpolation,
-> = (token: ComponentToken, ...rest: any[]) => ReturnType;
+> = (token: ComponentToken, ...rest: unknown[]) => ReturnType;
 
-// 为了兼容 antd 类型，这里使用 any
-export const proTheme = antdTheme as any;
+export const proTheme = antdTheme;
 
 export type UseStyleResult = {
   wrapSSR: (node: React.ReactElement) => React.ReactElement;
@@ -130,7 +129,7 @@ function useMonotonicVersion(key: string): number {
 export function useStyle(
   componentName: string,
   styleFn: (token: ProAliasToken) => CSSInterpolation,
-) {
+): UseStyleResult {
   const { token: contextToken, hashed } = useContext(ProProvider);
 
   const { token: antdToken, hashId, theme } = antdTheme.useToken();
@@ -173,9 +172,7 @@ export function useStyle(
   // 避免回到历史 key 时触发 antd cssinjs 的样式顺序错乱。
   const styleKey = zeroRuntime
     ? ''
-    : [hashId, (theme as any).id, token.themeId, proTokenKey]
-        .filter(Boolean)
-        .join('-');
+    : [hashId, theme.id, token.themeId, proTokenKey].filter(Boolean).join('-');
 
   const styleVersion = useMonotonicVersion(styleKey);
 
@@ -197,14 +194,14 @@ export function useStyle(
   // eslint-disable-next-line react-hooks/rules-of-hooks
   useStyleRegister(
     {
-      theme: theme as any,
+      theme: theme,
       token,
-      path: stylePath,
+      path: stylePath.map(String),
       nonce: csp?.nonce,
       layer: {
         name: 'antd-pro',
       },
-    } as any,
+    },
     () => styleFn(token as ProAliasToken),
   );
 

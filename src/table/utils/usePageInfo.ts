@@ -7,7 +7,9 @@ import type { PageInfo, UseFetchProps } from '../typing';
  *
  * @param param0
  */
-const mergeOptionAndPageInfo = ({ pageInfo }: UseFetchProps) => {
+const mergeOptionAndPageInfo = ({
+  pageInfo,
+}: Pick<UseFetchProps, 'pageInfo' | 'onPageInfoChange'>) => {
   if (pageInfo) {
     const { current, defaultCurrent, pageSize, defaultPageSize, type } =
       pageInfo;
@@ -24,7 +26,9 @@ const mergeOptionAndPageInfo = ({ pageInfo }: UseFetchProps) => {
  * 专门用于处理分页信息更新的 Hook
  * 解决了 total 缺失导致的死循环问题
  */
-export function usePageInfo(options: UseFetchProps) {
+export function usePageInfo(
+  options: Pick<UseFetchProps, 'pageInfo' | 'onPageInfoChange'>,
+) {
   const [pageInfo, setPageInfoStateInner] = useControlledState<PageInfo>(
     () => mergeOptionAndPageInfo(options),
     undefined,

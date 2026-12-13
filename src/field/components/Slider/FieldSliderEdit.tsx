@@ -3,13 +3,15 @@ import React from 'react';
 import type { ProFieldFC } from '../../types';
 
 export function FieldSliderEdit(
-  props: Parameters<ProFieldFC<{ text: string }>>[0],
+  props: Parameters<
+    ProFieldFC<{ text: string }, import('antd/es/slider').SliderSingleProps>
+  >[0],
   ref: React.Ref<unknown>,
 ) {
   const { text, mode, formItemRender, fieldProps } = props;
   const dom = (
     <Slider
-      ref={ref as React.Ref<any>}
+      ref={ref as React.Ref<React.ComponentRef<typeof import('antd').Slider>>}
       {...fieldProps}
       style={{
         minWidth: 120,
@@ -18,7 +20,7 @@ export function FieldSliderEdit(
     />
   );
   if (formItemRender) {
-    return formItemRender(text, { mode, ...fieldProps }, dom);
+    return formItemRender(text, { ...fieldProps, mode }, dom);
   }
   return dom;
 }

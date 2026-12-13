@@ -50,7 +50,11 @@ const getFormCompetent = (
  * @param searchConfig
  * @param name
  */
-const getFromProps = (isForm: boolean, searchConfig: any, name: string) => {
+const getFromProps = (
+  isForm: boolean,
+  searchConfig: SearchConfig | false | undefined,
+  name: string,
+) => {
   if (!isForm && name === 'LightFilter') {
     // 传给轻量筛选表单的配置
     // 搜索筛选场景不应校验 columns 的 formItemProps.rules：
@@ -85,7 +89,10 @@ const getFromProps = (isForm: boolean, searchConfig: any, name: string) => {
  * @param isForm
  * @param formConfig
  */
-const getFormConfigs = (isForm: boolean, formConfig: any) => {
+const getFormConfigs = (
+  isForm: boolean,
+  formConfig: Omit<ProFormProps, 'form'> & { ignoreRules?: boolean },
+) => {
   if (isForm) {
     // 传给Form的配置
     return omit(formConfig, ['ignoreRules']);
@@ -94,15 +101,15 @@ const getFormConfigs = (isForm: boolean, formConfig: any) => {
   return { ignoreRules: true, ...formConfig };
 };
 
-export type TableFormItem<T, U = any> = {
-  onSubmit?: (value: T, firstLoad: boolean) => boolean | void;
+export type TableFormItem<T, U = Record<string, unknown>> = {
+  onSubmit?: (value: T, firstLoad: boolean) => void;
   onReset?: (value: T) => void;
   form?: Omit<ProFormProps, 'form'>;
   type?: ProSchemaComponentTypes;
-  dateFormatter?: ProTableProps<T, U, any>['dateFormatter'];
+  dateFormatter?: ProTableProps<T, U, unknown>['dateFormatter'];
   search?: false | SearchConfig;
-  columns: ProColumns<U, any>[];
-  formRef: React.MutableRefObject<ProFormInstance | undefined>;
+  columns: ProColumns<U, unknown>[];
+  formRef: React.MutableRefObject<ProFormInstance | undefined | null>;
   submitButtonLoading?: boolean;
   manualRequest?: boolean;
   /** 是否显示边框；未传时回退到 ConfigProvider.card.variant，默认无边框 */
@@ -117,7 +124,7 @@ export type TableFormItem<T, U = any> = {
  * @param param0
  * @returns
  */
-const FormRender = <T, U = any>({
+const FormRender = <T, U = Record<string, unknown>>({
   onSubmit,
   formRef,
   dateFormatter = 'string',
@@ -168,8 +175,9 @@ const FormRender = <T, U = any>({
         // 让 ProFieldCore 依据「是否显式传入」决定 valueEnum → select 的推断；
         // 仅 table 场景下的 textarea/jsonCode/code 需要强转为 text
         const isTableOnlyCodeType =
-          ['textarea', 'jsonCode', 'code'].includes(item?.valueType) &&
-          type === 'table';
+          ['textarea', 'jsonCode', 'code'].includes(
+            item?.valueType as string,
+          ) && type === 'table';
         const finalValueType = isTableOnlyCodeType
           ? 'text'
           : (item?.valueType as 'text' | undefined);
@@ -183,7 +191,8 @@ const FormRender = <T, U = any>({
             : {}),
           valueType: finalValueType,
           proFieldProps: {
-            ...(competentName === 'LightFilter' && item.proFieldProps?.light === undefined
+            ...(competentName === 'LightFilter' &&
+            item.proFieldProps?.light === undefined
               ? { light: true }
               : {}),
             ...item.proFieldProps,
@@ -194,7 +203,7 @@ const FormRender = <T, U = any>({
   }, [columns, type, competentName]);
 
   // 传给每个表单的配置，理论上大家都需要
-  const loadingProps: any = {
+  const loadingProps = {
     submitter: {
       submitButtonProps: {
         loading: submitButtonLoading,
@@ -203,32 +212,35 @@ const FormRender = <T, U = any>({
   };
 
   const formNode = (
-    <BetaSchemaForm<U>
+    <BetaSchemaForm<T>
       key={competentName}
       layoutType={competentName}
-      columns={columnsList}
+      columns={columnsList as import('../../../form').ProFormColumnsType<T>[]}
       type={type}
       {...loadingProps}
       {...getFromProps(isForm, searchConfig, competentName)}
-      {...getFormConfigs(isForm, formConfig || {})}
-      formRef={formRef}
+      {...(getFormConfigs(isForm, formConfig || {}) as Omit<
+        ProFormProps<T>,
+        'form' | 'action' | 'variant'
+      >)}
+      formRef={
+        formRef as React.MutableRefObject<ProFormInstance<T> | undefined>
+      }
       action={action}
       dateFormatter={dateFormatter}
       onInit={(values: T, form) => {
-        formRef.current = form;
+        formRef.current = form as ProFormInstance;
         // 触发一个 submit，之所以这里触发是为了保证 value 都被 format了
         if (type !== 'form') {
           // 修改 pageSize，变成从 url 中获取的
           const pageInfo = action.current?.pageInfo;
           // 从 values 里获取是因为有时候要从 url中获取的 pageSize。
-          const {
-            current = pageInfo?.current,
-            pageSize = pageInfo?.pageSize,
-          } = values as any;
+          const { current = pageInfo?.current, pageSize = pageInfo?.pageSize } =
+            values as { current?: string; pageSize?: string };
           action.current?.setPageInfo?.({
             ...pageInfo,
-            current: parseInt(current, 10),
-            pageSize: parseInt(pageSize, 10),
+            current: parseInt(String(current), 10),
+            pageSize: parseInt(String(pageSize), 10),
           });
           /** 如果是手动模式不需要提交 */
           if (manualRequest) return;
@@ -238,11 +250,11 @@ const FormRender = <T, U = any>({
           // 这里改用 getFieldsFormatValue —— 和手动提交（onFinish）走同一条管线；
           // 传 true 是为了保留首屏原本的取值范围（getFieldsValue(true)），
           // 只额外补上 transform 这一步。
-          onSubmit?.(form?.getFieldsFormatValue?.(true) ?? values, true);
+          onSubmit?.((form?.getFieldsFormatValue?.(true) ?? values) as T, true);
         }
       }}
-      onReset={(values: T) => {
-        onReset?.(values);
+      onReset={(values: unknown) => {
+        onReset?.(values as T);
       }}
       onFinish={(values: T) => {
         return onSubmit?.(values, false);

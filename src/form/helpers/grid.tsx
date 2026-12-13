@@ -10,12 +10,12 @@ export const GridContext = createContext<ProFormGridConfig>({
 });
 
 interface CommonProps {
-  Wrapper?: React.FC<any>;
+  Wrapper?: React.FC<{ children: React.ReactNode }>;
 }
 
 interface ColWrapperProps extends ColProps, CommonProps {
   variant?: string;
-  fieldProps?: Record<string, any>;
+  fieldProps?: Record<string, unknown>;
 }
 
 export interface GridHelpers {
@@ -28,9 +28,9 @@ export const gridHelpers: (
   config: ProFormGridConfig & CommonProps,
 ) => GridHelpers = ({ grid, rowProps, colProps }) => ({
   grid: !!grid,
-  RowWrapper({ children, Wrapper, ...props } = {} as Record<string, any>) {
+  RowWrapper({ children, Wrapper, ...props } = {} as Record<string, unknown>) {
     if (!grid) {
-      return Wrapper ? <Wrapper>{children}</Wrapper> : (children as any);
+      return Wrapper ? <Wrapper>{children}</Wrapper> : children;
     }
 
     return (
@@ -70,15 +70,24 @@ export const gridHelpers: (
       (variant !== undefined || fieldProps !== undefined) &&
       React.Children.count(children) === 1 &&
       React.isValidElement(children)
-        ? React.cloneElement(children as React.ReactElement<any>, {
-            ...(variant !== undefined && { variant }),
-            ...(fieldProps && {
-              fieldProps: {
-                ...(children as React.ReactElement<any>)?.props?.fieldProps,
-                ...fieldProps,
-              },
-            }),
-          })
+        ? React.cloneElement(
+            children as React.ReactElement<{
+              fieldProps?: Record<string, unknown>;
+            }>,
+            {
+              ...(variant !== undefined && { variant }),
+              ...(fieldProps && {
+                fieldProps: {
+                  ...(
+                    children as React.ReactElement<{
+                      fieldProps?: Record<string, unknown>;
+                    }>
+                  )?.props?.fieldProps,
+                  ...fieldProps,
+                },
+              }),
+            },
+          )
         : children;
 
     if (!grid) {
@@ -89,7 +98,7 @@ export const gridHelpers: (
       );
     }
 
-    return (<Col {...props}>{childrenWithProps}</Col>) as any;
+    return <Col {...props}>{childrenWithProps}</Col>;
   },
 });
 

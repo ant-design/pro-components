@@ -16,7 +16,7 @@ export type FieldSelectLightEditProps = Parameters<
   fetchData: (keyWord?: string) => void;
   resetData: () => void;
   inputRef: React.RefObject<GetRef<typeof Select>>;
-  componentSize: string;
+  componentSize: import('antd').SelectProps['size'];
 };
 
 export function FieldSelectLightEdit(props: FieldSelectLightEditProps) {
@@ -42,17 +42,17 @@ export function FieldSelectLightEdit(props: FieldSelectLightEditProps) {
     <LightSelect
       id={id}
       loading={loading}
-      ref={inputRef}
+      ref={inputRef as unknown as React.RefObject<HTMLDivElement>}
       allowClear
-      size={componentSize as any}
-      options={options}
+      size={componentSize}
+      options={options as import('antd').SelectProps['options']}
       label={label}
       labelVariant={variant}
       placeholder={intl.getMessage('tableForm.selectPlaceholder', '请选择')}
       lightLabel={lightLabel}
       labelTrigger={labelTrigger}
       fetchData={fetchData}
-      {...fieldProps}
+      {...(fieldProps as import('antd').SelectProps)}
     />
   );
 
@@ -60,7 +60,7 @@ export function FieldSelectLightEdit(props: FieldSelectLightEditProps) {
     return (
       formItemRender(
         rest.text,
-        { mode, ...fieldProps, options, loading },
+        { ...fieldProps, mode, options, loading },
         dom,
       ) ?? null
     );

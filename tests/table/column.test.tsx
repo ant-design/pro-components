@@ -183,7 +183,7 @@ describe('Table ColumnSetting', () => {
               };
             },
             request: async (params) => {
-              paramsKeys.push(params.key);
+              paramsKeys.push(params.key as string);
               return [];
             },
           },
@@ -314,7 +314,7 @@ describe('Table ColumnSetting', () => {
                     <Badge status="error" />
                   )}
                   &nbsp;
-                  {text}
+                  {text as React.ReactNode}
                 </span>
               ) : (
                 text

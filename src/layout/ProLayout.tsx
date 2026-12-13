@@ -48,7 +48,7 @@ import type {
 import type { BreadcrumbProLayoutProps } from './utils/getBreadcrumbProps';
 import { getBreadcrumbProps } from './utils/getBreadcrumbProps';
 import { getMenuData } from './utils/getMenuData';
-import { getMatchMenu } from './utils/routeUtils';
+import { createMenuMatcher } from './utils/routeUtils';
 import { useCurrentMenuLayoutProps } from './utils/useCurrentMenuLayoutProps';
 import { clearMenuItem } from './utils/utils';
 import { WrapContent } from './WrapContent';
@@ -211,7 +211,7 @@ export type ProLayoutProps = GlobalTypes & {
 
   /**
    * @name 处理每个面包屑的配置，需要直接返回 dom
-   * @description (route: Route, params: any, routes: Array<Route>, paths: Array<string>) => React.ReactNode
+   * @description (route: Route, params: unknown, routes: Array<Route>, paths: Array<string>) => React.ReactNode
    *
    * @example 设置 disabled： itemRender={(route, params, routes, paths) => { return <Button disabled>{route.breadcrumbName}</Button> }}
    * @example 拼接 path： itemRender={(route, params, routes, paths) => { return <a href={paths.join('/')}>{route.breadcrumbName}</a> }}
@@ -258,7 +258,7 @@ export type ProLayoutProps = GlobalTypes & {
    *
    * @example ErrorBoundary={MyErrorBoundary}
    */
-  ErrorBoundary?: React.ComponentClass<any, any> | boolean;
+  ErrorBoundary?: React.ComponentType<React.PropsWithChildren> | boolean;
 
   /**
    * @name  侧边菜单的类型, menu.type 的快捷方式
@@ -531,7 +531,14 @@ const BaseProLayout: React.FC<ProLayoutProps> = (props) => {
         formatMessage,
         menuDataRender,
       ),
-    [formatMessage, menu, menuDataRender, data, route?.children],
+    [
+      formatMessage,
+      menu?.locale,
+      menuDataRender,
+      data,
+      route?.children,
+      route?.routes,
+    ],
   );
 
   const { breadcrumb, breadcrumbMap, menuData = [] } = menuInfoData || {};
@@ -543,9 +550,10 @@ const BaseProLayout: React.FC<ProLayoutProps> = (props) => {
       },
     };
   }
+  const matchMenu = useMemo(() => createMenuMatcher(menuData), [menuData]);
   const matchMenus = useMemo(() => {
-    return getMatchMenu(location.pathname || '/', menuData || [], true);
-  }, [location.pathname, menuData]);
+    return matchMenu(location.pathname || '/', true);
+  }, [location.pathname, matchMenu]);
 
   const matchMenuKeys = useMemo(
     () =>

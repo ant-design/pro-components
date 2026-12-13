@@ -16,7 +16,7 @@ import dayjs from 'dayjs';
 import React, { act, createRef, useContext, useEffect } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-const columns: ProFormColumnsType<any>[] = [
+const columns: ProFormColumnsType[] = [
   {
     title: '序号',
     dataIndex: 'index',
@@ -259,7 +259,10 @@ describe('SchemaForm', () => {
     const shouldUpdateFn = vi.fn();
     const { container } = render(
       <BetaSchemaForm
-        shouldUpdate={(value: any, oldValue?: any) => {
+        shouldUpdate={(
+          value: { subtitle?: string },
+          oldValue?: { subtitle?: string },
+        ) => {
           shouldUpdateFn(
             value.subtitle === 'rerender' &&
               value.subtitle !== oldValue?.subtitle,
@@ -517,7 +520,7 @@ describe('SchemaForm', () => {
     const formRef = createRef<FormInstance>();
     const wrapper = render(
       <BetaSchemaForm
-        formRef={formRef as any}
+        formRef={formRef}
         initialValues={{ asset: 'initial' }}
         columns={[
           {
@@ -558,7 +561,7 @@ describe('SchemaForm', () => {
     const formRef = createRef<FormInstance>();
     const { container } = render(
       <BetaSchemaForm
-        formRef={formRef as any}
+        formRef={formRef}
         columns={[
           {
             title: '标题',
@@ -939,9 +942,15 @@ describe('SchemaForm', () => {
       const wrapper = render(
         <BetaSchemaForm
           open={true}
-          formRef={formRef as any}
-          layoutType={layoutType as ProFormLayoutType}
-          columns={formColumns.flat(layoutType !== 'StepsForm' ? 1 : 0) as any}
+          formRef={formRef}
+
+          {...({
+            layoutType: layoutType as ProFormLayoutType,
+            columns:
+              layoutType === 'StepsForm' ? formColumns : formColumns.flat(),
+          } as React.ComponentProps<
+            typeof BetaSchemaForm<Record<string, unknown>>
+          >)}
           steps={[
             {
               title: '一步',
@@ -997,8 +1006,8 @@ describe('SchemaForm', () => {
     const fibonacci = vi.fn();
 
     const ExpensiveCustomComp = React.memo<{
-      value: any;
-      onChange: (value: any) => void;
+      value: unknown;
+      onChange: (value: unknown) => void;
     }>((props) => {
       fibonacci();
 
@@ -1013,7 +1022,7 @@ describe('SchemaForm', () => {
       return <div>我是自定义组件</div>;
     });
 
-    const formColumns: ProFormColumnsType<any, 'test'>[] = [
+    const formColumns: ProFormColumnsType<unknown, 'test'>[] = [
       {
         title: '测试输入框',
         dataIndex: 'name',
@@ -1031,12 +1040,12 @@ describe('SchemaForm', () => {
        */
       ...Array(1)
         .fill('custom')
-        .map<ProFormColumnsType<any, 'test'>>((k, i) => {
+        .map<ProFormColumnsType<unknown, 'test'>>((k, i) => {
           return {
             title: `自定义组件${i}`,
             dataIndex: `${k}_${i}`,
             valueType: 'test',
-          } as ProFormColumnsType<any, 'test'>;
+          } as ProFormColumnsType<unknown, 'test'>;
         }),
     ];
 
@@ -1049,13 +1058,19 @@ describe('SchemaForm', () => {
             valueTypeMap: {
               test: {
                 formItemRender: (text, props) => {
-                  return <ExpensiveCustomComp {...props?.fieldProps} />;
+                  return (
+                    <ExpensiveCustomComp
+                      {...(props?.fieldProps as React.ComponentProps<
+                        typeof ExpensiveCustomComp
+                      >)}
+                    />
+                  );
                 },
               },
             },
           }}
         >
-          <BetaSchemaForm<any, 'test'>
+          <BetaSchemaForm<unknown, 'test'>
             columns={formColumns}
             title="自定义 valueType"
           />

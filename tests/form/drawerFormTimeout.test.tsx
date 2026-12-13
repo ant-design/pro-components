@@ -19,7 +19,7 @@ describe('DrawerForm', () => {
           onClose: () => fn(),
         }}
         onFinish={() => {
-          return new Promise((resolve) => {
+          return new Promise<boolean>((resolve) => {
             setTimeout(() => {
               resolve(true);
             }, 3000);
@@ -77,7 +77,7 @@ describe('DrawerForm', () => {
           onClose: () => fn(),
         }}
         onFinish={() => {
-          return new Promise((resolve) => {
+          return new Promise<boolean>((resolve) => {
             setTimeout(() => {
               resolve(true);
             }, 3000);

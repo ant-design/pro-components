@@ -13,7 +13,7 @@ const Demo = () => {
         ...values,
         valueTypeMap: {
           link: {
-            render: (text) => <a>{text}</a>,
+            render: (text) => <a>{text as React.ReactNode}</a>,
             formItemRender: (text, props) => (
               <Input placeholder="请输入链接" {...props?.fieldProps} />
             ),
@@ -21,7 +21,11 @@ const Demo = () => {
         },
       }}
     >
-      <ProTable<any, Record<string, any>, 'link' | 'tags'>
+      <ProTable<
+        Record<string, unknown>,
+        Record<string, unknown>,
+        'link' | 'tags'
+      >
         columns={[
           {
             title: '链接',
@@ -152,9 +156,7 @@ describe('Table valueEnum', () => {
     await waitForWaitTime(1200);
     // 自定义 valueType 'link' 通过 ProProvider.valueTypeMap 注册
     // 渲染时应将 name 字段以 <a> 标签呈现
-    const cellLink = html.baseElement.querySelector(
-      'td.ant-table-cell a',
-    );
+    const cellLink = html.baseElement.querySelector('td.ant-table-cell a');
     expect(cellLink).toBeTruthy();
     expect(cellLink?.textContent).toBe('test');
   });

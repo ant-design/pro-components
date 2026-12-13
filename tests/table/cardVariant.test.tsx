@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { isBordered, resolveTableCardVariant } from '../../src/table/utils';
 
 type RecordType = { key: string; name: string };
-type TableProps = ProTableProps<RecordType, Record<string, any>>;
+type TableProps = ProTableProps<RecordType, Record<string, unknown>>;
 type Variant = 'outlined' | 'borderless';
 /** ConfigProvider.card.variant；undefined 表示不配置 */
 type ConfigCardVariant = Variant | undefined;

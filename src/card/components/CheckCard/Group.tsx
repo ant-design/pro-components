@@ -310,7 +310,7 @@ const CheckCardGroup: React.FC<CheckCardGroupProps> = (props) => {
     [onChangeCallback, setStateValueInner],
   );
 
-  const registerValueMap = useRef<Map<CheckCardValueType, any>>(new Map());
+  const registerValueMap = useRef<Map<CheckCardValueType, unknown>>(new Map());
 
   const registerValue = (value: CheckCardValueType) => {
     registerValueMap.current?.set(value, true);

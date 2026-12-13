@@ -19,7 +19,7 @@ export default () => {
           )
         }
         onFinish={async ({ username }) => {
-          setSubmitted(username);
+          setSubmitted(String(username));
           return true;
         }}
       >

@@ -1,5 +1,4 @@
 import { composeRef, getNodeRef, omit, supportRef } from '@rc-component/util';
-import type { FormItemProps } from 'antd';
 import { Form } from 'antd';
 import type { NamePath } from 'antd/lib/form/interface';
 import React, { useContext, useEffect, useMemo } from 'react';
@@ -9,10 +8,7 @@ import {
   useDeepCompareMemo,
   useRefFunction,
 } from '../../../utils';
-import type {
-  ProFormItemHelpFunction,
-  ProFormItemProps,
-} from './typing';
+import type { ProFormItemHelpFunction, ProFormItemProps } from './typing';
 import FieldContext from '../../FieldContext';
 import { FormListContext } from '../List/FormListContext';
 
@@ -27,10 +23,19 @@ const FormItemProvide = React.createContext<{
  * @returns
  * @param formFieldProps
  */
+type ControlEvents = {
+  onChange?: (...args: unknown[]) => void;
+  onBlur?: (...args: unknown[]) => void;
+};
 const WithValueFomFiledProps = React.forwardRef<
-  any,
-  Record<string, any> & {
+  unknown,
+  ControlEvents & {
     children?: React.ReactNode;
+    ignoreFormItem?: boolean;
+    valuePropName?: string;
+    fieldProps?: ControlEvents;
+    variant?: string;
+    id?: string;
   }
 >((formFieldProps, forwardedRef) => {
   const {
@@ -43,16 +48,20 @@ const WithValueFomFiledProps = React.forwardRef<
   } = formFieldProps;
 
   const filedChildrenElementProps = React.isValidElement(filedChildren)
-    ? (filedChildren.props as Record<string, any>)
+    ? (filedChildren.props as ControlEvents & { fieldProps?: ControlEvents })
     : undefined;
 
   const isProFormComponent =
-    (filedChildren?.type as { displayName?: string } | undefined)
-      ?.displayName !== 'ProFormComponent';
+    (
+      (filedChildren as React.ReactElement | undefined)?.type as
+        { displayName?: string } | undefined
+    )?.displayName !== 'ProFormComponent';
 
   const isValidElementForFiledChildren = !React.isValidElement(filedChildren);
 
-  const onChangeMemo = useRefFunction(function (...restParams: any[]): void {
+  const onChangeMemo = useRefFunction(function (
+    ...restParams: unknown[]
+  ): void {
     onChange?.(...restParams);
     if (isProFormComponent) return;
     if (isValidElementForFiledChildren) return undefined;
@@ -61,7 +70,7 @@ const WithValueFomFiledProps = React.forwardRef<
     filedChildrenElementProps?.fieldProps?.onChange?.(...restParams);
   });
 
-  const onBlurMemo = useRefFunction(function (...restParams: any[]): void {
+  const onBlurMemo = useRefFunction(function (...restParams: unknown[]): void {
     if (isProFormComponent) return;
     if (isValidElementForFiledChildren) return;
     onBlur?.(...restParams);
@@ -73,13 +82,15 @@ const WithValueFomFiledProps = React.forwardRef<
 
   const omitOnBlurAndOnChangeProps = useDeepCompareMemo(
     () =>
-      omit(
-        (childFieldProps || {}) as Record<string, any>,
-        ['onBlur', 'onChange'],
-      ),
+      omit((childFieldProps || {}) as Record<string, unknown>, [
+        'onBlur',
+        'onChange',
+      ]),
     [childFieldProps],
   );
-  const propsValuePropName = formFieldProps[valuePropName];
+  const propsValuePropName = (formFieldProps as Record<string, unknown>)[
+    valuePropName
+  ];
 
   const fieldProps = useMemo(() => {
     if (isProFormComponent) return undefined;
@@ -107,7 +118,7 @@ const WithValueFomFiledProps = React.forwardRef<
   const finalChange = useMemo(() => {
     if (fieldProps) return undefined;
     if (!React.isValidElement(filedChildren)) return undefined;
-    return (...restParams: any[]) => {
+    return (...restParams: unknown[]) => {
       onChange?.(...restParams);
       filedChildrenElementProps?.onChange?.(...restParams);
     };
@@ -122,14 +133,16 @@ const WithValueFomFiledProps = React.forwardRef<
   // 只有子组件支持 ref 时才注入，与 antd Form.Item 的 supportRef 判断一致，
   // 避免给普通函数组件（如 FieldEditableTable）传 ref 触发警告
   const mergedRef = supportRef(filedChildren)
-    ? composeRef(forwardedRef as any, getNodeRef(filedChildren))
+    ? composeRef(forwardedRef, getNodeRef(filedChildren))
     : undefined;
 
   return React.cloneElement(
     filedChildren,
     omitUndefined({
       ...restProps,
-      [valuePropName]: formFieldProps[valuePropName],
+      [valuePropName]: (formFieldProps as Record<string, unknown>)[
+        valuePropName
+      ],
       ...filedChildrenElementProps,
       // Form.Item 注入的 itemRef 与 Field 已有的 ref（createProFormField 传入的 fieldRef）合并，
       // 供 getFieldInstance 取值的同时不破坏用户 fieldRef
@@ -194,11 +207,18 @@ interface FormItemChildrenShellProps {
  *    由这里透传给内部真正的字段组件。
  */
 const FormItemChildrenShell = React.forwardRef<
-  any,
-  FormItemChildrenShellProps & Record<string, any>
+  unknown,
+  FormItemChildrenShellProps
 >(
   (
-    { addonBefore, addonAfter, addonWarpStyle, help: helpFn, children, ...controlProps },
+    {
+      addonBefore,
+      addonAfter,
+      addonWarpStyle,
+      help: helpFn,
+      children,
+      ...controlProps
+    },
     ref,
   ) => {
     // 只有子组件支持 ref 时才注入（与 antd Form.Item 的 supportRef 判断一致），
@@ -213,7 +233,7 @@ const FormItemChildrenShell = React.forwardRef<
       ? React.cloneElement(children, {
           ...controlProps,
           ...(mergedRef ? { ref: mergedRef } : {}),
-        } as any)
+        })
       : children;
 
     return (
@@ -281,21 +301,22 @@ const WarpFormItem: React.FC<ProFormItemProps> = ({
     source: string;
     target: string;
   }>();
-  const getValueType = (value: any) => {
+  const getValueType = (value: unknown) => {
     if (value === null) return 'null';
     if (Array.isArray(value)) return 'array';
     return typeof value;
   };
   const getValuePropsFunc =
     convertValue || props.getValueProps
-      ? (value: any) => {
+      ? (value: unknown) => {
           const valueType = getValueType(value);
           const cachedTypes = convertValueTypeRef.current;
           const shouldReuseComponentValue =
             cachedTypes &&
             cachedTypes.source !== cachedTypes.target &&
             valueType === cachedTypes.target;
-          const entity = proFormContext?.formRef?.current?.getFieldsValue?.(true);
+          const entity =
+            proFormContext?.formRef?.current?.getFieldsValue?.(true);
           const newValue = shouldReuseComponentValue
             ? value
             : (convertValue?.(value, props.name!, entity) ?? value);
@@ -327,7 +348,7 @@ const WarpFormItem: React.FC<ProFormItemProps> = ({
       getValueProps={getValuePropsFunc}
     >
       {isRenderPropsChildren ? (
-        (children as any)
+        children
       ) : (
         <FormItemChildrenShell
           addonBefore={addonBefore}
@@ -398,7 +419,9 @@ const ProFormItem: React.FC<ProFormItemProps> = (props) => {
       // 字段 name 应当是「相对列表」的路径。静态 children（name="answer"）需要
       // 手动补上行索引；render-prop 场景用户已按 antd 惯例传入 [index, 'answer']，
       // 不再重复补索引，否则会生成 items.0.0.answer 的双重索引（#9129/#9238）。
-      const [firstSegment] = Array.isArray(props.name) ? props.name : [props.name];
+      const [firstSegment] = Array.isArray(props.name)
+        ? props.name
+        : [props.name];
       if (firstSegment === formListField.name) {
         return Array.isArray(props.name) ? props.name : [props.name];
       }
@@ -417,7 +440,6 @@ const ProFormItem: React.FC<ProFormItemProps> = (props) => {
       return;
     }
     // Field.type === 'ProField' 时 props 里面是有 valueType 的，所以要设置一下
-    // 写一个 ts 比较麻烦，用 any 顶一下
     setFieldValueType(fieldValueTypeName, {
       valueType: valueType || 'text',
       dateFormat: dataFormat,

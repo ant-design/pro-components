@@ -30,7 +30,7 @@ export default () => {
         filter: (
           <LightFilter
             onFinish={async ({ date: value }) => {
-              setDate(value);
+              setDate(value as string | undefined);
               return true;
             }}
           >

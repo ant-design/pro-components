@@ -3,7 +3,7 @@ import React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 const state = vi.hoisted(() => ({
-  props: {} as Record<string, any>,
+  props: {} as Record<string, unknown>,
 }));
 
 vi.mock('antd', async (importOriginal) => {
@@ -11,10 +11,12 @@ vi.mock('antd', async (importOriginal) => {
   const ReactModule = await import('react');
   return {
     ...actual,
-    Cascader: ReactModule.forwardRef((props: any, _ref: any) => {
-      state.props = props;
-      return ReactModule.createElement('div', { 'data-testid': 'cascader' });
-    }),
+    Cascader: ReactModule.forwardRef<unknown, Record<string, unknown>>(
+      (props, _ref) => {
+        state.props = props;
+        return ReactModule.createElement('div', { 'data-testid': 'cascader' });
+      },
+    ),
   };
 });
 
@@ -28,17 +30,18 @@ const editComponents = [
 
 const createProps = (loading: boolean) => ({
   placeholder: 'Please select',
-  mode: 'edit',
-  text: undefined,
+  mode: 'edit' as const,
+  text: '',
   options: [],
   loading,
   layoutClassName: 'pro-field-cascader',
   open: true,
   setOpen: vi.fn(),
-  cascaderRef: React.createRef<any>(),
+  cascaderRef:
+    React.createRef<import('antd').GetRef<typeof import('antd').Cascader>>(),
   intl: {
     getMessage: (_key: string, fallback: string) => fallback,
-  } as any,
+  } as import('../../src/provider').IntlType,
   fieldProps: {},
 });
 
@@ -50,14 +53,12 @@ afterEach(() => {
 describe('FieldCascader antd 6 suffix API', () => {
   editComponents.forEach(([name, Component]) => {
     it(`${name} uses suffix and never passes deprecated suffixIcon`, () => {
-      const { rerender } = render(
-        <Component {...(createProps(false) as any)} />,
-      );
+      const { rerender } = render(<Component {...createProps(false)} />);
 
       expect(state.props).not.toHaveProperty('suffixIcon');
       expect(state.props.suffix).toBeUndefined();
 
-      rerender(<Component {...(createProps(true) as any)} />);
+      rerender(<Component {...createProps(true)} />);
 
       expect(state.props).not.toHaveProperty('suffixIcon');
       expect(state.props.suffix).toBeTruthy();

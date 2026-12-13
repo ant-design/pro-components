@@ -47,13 +47,13 @@ export type ChildrenItemFunction = (
      * @name 获取当前行的数据
      * @example getCurrentRowData -> {id:"xxx",name:'123',age:18}
      */
-    getCurrentRowData: () => any;
+    getCurrentRowData: () => Record<string, unknown>;
     /**
      * @name 设置当前行的数据
      * @example {id:"123",name:'123'} -> setCurrentRowData({name:'xxx'}) -> {id:"123",name:'123'}
      * @example {id:"123",name:'123'} -> setCurrentRowData({name:undefined}) -> {id:"123"}
      */
-    setCurrentRowData: (data: any) => void;
+    setCurrentRowData: (data: Record<string, unknown>) => void;
   },
   /**
    * 透传总行数
@@ -66,7 +66,10 @@ export type IconConfig = {
    * 新的icon的组件，我们会将其实例化
    * Icon: ()=> <div/>
    */
-  Icon?: React.FC<any>;
+  Icon?: React.ComponentType<{
+    className?: string;
+    onClick?: React.MouseEventHandler<HTMLSpanElement>;
+  }>;
   /**
    * tooltip 的提示文案
    */
@@ -90,7 +93,7 @@ export type FormListListListMete = {
   fields: FormListFieldData[];
   index: number;
   operation: FormListOperation;
-  record: Record<string, any>;
+  record: Record<string, unknown>;
   meta: {
     errors: React.ReactNode[];
   };
@@ -188,7 +191,7 @@ export type ProFromListCommonProps = {
    * @example 每次生成新的数据都会生成 id
    * creatorRecord={()=>{ id: crypto.randomUUID()}}
    */
-  creatorRecord?: Record<string, any> | (() => Record<string, any>);
+  creatorRecord?: Record<string, unknown> | (() => Record<string, unknown>);
 
   /**
    * @name 自定义操作按钮
@@ -325,7 +328,10 @@ function renderActionIcon({
 }: {
   key: string;
   iconProps: IconConfig | false | undefined;
-  defaultIcon: React.FC<any>;
+  defaultIcon: React.ComponentType<{
+    className?: string;
+    onClick?: React.MouseEventHandler<HTMLSpanElement>;
+  }>;
   actionClassName: string;
   prefixCls: string;
   hashId?: string;
@@ -357,7 +363,7 @@ const ProFormListItem: React.FC<
   }
 > = (props) => {
   const {
-    creatorButtonProps,
+    creatorButtonProps: _creatorButtonProps,
     deleteIconProps,
     copyIconProps,
     arrowSort,
@@ -367,9 +373,9 @@ const ProFormListItem: React.FC<
     itemRender,
     alwaysShowItemLabel,
     prefixCls,
-    creatorRecord,
+    creatorRecord: _creatorRecord,
     action,
-    actionGuard,
+    actionGuard: _actionGuard,
     children,
     actionRender,
     fields,
@@ -434,7 +440,7 @@ const ProFormListItem: React.FC<
   };
   const formListAction = {
     getCurrentRowData,
-    setCurrentRowData: (data: Record<string, any>) => {
+    setCurrentRowData: (data: Record<string, unknown>) => {
       const oldTableDate = formInstance?.getFieldsValue?.() || {};
       const rowKeyName = rowKeyPath;
       const updateValues = set(oldTableDate, rowKeyName, {

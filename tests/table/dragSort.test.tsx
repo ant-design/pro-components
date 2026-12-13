@@ -23,7 +23,7 @@ const offsetWidth = 'offsetWidth';
 /*
   el.getBoundingClientRect mock
 */
-const mockGetBoundingClientRect = (element: any, index: number) =>
+const mockGetBoundingClientRect = (element: Element, index: number) =>
   vi.spyOn(element, 'getBoundingClientRect').mockImplementation(() => ({
     bottom: 0,
     height,
@@ -33,6 +33,7 @@ const mockGetBoundingClientRect = (element: any, index: number) =>
     width,
     x: 0,
     y: index * height,
+    toJSON: () => ({}),
   }));
 
 /**
@@ -85,11 +86,11 @@ describe('dragSort', () => {
   const originalOffsetHeight = Object.getOwnPropertyDescriptor(
     HTMLElement.prototype,
     offsetHeight,
-  ) as any;
+  );
   const originalOffsetWidth = Object.getOwnPropertyDescriptor(
     HTMLElement.prototype,
     offsetWidth,
-  ) as any;
+  );
 
   beforeAll(() => {
     Object.defineProperty(HTMLElement.prototype, offsetHeight, {
@@ -106,12 +107,12 @@ describe('dragSort', () => {
     Object.defineProperty(
       HTMLElement.prototype,
       offsetHeight,
-      originalOffsetHeight,
+      originalOffsetHeight!,
     );
     Object.defineProperty(
       HTMLElement.prototype,
       offsetWidth,
-      originalOffsetWidth,
+      originalOffsetWidth!,
     );
   });
 
@@ -393,7 +394,13 @@ describe('dragSort', () => {
     {
       name: 'when components.body.row replaces the sortable row',
       dragSortKey: 'sort',
-      components: { body: { row: (rowProps: any) => <tr {...rowProps} /> } },
+      components: {
+        body: {
+          row: (rowProps: React.ComponentPropsWithoutRef<'tr'>) => (
+            <tr {...rowProps} />
+          ),
+        },
+      },
     },
     {
       name: 'when components.body.row is explicitly undefined',
@@ -507,7 +514,10 @@ describe('dragSort', () => {
       },
     ];
     const callback = vi.fn();
-    const dragHandleRender = (rowData: any, idx: any) => {
+    const dragHandleRender = (
+      rowData: Record<string, unknown>,
+      idx: number,
+    ) => {
       callback(rowData.name, idx);
       return (
         <>
@@ -567,7 +577,10 @@ describe('dragSort', () => {
         name: 'Kiner Tang',
       },
     ];
-    const dragHandleRender = (rowData: any, idx: any) => (
+    const dragHandleRender = (
+      rowData: Record<string, unknown>,
+      idx: number,
+    ) => (
       <>
         <MenuOutlined
           className="dragSortCustomHandle"

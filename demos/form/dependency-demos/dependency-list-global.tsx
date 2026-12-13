@@ -13,7 +13,10 @@ export default () => (
     <ProFormText name="region" label="全局区域" />
     <ProFormList name="members" label="成员">
       <ProFormText name="region" label="成员区域" />
-      <ProFormDependency name={['region']} ignoreFormListField>
+      <ProFormDependency<{ region: string }>
+        name={['region']}
+        ignoreFormListField
+      >
         {({ region }) => <div>读取全局区域：{region}</div>}
       </ProFormDependency>
     </ProFormList>

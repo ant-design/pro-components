@@ -1,5 +1,8 @@
 ﻿import type { SelectProps } from 'antd';
-import { objectToMap, proFieldParsingText } from '../../../utils/proFieldParsingText';
+import {
+  objectToMap,
+  proFieldParsingText,
+} from '../../../utils/proFieldParsingText';
 import type { ProSchemaValueEnumObj } from '../../../utils/typing';
 import type { ProFieldFC } from '../../types';
 import type { FieldSelectProps } from './types';
@@ -10,7 +13,8 @@ type Props = Parameters<
   >
 >[0] & {
   valueEnum: FieldSelectProps['valueEnum'];
-  optionsValueEnum: Map<any, any> | undefined;
+  optionsValueEnum:
+    import('../../../utils/typing').ProSchemaValueEnumMap | undefined;
 };
 
 export function FieldSelectRead(props: Props) {
@@ -31,7 +35,7 @@ export function FieldSelectRead(props: Props) {
   );
 
   if (render) {
-    return render(dom, { mode, ...fieldProps }, dom) ?? null;
+    return render(dom, { ...fieldProps, mode }, dom) ?? null;
   }
   return dom;
 }

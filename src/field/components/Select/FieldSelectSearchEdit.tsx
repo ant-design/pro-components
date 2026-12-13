@@ -98,7 +98,7 @@ export function FieldSelectSearchEdit(props: FieldSelectSearchEditProps) {
       hasRemoteRequest={Boolean(rest.request)}
       placeholder={intl.getMessage('tableForm.selectPlaceholder', '请选择')}
       label={label}
-      {...fieldProps}
+      {...(fieldProps as Partial<React.ComponentProps<typeof SearchSelect>>)}
       fetchDataOnSearch={fieldProps?.fetchDataOnSearch ?? fetchDataOnSearch}
       options={normalizedOptions}
     />
@@ -108,7 +108,7 @@ export function FieldSelectSearchEdit(props: FieldSelectSearchEditProps) {
     return (
       formItemRender(
         rest.text,
-        { mode, ...fieldProps, options, loading },
+        { ...fieldProps, mode, options, loading },
         dom,
       ) ?? null
     );

@@ -20,7 +20,6 @@ describe('settings.test', () => {
   });
 
   // it('RightContent resize', async () => {
-  //   //@ts-ignore
   //   const html = render(
   //     <ProLayout
   //       actionsRender={(renProps) => {
@@ -33,7 +32,6 @@ describe('settings.test', () => {
   //             }}
   //           >
   //             {
-  //               //@ts-ignore
   //               renProps.rightContentSize
   //             }
   //           </div>,
@@ -47,7 +45,6 @@ describe('settings.test', () => {
 
   //   const dom = html.container.querySelector('#resize');
 
-  //   // @ts-ignore
   //   dom.getBoundingClientRect = () => {
   //     return {
   //       x: 0,
@@ -69,7 +66,7 @@ describe('settings.test', () => {
 
   //   act(() => {
   //     _rs([
-  //       // @ts-ignore
+
   //       {
   //         target: dom!,
   //       },
@@ -80,7 +77,6 @@ describe('settings.test', () => {
 
   //   expect(html.container.querySelector('#resize')?.textContent).toBe('200');
 
-  //   // @ts-ignore
   //   dom.getBoundingClientRect = () => {
   //     return {
   //       x: 0,
@@ -102,7 +98,7 @@ describe('settings.test', () => {
 
   //   act(() => {
   //     _rs([
-  //       // @ts-ignore
+
   //       {
   //         target: dom!,
   //       },

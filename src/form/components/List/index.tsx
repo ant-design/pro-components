@@ -64,10 +64,11 @@ const ProFormListValueConverter: React.FC<{
   return shouldConvert ? null : children;
 };
 
-export type FormListActionType<T = any> = FormListOperation & {
-  get: (index: number) => T | undefined;
-  getList: () => T[] | undefined;
-};
+export type FormListActionType<T = Record<string, unknown>> =
+  FormListOperation & {
+    get: (index: number) => T | undefined;
+    getList: () => T[] | undefined;
+  };
 
 export type ProFormListProps<T> = Omit<FormListProps, 'children' | 'rules'> &
   ProFromListCommonProps & {
@@ -118,7 +119,9 @@ export type ProFormListProps<T> = Omit<FormListProps, 'children' | 'rules'> &
      * @example  actionRef?.current.get?.(1);
      * @example  actionRef?.current.getList?.();
      */
-    actionRef?: React.MutableRefObject<FormListActionType<T> | undefined>;
+    actionRef?: React.MutableRefObject<
+      FormListActionType<T> | undefined | null
+    >;
     /** 放在div上面的属性 */
     style?: React.CSSProperties;
     /**
@@ -146,7 +149,7 @@ export type ProFormListProps<T> = Omit<FormListProps, 'children' | 'rules'> &
     readonly?: boolean;
   } & Pick<ProFormGridConfig, 'colProps' | 'rowProps'>;
 
-function ProFormList<T>(props: ProFormListProps<T>) {
+function ProFormList<T>(props: ProFormListProps<T>): React.JSX.Element | null {
   /** 保存 Form.List 原始 action，供 useImperativeHandle 与渲染函数消费 */
   const actionRefs = useRef<FormListOperation>();
   /** 保存经过 actionGuard 包装、带 onAfterAdd/onAfterRemove 回调的 action（#8939） */
@@ -225,7 +228,7 @@ function ProFormList<T>(props: ProFormListProps<T>) {
     if (nameArray[0] === listContext.name) {
       return nameArray;
     }
-    return [listContext.name, rest.name].flat(1);
+    return [listContext.name, rest.name].flat(1) as (string | number)[];
   }, [listContext.name, rest.name]);
 
   const fieldValueTypeName = useMemo(() => {
@@ -246,20 +249,15 @@ function ProFormList<T>(props: ProFormListProps<T>) {
 
   useImperativeHandle(
     actionRef,
-    () =>
-      ({
-        // 使用带 actionGuard 与 onAfterAdd/onAfterRemove 的包装 action，
-        // 保证 actionRef.add/remove 与内置按钮行为一致（#8939）
-        ...guardedActionRef.current,
-        get: (index: number) => {
-          return proFormContext.formRef!.current!.getFieldValue([
-            ...name,
-            index,
-          ]);
-        },
-        getList: () =>
-          proFormContext.formRef!.current!.getFieldValue([...name]),
-      }) as any,
+    () => ({
+      // 使用带 actionGuard 与 onAfterAdd/onAfterRemove 的包装 action，
+      // 保证 actionRef.add/remove 与内置按钮行为一致（#8939）
+      ...guardedActionRef.current!,
+      get: (index: number) => {
+        return proFormContext.formRef!.current!.getFieldValue([...name, index]);
+      },
+      getList: () => proFormContext.formRef!.current!.getFieldValue([...name]),
+    }),
     [name, proFormContext.formRef],
   );
 
@@ -281,7 +279,6 @@ function ProFormList<T>(props: ProFormListProps<T>) {
     }
 
     // Field.type === 'ProField' 时 props 里面是有 valueType 的，所以要设置一下
-    // 写一个 ts 比较麻烦，用 any 顶一下
     setFieldValueType(fieldValueTypeName, {
       valueType: 'formList',
       convertValue,

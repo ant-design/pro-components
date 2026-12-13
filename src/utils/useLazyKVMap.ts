@@ -31,10 +31,7 @@ const useLazyKVMap = <RecordType extends AnyObject = AnyObject>(
             typeof record === 'object' &&
             childrenColumnName in record
           ) {
-            dig(
-              ((record as any)[childrenColumnName] || []) as RecordType[],
-              kv,
-            );
+            dig((record[childrenColumnName] || []) as RecordType[], kv);
           }
         });
       }

@@ -26,7 +26,7 @@ import type {
 } from 'antd';
 
 export type { InternalNamePath, NamePath };
-export type AnyObject = Record<PropertyKey, any>;
+export type AnyObject = object;
 export type GetRowKey<RecordType> = RcGetRowKey<RecordType>;
 export type TableRowSelection<RecordType> = NonNullable<
   TableProps<RecordType>['rowSelection']
@@ -68,16 +68,21 @@ export type AggregationColor = Parameters<
 >[0];
 
 type TableOnChange<T> = NonNullable<TableProps<T>['onChange']>;
-export type SortOrder = Exclude<TableColumnType<AnyObject>['sortOrder'], undefined>;
+export type SortOrder = Exclude<
+  TableColumnType<AnyObject>['sortOrder'],
+  undefined
+>;
 export type CompareFn<T> = Extract<
   NonNullable<TableColumnType<T>['sorter']>,
-  (...args: any[]) => number
+  (...args: never[]) => number
 >;
 export type ColumnType<T> = TableColumnType<T>;
 export type ColumnFilterItem = NonNullable<
   TableColumnType<AnyObject>['filters']
 >[number];
-export type FilterValue = NonNullable<TableColumnType<AnyObject>['filteredValue']>;
+export type FilterValue = NonNullable<
+  TableColumnType<AnyObject>['filteredValue']
+>;
 export type SorterResult<T> = Exclude<
   Parameters<TableOnChange<T>>[2],
   readonly unknown[]

@@ -4,10 +4,15 @@ import React from 'react';
 import type { ProFieldFC } from '../../types';
 import type { GroupProps } from './types';
 
-type Props = Omit<Parameters<ProFieldFC<GroupProps>>[0], 'options'> & {
-  options: any[];
+type Props = Omit<
+  Parameters<
+    ProFieldFC<GroupProps, import('antd').RadioGroupProps & { layout?: string }>
+  >[0],
+  'options'
+> & {
+  options: import('antd').RadioGroupProps['options'];
   loading: boolean;
-  radioRef: React.RefObject<any>;
+  radioRef: React.RefObject<HTMLDivElement>;
   layoutClassName: string;
   wrapSSR: (node: React.ReactElement) => React.ReactElement;
   hashId: string;
@@ -41,7 +46,7 @@ export function FieldRadioEdit(props: Props) {
           [`${layoutClassName}-warning`]: status?.status === 'warning',
         },
         hashId,
-        `${layoutClassName}-${rest.fieldProps.layout || 'horizontal'}`,
+        `${layoutClassName}-${rest.fieldProps?.layout || 'horizontal'}`,
       )}
       options={options}
     />,
@@ -50,7 +55,7 @@ export function FieldRadioEdit(props: Props) {
     return (
       formItemRender(
         rest.text,
-        { mode, ...rest.fieldProps, options, loading },
+        { ...rest.fieldProps, mode, options, loading },
         dom,
       ) ?? null
     );

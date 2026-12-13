@@ -13,7 +13,7 @@ const genListActiveKeyframes = (token: ProListToken) =>
       background: token.colorWarningBg ?? setAlpha(token.colorWarning, 0.15),
     },
     '100%': { backgroundColor: 'unset' },
-  }) as any;
+  });
 
 const genProListResponsiveStyle: GenerateStyle<ProListToken> = (token) => {
   const { screenMD, screenSM, contentWidth } = token as ProListToken & {

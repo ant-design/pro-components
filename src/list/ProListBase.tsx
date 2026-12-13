@@ -26,7 +26,7 @@ export type ListItemLayout = 'horizontal' | 'vertical';
 export interface ListLocale {
   emptyText?: React.ReactNode;
 }
-export interface ListProps<T = any> {
+export interface ListProps<T = Record<string, unknown>> {
   variant?: 'outlined' | 'borderless' | 'filled';
   className?: string;
   rootClassName?: string;
@@ -306,7 +306,10 @@ const ProListContainerInner = React.forwardRef<HTMLDivElement, ListProps>(
       suppressContainerDataSlice,
     ]);
 
-    const renderInternalItem = (item: any, index: number) => {
+    const renderInternalItem = (
+      item: Record<string, unknown>,
+      index: number,
+    ) => {
       if (!renderItem) return null;
       const key = getRowKey(item, index, rowKey);
       return (

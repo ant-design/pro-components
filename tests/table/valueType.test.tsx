@@ -113,22 +113,23 @@ describe('BasicTable valueType', () => {
   it('🎏 table support user valueType', async () => {
     const html = render(
       <ProProvider.Provider
-        value={
-          {
-            valueTypeMap: {
-              link: {
-                render: (text: any) => <a id="link">{text}</a>,
-                formItemRender: (_: any, props: any) => (
-                  <Input
-                    placeholder="请输入链接"
-                    id="name"
-                    {...props?.fieldProps}
-                  />
-                ),
-              },
+        value={{
+          token: {} as React.ContextType<typeof ProProvider>['token'],
+          valueTypeMap: {
+            link: {
+              render: (text: unknown) => (
+                <a id="link">{text as React.ReactNode}</a>
+              ),
+              formItemRender: (_: unknown, props) => (
+                <Input
+                  placeholder="请输入链接"
+                  id="name"
+                  {...props?.fieldProps}
+                />
+              ),
             },
-          } as any
-        }
+          },
+        }}
       >
         <ProTable
           form={{
@@ -142,10 +143,16 @@ describe('BasicTable valueType', () => {
 
     expect((await html.findAllByText('TradeCode 0')).length).toBe(1);
 
-    expect(!!html.asFragment().querySelector('input[id$="_name"]')).toBeTruthy();
+    expect(
+      !!html.asFragment().querySelector('input[id$="_name"]'),
+    ).toBeTruthy();
 
     expect(
-      (html.asFragment().querySelector('input[id$="_name"]') as HTMLInputElement).value,
+      (
+        html
+          .asFragment()
+          .querySelector('input[id$="_name"]') as HTMLInputElement
+      ).value,
     ).toBe('TradeCode');
 
     html.unmount();
@@ -154,27 +161,26 @@ describe('BasicTable valueType', () => {
   it('🎏 table valueType render support fieldProps', async () => {
     const html = render(
       <ProProvider.Provider
-        value={
-          {
-            valueTypeMap: {
-              link: {
-                render: (text: any, { fieldProps }: any) => (
-                  <a id="link">
-                    {text}
-                    {fieldProps.color}
-                  </a>
-                ),
-                formItemRender: (_: any, props: any) => (
-                  <Input
-                    placeholder="请输入链接"
-                    id="name"
-                    {...props?.fieldProps}
-                  />
-                ),
-              },
+        value={{
+          token: {} as React.ContextType<typeof ProProvider>['token'],
+          valueTypeMap: {
+            link: {
+              render: (text: unknown, { fieldProps }) => (
+                <a id="link">
+                  {text as React.ReactNode}
+                  {fieldProps?.color as React.ReactNode}
+                </a>
+              ),
+              formItemRender: (_: unknown, props) => (
+                <Input
+                  placeholder="请输入链接"
+                  id="name"
+                  {...props?.fieldProps}
+                />
+              ),
             },
-          } as any
-        }
+          },
+        }}
       >
         <ProTable
           form={{
@@ -188,10 +194,16 @@ describe('BasicTable valueType', () => {
 
     expect((await html.findAllByText('TradeCode 0red')).length).toBe(1);
 
-    expect(!!html.asFragment().querySelector('input[id$="_name"]')).toBeTruthy();
+    expect(
+      !!html.asFragment().querySelector('input[id$="_name"]'),
+    ).toBeTruthy();
 
     expect(
-      (html.asFragment().querySelector('input[id$="_name"]') as HTMLInputElement).value,
+      (
+        html
+          .asFragment()
+          .querySelector('input[id$="_name"]') as HTMLInputElement
+      ).value,
     ).toBe('TradeCode');
 
     html.unmount();
@@ -201,11 +213,14 @@ describe('BasicTable valueType', () => {
     await waitForWaitTime(1200);
 
     act(() => {
-      fireEvent.change(html.baseElement.querySelector('input[id$="_treeSelect"]')!, {
-        target: {
-          value: 'Ja',
+      fireEvent.change(
+        html.baseElement.querySelector('input[id$="_treeSelect"]')!,
+        {
+          target: {
+            value: 'Ja',
+          },
         },
-      });
+      );
     });
     await waitForWaitTime(300);
     expect(
@@ -222,11 +237,14 @@ describe('BasicTable valueType', () => {
     );
 
     act(() => {
-      fireEvent.change(html.baseElement.querySelector('input[id$="_treeSelect"]')!, {
-        target: {
-          value: 'Javasc',
+      fireEvent.change(
+        html.baseElement.querySelector('input[id$="_treeSelect"]')!,
+        {
+          target: {
+            value: 'Javasc',
+          },
         },
-      });
+      );
     });
     await waitForWaitTime(300);
     expect(
