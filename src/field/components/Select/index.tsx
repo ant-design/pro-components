@@ -280,6 +280,7 @@ const FieldSelect: ProFieldFC<
       componentSize: undefined,
     };
   const componentSize = componentSizeFromConfig ?? 'middle';
+  const { select } = React.useContext(ConfigProvider.ConfigContext);
   useImperativeHandle(
     ref,
     () => ({
@@ -334,7 +335,6 @@ const FieldSelect: ProFieldFC<
     const sharedEditProps = {
       mode,
       formItemRender,
-      fieldProps,
       id,
       label,
       variant,
@@ -345,6 +345,10 @@ const FieldSelect: ProFieldFC<
       resetData,
       inputRef,
       ...props,
+      fieldProps:
+        select?.allowClear === undefined || fieldProps?.allowClear !== undefined
+          ? fieldProps
+          : { ...fieldProps, allowClear: select.allowClear },
     };
     if (light) {
       return (

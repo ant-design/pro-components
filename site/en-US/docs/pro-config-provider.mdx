@@ -31,6 +31,25 @@ export default () => (
 
 Nested `ProConfigProvider` instances inherit their parent configuration and merge `token` values. The nearest explicit setting takes precedence.
 
+## Set clear buttons across a form
+
+Set `input.allowClear` and `select.allowClear` on the antd `ConfigProvider`. This example hides the clear buttons for the name and city fields and enables one for the nickname through `fieldProps`. Field settings take precedence. Without either setting, each component keeps its default behavior.
+
+```tsx | pure
+import { ProForm, ProFormSelect, ProFormText } from '@ant-design/pro-components';
+import { ConfigProvider } from 'antd';
+
+export default () => (
+  <ConfigProvider input={{ allowClear: false }} select={{ allowClear: false }}>
+    <ProForm>
+      <ProFormText name="name" />
+      <ProFormSelect name="city" options={[{ label: 'Shanghai', value: 'sh' }]} />
+      <ProFormText name="nickname" fieldProps={{ allowClear: true }} />
+    </ProForm>
+  </ConfigProvider>
+);
+```
+
 ## Zero runtime styles (antd 6)
 
 When the outer `ConfigProvider` sets `theme.zeroRuntime: true`, ProComponents also stops registering component styles in the browser. Generate and import static CSS before enabling it:

@@ -31,6 +31,25 @@ export default () => (
 
 嵌套的 `ProConfigProvider` 会继承外层配置，并合并 `token`。离组件最近的显式配置优先。
 
+## 统一设置表单清除按钮
+
+在 antd `ConfigProvider` 上分别配置 `input.allowClear` 和 `select.allowClear`。下面的示例隐藏了姓名和城市的清除按钮，昵称字段通过 `fieldProps` 单独开启。字段级配置优先，未配置时沿用组件默认行为。
+
+```tsx | pure
+import { ProForm, ProFormSelect, ProFormText } from '@ant-design/pro-components';
+import { ConfigProvider } from 'antd';
+
+export default () => (
+  <ConfigProvider input={{ allowClear: false }} select={{ allowClear: false }}>
+    <ProForm>
+      <ProFormText name="name" />
+      <ProFormSelect name="city" options={[{ label: 'Shanghai', value: 'sh' }]} />
+      <ProFormText name="nickname" fieldProps={{ allowClear: true }} />
+    </ProForm>
+  </ConfigProvider>
+);
+```
+
 ## 零运行时样式（antd 6）
 
 外层 `ConfigProvider` 设置 `theme.zeroRuntime: true` 后，ProComponents 也会停止在浏览器中注册组件样式。使用前先在构建时生成并引入静态 CSS：
