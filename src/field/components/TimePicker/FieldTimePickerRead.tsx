@@ -12,17 +12,18 @@ type Props = Parameters<
     import('antd').TimePickerProps
   >
 >[0] & {
-  finalFormat: string;
+  displayFormat: string;
+  parseFormat: string | string[];
 };
 
 export function FieldTimePickerRead(props: Props, ref: React.Ref<unknown>) {
-  const { text, mode, render, fieldProps, finalFormat } = props;
+  const { text, mode, render, fieldProps, displayFormat, parseFormat } = props;
   const isNumberOrMoment = dayjs.isDayjs(text) || typeof text === 'number';
   const dom = (
     <span ref={ref as React.Ref<HTMLSpanElement>}>
       {text
-        ? dayjs(text, isNumberOrMoment ? undefined : finalFormat).format(
-            finalFormat,
+        ? dayjs(text, isNumberOrMoment ? undefined : parseFormat).format(
+            displayFormat,
           )
         : '-'}
     </span>

@@ -14,7 +14,7 @@ type Props = Parameters<
     import('antd').TimeRangePickerProps
   >
 >[0] & {
-  finalFormat: string;
+  parseFormat: string | string[];
   format: string;
 };
 
@@ -29,10 +29,10 @@ export function FieldTimeRangePickerEdit(
     formItemRender,
     fieldProps,
     variant,
-    finalFormat,
+    parseFormat,
   } = props;
 
-  const dayValue = parseValueToDay(fieldProps?.value, finalFormat) as [
+  const dayValue = parseValueToDay(fieldProps?.value, parseFormat) as [
     dayjs.Dayjs,
     dayjs.Dayjs,
   ];

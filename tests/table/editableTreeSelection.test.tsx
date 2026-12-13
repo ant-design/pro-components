@@ -296,3 +296,64 @@ it('saves the requested business key after a named table reorders its rows', asy
     undefined,
   ]);
 });
+
+it('keeps the saved form value while cancel restores only the other row', async () => {
+  const rows = [
+    { id: '0', title: 'old' },
+    { id: '1', title: 'second' },
+  ];
+  const onCancel = vi.fn();
+  const setDataSource = vi.fn();
+  const formRef = React.createRef<import('antd').FormInstance>();
+  function Table() {
+    const [form] = Form.useForm();
+    const edit = useEditableArray<Row>({
+      form,
+      type: 'multiple',
+      dataSource: rows,
+      getRowKey: getKey,
+      tableName: 'rows',
+      onCancel,
+      setDataSource,
+    });
+    return (
+      <Form form={form} ref={formRef} initialValues={{ rows }}>
+        {rows.map((row, index) => (
+          <div key={row.id}>
+            <Form.Item name={['rows', index, 'title']}>
+              <input aria-label={row.id} />
+            </Form.Item>
+            <button type="button" onClick={() => edit.startEditable(row.id)}>
+              Edit {row.id}
+            </button>
+            {edit.isEditable(row).isEditable
+              ? edit.actionRender({ ...row, index })
+              : null}
+          </div>
+        ))}
+        <button type="button" onClick={() => edit.saveEditable('0')}>
+          Save first
+        </button>
+        <button type="button" onClick={() => edit.cancelEditable('1')}>
+          Cancel second
+        </button>
+      </Form>
+    );
+  }
+  const view = render(<Table />);
+  fireEvent.click(view.getByText('Edit 0'));
+  fireEvent.click(view.getByText('Edit 1'));
+  fireEvent.change(view.getByLabelText('0'), { target: { value: 'new' } });
+  fireEvent.change(view.getByLabelText('1'), { target: { value: 'draft' } });
+  fireEvent.click(view.getByText('Save first'));
+  await waitFor(() => expect(setDataSource).toHaveBeenCalledOnce());
+  expect(setDataSource.mock.calls[0][0][0].title).toBe('new');
+  expect(onCancel).not.toHaveBeenCalled();
+  expect(formRef.current?.getFieldValue(['rows', 0, 'title'])).toBe('new');
+  fireEvent.click(view.getByText('Cancel second'));
+  await waitFor(() =>
+    expect(formRef.current?.getFieldValue(['rows', 1, 'title'])).toBe('second'),
+  );
+  expect(formRef.current?.getFieldValue(['rows', 0, 'title'])).toBe('new');
+  expect(onCancel).toHaveBeenCalledOnce();
+});

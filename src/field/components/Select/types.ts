@@ -43,3 +43,24 @@ export type FieldSelectProps<
    */
   fetchDataOnSearch?: boolean;
 } & ProFieldLightProps;
+
+// Select's custom editor receives the control mode when one is configured.
+export type FieldSelectFullProps = FieldSelectProps &
+  Pick<
+    import('antd').SelectProps<unknown>,
+    'fieldNames' | 'style' | 'className'
+  >;
+type FieldProps = Parameters<
+  import('../../types').ProFieldFC<FieldSelectFullProps>
+>[0];
+type EditorArgs = Parameters<NonNullable<FieldProps['formItemRender']>>;
+export type SelectFieldProps = Omit<FieldProps, 'formItemRender'> & {
+  formItemRender?(
+    text: EditorArgs[0],
+    props: Omit<import('../../../provider').ProFieldFCRenderProps, 'mode'> &
+      Record<string, unknown> & {
+        mode?: FieldProps['mode'] | import('antd').SelectProps['mode'];
+      },
+    dom: EditorArgs[2],
+  ): React.JSX.Element;
+};

@@ -16,7 +16,7 @@ type Props = Parameters<
     import('antd').TimeRangePickerProps
   >
 >[0] & {
-  finalFormat: string;
+  parseFormat: string | string[];
   format: string;
   open: boolean;
   setOpen: React.Dispatch<React.SetStateAction<boolean>>;
@@ -37,13 +37,13 @@ export function FieldTimeRangePickerLightEdit(
     variant,
     lightLabel,
     popoverOpen,
-    finalFormat,
+    parseFormat,
     open,
     setOpen,
     intl,
   } = props;
 
-  const dayValue = parseValueToDay(fieldProps?.value, finalFormat) as [
+  const dayValue = parseValueToDay(fieldProps?.value, parseFormat) as [
     dayjs.Dayjs,
     dayjs.Dayjs,
   ];

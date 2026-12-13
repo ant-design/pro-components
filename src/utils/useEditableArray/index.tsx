@@ -261,15 +261,18 @@ export function useEditableArray<RecordType extends AnyObject>(
     editableKeys,
   };
 
-  const { cancelEditable, resolveFormInstance } = useCancelEdit(props, {
-    ...session,
-    setEditableRowKeys,
-    newLineRecordCache,
-    setNewLineRecordCache,
-    preEditRowRef,
-    findRecordByKey,
-    defaultGetRealIndex,
-  });
+  const { cancelEditable, finishSave, resolveFormInstance } = useCancelEdit(
+    props,
+    {
+      ...session,
+      setEditableRowKeys,
+      newLineRecordCache,
+      setNewLineRecordCache,
+      preEditRowRef,
+      findRecordByKey,
+      defaultGetRealIndex,
+    },
+  );
   const onValuesChange = useValuesChange(props, {
     ...session,
     newLineRecordCache,
@@ -278,7 +281,7 @@ export function useEditableArray<RecordType extends AnyObject>(
   });
   const { saveRefsMap, saveEditable, actionSaveRef } = useSaveRecord(props, {
     ...session,
-    cancelEditable,
+    finishSave,
     normalizeRowDateValues,
   });
   const addEditRecord = useAddRecord(props, {

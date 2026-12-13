@@ -1,3 +1,4 @@
+import FieldSelect from '../../src/field/components/Select';
 import FieldTimePicker from '../../src/field/components/TimePicker';
 import FieldRangePicker from '../../src/field/components/RangePicker';
 import { FieldTimeRangePicker } from '../../src/field/components/TimePicker';
@@ -200,4 +201,63 @@ it('falls back to the supplied format for empty time format overrides', () => {
   );
   expect(view.getByText('10:25')).toBeTruthy();
   expect(view.getByText('11:30 ~ 12:50')).toBeTruthy();
+});
+
+it.each([true, false])(
+  'passes the configured selection mode to custom editors (light=%s)',
+  (light) => {
+    const renderEditor = vi.fn(
+      (_value: unknown, _props: unknown, dom: React.ReactElement) => dom,
+    );
+    const view = render(
+      <FieldSelect
+        light={light}
+        text=""
+        mode="edit"
+        fieldProps={{ mode: 'multiple' }}
+        formItemRender={renderEditor}
+      />,
+    );
+    expect(renderEditor.mock.calls.at(-1)?.[1]).toMatchObject({
+      mode: 'multiple',
+    });
+    view.rerender(
+      <FieldSelect
+        light={light}
+        text=""
+        mode="edit"
+        formItemRender={renderEditor}
+      />,
+    );
+    expect(renderEditor.mock.calls.at(-1)?.[1]).toMatchObject({ mode: 'edit' });
+  },
+);
+
+it('parses alternate time inputs and displays the first configured format', async () => {
+  const format = ['HH:mm', 'HH:mm:ss'];
+  const view = render(
+    <>
+      <ProField
+        valueType="time"
+        mode="edit"
+        fieldProps={{ value: '12:34', format }}
+      />
+      <ProField
+        valueType="timeRange"
+        mode="edit"
+        fieldProps={{ value: ['11:20', '16:25:59'], format }}
+      />
+      <FieldTimePicker text="08:15:59" mode="read" fieldProps={{ format }} />
+      <FieldTimeRangePicker
+        text={['11:30', '14:40:59']}
+        mode="read"
+        fieldProps={{ format }}
+      />
+    </>,
+  );
+  expect(await view.findByDisplayValue('12:34')).toBeTruthy();
+  expect(await view.findByDisplayValue('11:20')).toBeTruthy();
+  expect(await view.findByDisplayValue('16:25')).toBeTruthy();
+  expect(view.getByText('08:15')).toBeTruthy();
+  expect(view.getByText('11:30 ~ 14:40')).toBeTruthy();
 });

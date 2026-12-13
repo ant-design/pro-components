@@ -1,5 +1,5 @@
 ﻿import { useControlledState } from '@rc-component/util';
-import type { GetRef, SelectProps } from 'antd';
+import type { GetRef } from 'antd';
 import { ConfigProvider, Select } from 'antd';
 import React, { useImperativeHandle, useMemo, useRef, useState } from 'react';
 import useSWR from 'swr';
@@ -19,11 +19,10 @@ import {
 } from '../../internal/fieldMode';
 import { useFieldIntl as useIntl } from '../../internal/useFieldIntl';
 import { proFieldParsingValueEnumToArray } from '../../internal/valueEnumToArray';
-import type { ProFieldFC } from '../../types';
 import { FieldSelectLightEdit } from './FieldSelectLightEdit';
 import { FieldSelectRead } from './FieldSelectRead';
 import { FieldSelectSearchEdit } from './FieldSelectSearchEdit';
-import type { FieldSelectProps } from './types';
+import type { FieldSelectProps, SelectFieldProps } from './types';
 
 export type { FieldSelectProps };
 
@@ -266,10 +265,10 @@ export function useFieldFetchData(
  *
  * @param
  */
-const FieldSelect: ProFieldFC<
-  FieldSelectProps &
-    Pick<SelectProps<unknown>, 'fieldNames' | 'style' | 'className'>
-> = (props, ref) => {
+const FieldSelect: React.ForwardRefRenderFunction<unknown, SelectFieldProps> = (
+  props,
+  ref,
+) => {
   const {
     mode,
     valueEnum,

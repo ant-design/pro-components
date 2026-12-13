@@ -3,13 +3,10 @@ import { Select } from 'antd';
 import React from 'react';
 import type { IntlType } from '../../../provider';
 import type { RequestOptionsType } from '../../../utils';
-import type { ProFieldFC } from '../../types';
-import type { FieldSelectFullProps } from './FieldSelectSearchEdit';
+import type { SelectFieldProps } from './types';
 import LightSelect from './LightSelect';
 
-export type FieldSelectLightEditProps = Parameters<
-  ProFieldFC<FieldSelectFullProps>
->[0] & {
+export type FieldSelectLightEditProps = SelectFieldProps & {
   intl: IntlType;
   loading: boolean;
   options: RequestOptionsType[];
@@ -60,7 +57,7 @@ export function FieldSelectLightEdit(props: FieldSelectLightEditProps) {
     return (
       formItemRender(
         rest.text,
-        { ...fieldProps, mode, options, loading },
+        { mode, ...fieldProps, options, loading },
         dom,
       ) ?? null
     );

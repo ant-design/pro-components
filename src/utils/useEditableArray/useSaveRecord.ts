@@ -5,7 +5,6 @@ import { type SaveEditableActionRef } from './actions';
 import { isSameRecordKey, recordKeyToString } from './keys';
 import { editableRowByKey } from './rows';
 import type {
-  CancelEdit,
   EditableArrayProps,
   EditSession,
   NewLineConfig,
@@ -19,10 +18,10 @@ export function useSaveRecord<RecordType>(
     newLineRecordRef,
     preEditRowRefs,
     editableKeys,
-    cancelEditable,
+    finishSave,
     normalizeRowDateValues,
   }: EditSession<RecordType> & {
-    cancelEditable: CancelEdit;
+    finishSave: (key: RecordKey) => Promise<boolean>;
     normalizeRowDateValues: (row: RecordType) => RecordType;
   },
 ) {
@@ -45,8 +44,8 @@ export function useSaveRecord<RecordType>(
    * 保存编辑行
    *
    * 设计：仅作为 `SaveEditableAction.save` 的外部触发入口。所有副作用
-   *  （setDataSource / cancelEditable / 清 saveRefsMap）都由 `actionSaveRef`
-   *  → `cancelEditable` 链路统一处理，这里**绝不再额外调 clearEditableState**，
+   *  （setDataSource / finishSave / 清 saveRefsMap）都由 `actionSaveRef`
+   *  → `finishSave` 链路统一处理，这里**绝不再额外调 clearEditableState**，
    *  否则 `setEditableRowKeys` 会被触发两次。
    */
   const saveEditable = useRefFunction(
@@ -141,7 +140,7 @@ export function useSaveRecord<RecordType>(
       }
 
       // 保存时解除编辑模式，统一在这里调用一次
-      await cancelEditable(recordKey);
+      await finishSave(recordKey);
       const recordKeyStr = recordKeyToString(recordKey)?.toString();
       if (recordKeyStr != null) {
         preEditRowRefs.current.delete(recordKeyStr);

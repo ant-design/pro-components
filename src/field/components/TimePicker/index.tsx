@@ -13,6 +13,21 @@ import { FieldTimeRangePickerEdit } from './FieldTimeRangePickerEdit';
 import { FieldTimeRangePickerLightEdit } from './FieldTimeRangePickerLightEdit';
 import { FieldTimeRangePickerRead } from './FieldTimeRangePickerRead';
 
+// Ant Design accepts multiple input formats but only one output format.
+function timeFormats(
+  input: import('antd').TimePickerProps['format'],
+  fallback: string,
+) {
+  const formats = (Array.isArray(input) ? input : [input]).filter(
+    (item): item is string => typeof item === 'string' && item.length > 0,
+  );
+  const displayFormat = formats[0] ?? fallback;
+  return {
+    displayFormat,
+    parseFormat: formats.length > 1 ? formats : displayFormat,
+  };
+}
+
 /**
  * 时间选择组件
  */
@@ -41,10 +56,10 @@ const FieldTimePicker: ProFieldFC<
 ) => {
   const [open, setOpen] = useState<boolean>(false);
   const intl = useIntl();
-  const finalFormat =
-    typeof fieldProps?.format === 'string' && fieldProps.format
-      ? fieldProps.format
-      : format;
+  const { displayFormat, parseFormat } = timeFormats(
+    fieldProps?.format,
+    format,
+  );
 
   if (isProFieldReadMode(mode)) {
     return FieldTimePickerRead(
@@ -59,7 +74,8 @@ const FieldTimePicker: ProFieldFC<
         fieldProps,
         lightLabel,
         variant,
-        finalFormat,
+        displayFormat,
+        parseFormat,
       },
       ref,
     );
@@ -74,7 +90,7 @@ const FieldTimePicker: ProFieldFC<
       formItemRender,
       fieldProps,
       variant,
-      finalFormat,
+      parseFormat,
     };
     if (light) {
       return FieldTimePickerLightEdit(
@@ -122,10 +138,10 @@ const FieldTimeRangePickerComponents: ProFieldFC<
 ) => {
   const intl = useIntl();
   const [open, setOpen] = useState<boolean>(false);
-  const finalFormat =
-    typeof fieldProps?.format === 'string' && fieldProps.format
-      ? fieldProps.format
-      : format;
+  const { displayFormat, parseFormat } = timeFormats(
+    fieldProps?.format,
+    format,
+  );
   const [startText, endText] = Array.isArray(text) ? text : [];
   const startTextIsNumberOrMoment =
     dayjs.isDayjs(startText) || typeof startText === 'number';
@@ -135,12 +151,12 @@ const FieldTimeRangePickerComponents: ProFieldFC<
   const parsedStartText: string = startText
     ? dayjs(
         startText,
-        startTextIsNumberOrMoment ? undefined : finalFormat,
-      ).format(finalFormat)
+        startTextIsNumberOrMoment ? undefined : parseFormat,
+      ).format(displayFormat)
     : '';
   const parsedEndText: string = endText
-    ? dayjs(endText, endTextIsNumberOrMoment ? undefined : finalFormat).format(
-        finalFormat,
+    ? dayjs(endText, endTextIsNumberOrMoment ? undefined : parseFormat).format(
+        displayFormat,
       )
     : '';
 
@@ -173,7 +189,7 @@ const FieldTimeRangePickerComponents: ProFieldFC<
       formItemRender,
       fieldProps,
       variant,
-      finalFormat,
+      parseFormat,
     };
     if (light) {
       return FieldTimeRangePickerLightEdit(

@@ -16,7 +16,7 @@ type Props = Parameters<
     import('antd').TimePickerProps
   >
 >[0] & {
-  finalFormat: string;
+  parseFormat: string | string[];
   format: string;
   open: boolean;
   setOpen: React.Dispatch<React.SetStateAction<boolean>>;
@@ -37,13 +37,13 @@ export function FieldTimePickerLightEdit(
     lightLabel,
     popoverOpen,
     variant,
-    finalFormat,
+    parseFormat,
     open,
     setOpen,
     intl,
   } = props;
   const { disabled, value } = fieldProps ?? {};
-  const dayValue = parseValueToDay(value, finalFormat) as dayjs.Dayjs;
+  const dayValue = parseValueToDay(value, parseFormat) as dayjs.Dayjs;
 
   const handleLabelClick = () => {
     if (disabled) return;

@@ -200,11 +200,14 @@ export function useCancelEdit<RecordType extends AnyObject>(
   /**
    * 退出编辑状态
    *
-   * 流程：① 必要时按 mappedKey 重试一次 → ② onCancel → ③ 清 newLineCache
-   *      → ④ 还原 form 字段 → ⑤ 清编辑态
+   * 保存和取消都要清理编辑状态。只有取消操作才通知 onCancel 并恢复原值。
    */
-  const cancelEditable = useRefFunction(
-    async (recordKey: RecordKey, needReTry?: boolean): Promise<boolean> => {
+  const finishEdit = useRefFunction(
+    async (
+      recordKey: RecordKey,
+      operation: 'save' | 'cancel',
+      needReTry = true,
+    ): Promise<boolean> => {
       const relayKey = recordKeyToString(recordKey);
       const relayKeyStr = relayKey != null ? relayKey.toString() : null;
       const mappedKey =
@@ -220,13 +223,13 @@ export function useCancelEdit<RecordType extends AnyObject>(
       if (
         !isInEditableSet &&
         mappedKey != null &&
-        (needReTry ?? true) &&
+        needReTry &&
         props.tableName
       ) {
-        return cancelEditable(mappedKey, false);
+        return finishEdit(mappedKey, operation, false);
       }
 
-      if (isInEditableSet) {
+      if (operation === 'cancel' && isInEditableSet) {
         // ② 调 onCancel（兼容外部 actionRef.cancel 调用）
         await tryRunOnCancel(recordKey);
       }
@@ -236,15 +239,27 @@ export function useCancelEdit<RecordType extends AnyObject>(
 
       // ④ 还原 form 字段：注意必须在 clearEditableState 之前，
       // 否则 editableKeys 一变更，行重渲会先于字段重置发生，残留输入框
-      if (isInEditableSet) {
+      if (operation === 'cancel' && isInEditableSet) {
         tryRestoreFormFields(recordKey);
       }
 
+      if (
+        operation === 'save' &&
+        getSnapshot(recordKey) === preEditRowRef.current
+      ) {
+        preEditRowRef.current = null;
+      }
       // ⑤ 最后清除编辑状态，触发表格重新渲染、输入框消失
       clearEditableState(recordKey);
       return true;
     },
   );
 
-  return { cancelEditable, resolveFormInstance };
+  const cancelEditable = useRefFunction((key: RecordKey, retry?: boolean) =>
+    finishEdit(key, 'cancel', retry),
+  );
+  const finishSave = useRefFunction((key: RecordKey) =>
+    finishEdit(key, 'save'),
+  );
+  return { cancelEditable, finishSave, resolveFormInstance };
 }

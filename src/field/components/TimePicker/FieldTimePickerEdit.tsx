@@ -14,7 +14,7 @@ type Props = Parameters<
     import('antd').TimePickerProps
   >
 >[0] & {
-  finalFormat: string;
+  parseFormat: string | string[];
   format: string;
 };
 
@@ -25,11 +25,11 @@ export function FieldTimePickerEdit(props: Props, ref: React.Ref<unknown>) {
     format,
     formItemRender,
     fieldProps,
-    finalFormat,
+    parseFormat,
     variant,
   } = props;
   const { value } = fieldProps ?? {};
-  const dayValue = parseValueToDay(value, finalFormat) as dayjs.Dayjs;
+  const dayValue = parseValueToDay(value, parseFormat) as dayjs.Dayjs;
 
   const dom = (
     <TimePicker

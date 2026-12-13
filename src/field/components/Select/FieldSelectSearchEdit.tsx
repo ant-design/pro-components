@@ -1,18 +1,14 @@
 import type { RequestOptionsType } from '../../../utils/typing';
-import type { GetRef, SelectProps } from 'antd';
+import type { GetRef } from 'antd';
 import { Select, Spin } from 'antd';
 import React, { useMemo } from 'react';
 import type { IntlType } from '../../../provider';
-import type { ProFieldFC } from '../../types';
 import SearchSelect from './SearchSelect';
-import type { FieldSelectProps, IndexedOption } from './types';
+import type { IndexedOption, SelectFieldProps } from './types';
 
-export type FieldSelectFullProps = FieldSelectProps &
-  Pick<SelectProps, 'fieldNames' | 'style' | 'className'>;
+export type { FieldSelectFullProps } from './types';
 
-export type FieldSelectSearchEditProps = Parameters<
-  ProFieldFC<FieldSelectFullProps>
->[0] & {
+export type FieldSelectSearchEditProps = SelectFieldProps & {
   intl: IntlType;
   loading: boolean;
   options: RequestOptionsType[];
@@ -108,7 +104,7 @@ export function FieldSelectSearchEdit(props: FieldSelectSearchEditProps) {
     return (
       formItemRender(
         rest.text,
-        { ...fieldProps, mode, options, loading },
+        { mode, ...fieldProps, options, loading },
         dom,
       ) ?? null
     );
