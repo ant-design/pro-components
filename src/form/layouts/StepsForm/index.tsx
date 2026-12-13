@@ -43,7 +43,7 @@ export type StepsFormRef = {
   resetSteps: () => void;
 };
 
-type StepsFormProps<T = Record<string, unknown>> = {
+type StepsFormProps<T = Record<string, unknown>, CurrentStep = Partial<T>> = {
   /**
    * 返回 true 会重置步数，并且清空表单
    *
@@ -62,8 +62,10 @@ type StepsFormProps<T = Record<string, unknown>> = {
     }[],
     defaultDom: React.ReactNode,
   ) => React.ReactNode;
-  /** @name 当前展示表单的 formRef */
-  formRef?: React.MutableRefObject<ProFormInstance<T> | undefined | null>;
+  /** 当前步骤的表单实例。默认只保证部分字段，可通过第二个泛型指定当前步骤的字段。 */
+  formRef?: React.MutableRefObject<
+    ProFormInstance<CurrentStep> | undefined | null
+  >;
   /**
    * 分步容器 ref：合并取值、指定步表单实例、无校验跳转等
    * @name 分步容器 ref
@@ -182,8 +184,8 @@ const StepsLayoutStrategy: Record<
 /**
  * 给  StepForm 传递信息
  */
-function StepsForm<T = Record<string, unknown>>(
-  props: StepsFormProps<T> & {
+function StepsForm<T = Record<string, unknown>, CurrentStep = Partial<T>>(
+  props: StepsFormProps<T, CurrentStep> & {
     children: React.ReactNode;
   },
 ) {
@@ -646,14 +648,14 @@ function StepsForm<T = Record<string, unknown>>(
     </div>,
   );
 }
-function StepsFormWarp<T = Record<string, unknown>>(
-  props: StepsFormProps<T> & {
+function StepsFormWarp<T = Record<string, unknown>, CurrentStep = Partial<T>>(
+  props: StepsFormProps<T, CurrentStep> & {
     children: React.ReactNode;
   },
 ) {
   return (
     <ProConfigProvider needDeps>
-      <StepsForm<T> {...props} />
+      <StepsForm<T, CurrentStep> {...props} />
     </ProConfigProvider>
   );
 }

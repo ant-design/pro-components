@@ -9,7 +9,10 @@ import useDeepCompareMemo from '../../../utils/hooks/useDeepCompareMemo';
 import { useRefFunction } from '../../../utils/hooks/useRefFunction';
 import { nanoid } from '../../../utils/nanoid';
 import { objectToMap } from '../../../utils/proFieldParsingText';
-import type { ProFieldValueEnumType } from '../../../utils/typing';
+import type {
+  ProFieldValueEnumType,
+  RequestOptionsType,
+} from '../../../utils/typing';
 import {
   isProFieldEditOrUpdateMode,
   isProFieldReadMode,
@@ -20,13 +23,21 @@ import type { ProFieldFC } from '../../types';
 import { FieldSelectLightEdit } from './FieldSelectLightEdit';
 import { FieldSelectRead } from './FieldSelectRead';
 import { FieldSelectSearchEdit } from './FieldSelectSearchEdit';
-import type { FieldSelectProps, IndexedOption } from './types';
+import type { FieldSelectProps } from './types';
 
 export type { FieldSelectProps };
 
-type SelectOptionType = Partial<IndexedOption>[];
+// Cascader accepts null in static options. The shared request contract and
+// Select continue to use non-null values.
+type FetchOption = {
+  label?: React.ReactNode;
+  value?: string | number | boolean | null;
+  children?: FetchOption[];
+  options?: FetchOption[];
+};
+type FetchResult<T> = [boolean, T[], (keyWord?: string) => void, () => void];
 
-function getOptionChildren({ children, options }: IndexedOption) {
+function getOptionChildren({ children, options }: FetchOption) {
   // fieldNames.children can point at the same array as options.
   if (!children || children === options) return options ?? [];
   return options ? [...children, ...options] : children;
@@ -39,7 +50,7 @@ function getOptionChildren({ children, options }: IndexedOption) {
  * @param keyWords
  * @returns
  */
-function filterByItem(item: IndexedOption, keyWords?: string): boolean {
+function filterByItem(item: FetchOption, keyWords?: string): boolean {
   if (!keyWords) return true;
   if (
     item?.label?.toString().toLowerCase().includes(keyWords.toLowerCase()) ||
@@ -57,21 +68,28 @@ function filterByItem(item: IndexedOption, keyWords?: string): boolean {
  */
 export { proFieldParsingValueEnumToArray };
 
-export const useFieldFetchData = (
-  props: FieldSelectProps<{
-    options?: IndexedOption[];
-    treeData?: IndexedOption[];
-    fieldNames?: { children?: string; label?: string; value?: string };
-    searchValue?: string;
-    showSearch?: boolean | object;
-    filterOption?: unknown;
-    debounceTime?: number;
-  }> & {
-    proFieldKey?: React.Key;
-    defaultKeyWords?: string;
-    cacheForSwr?: boolean;
-  },
-): [boolean, SelectOptionType, (keyWord?: string) => void, () => void] => {
+type FetchProps<T> = FieldSelectProps<{
+  options?: T[];
+  treeData?: T[];
+  fieldNames?: { children?: string; label?: string; value?: string };
+  searchValue?: string;
+  showSearch?: boolean | object;
+  filterOption?: unknown;
+  debounceTime?: number;
+}> & {
+  proFieldKey?: React.Key;
+  defaultKeyWords?: string;
+  cacheForSwr?: boolean;
+};
+export function useFieldFetchData(
+  props: FetchProps<RequestOptionsType>,
+): FetchResult<RequestOptionsType>;
+export function useFieldFetchData(
+  props: FetchProps<FetchOption>,
+): FetchResult<FetchOption>;
+export function useFieldFetchData(
+  props: FetchProps<FetchOption>,
+): FetchResult<FetchOption> {
   const { cacheForSwr, fieldProps } = props;
   const initialControlledSearchValue =
     typeof fieldProps?.showSearch === 'object' &&
@@ -122,7 +140,7 @@ export const useFieldFetchData = (
       const length = _options.length;
       let i = 0;
       while (i < length) {
-        const cur = _options[i++];
+        const cur = _options[i++] as Record<string, unknown>;
         const source =
           type === 'children' ? children : type === 'label' ? label : value;
         if (
@@ -131,8 +149,7 @@ export const useFieldFetchData = (
             (label && cur[label]) ||
             (value && cur[value]))
         ) {
-          const record: Record<string, unknown> = cur;
-          record[type] = cur[source];
+          cur[type] = cur[source];
           const nested = children && cur[children];
           if (Array.isArray(nested)) traverseFieldKey(nested, type);
         }
@@ -145,7 +162,7 @@ export const useFieldFetchData = (
     return data;
   }, [fieldProps]);
 
-  const [options, setOptions] = useControlledState<SelectOptionType>(
+  const [options, setOptions] = useControlledState<FetchOption[]>(
     () => (props.valueEnum ? getOptionsFormValueEnum(props.valueEnum) : []),
     defaultOptions,
   );
@@ -233,7 +250,7 @@ export const useFieldFetchData = (
 
   return [
     isValidating,
-    props.request ? (data as SelectOptionType) : resOptions,
+    props.request ? (data as FetchOption[]) : resOptions,
     (fetchKeyWords?: string) => {
       setKeyWords(fetchKeyWords);
     },
@@ -242,7 +259,7 @@ export const useFieldFetchData = (
       setLocaleData([], false);
     },
   ];
-};
+}
 
 /**
  * 可以根据 valueEnum 来进行类型的设置
@@ -307,7 +324,7 @@ const FieldSelect: ProFieldFC<
       const length = _options.length;
       let i = 0;
       while (i < length) {
-        const cur = _options[i++];
+        const cur = _options[i++] as Record<string, unknown>;
         valuesMap.set(cur[valuePropsName], cur[labelPropsName]);
         const nested = cur[optionsPropsName];
         if (Array.isArray(nested)) traverseOptions(nested);

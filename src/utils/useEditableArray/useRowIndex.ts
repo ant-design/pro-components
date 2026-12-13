@@ -77,5 +77,5 @@ export function useRowIndex<RecordType extends AnyObject>(
     const key = getRowKey(record, -1);
     return key == null || key === -1 ? undefined : paths.get(key.toString());
   });
-  return { dataSourceKeyIndexMapRef, defaultGetRealIndex };
+  return { aliases, dataSourceKeyIndexMapRef, defaultGetRealIndex };
 }

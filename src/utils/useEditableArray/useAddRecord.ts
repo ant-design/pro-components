@@ -98,7 +98,7 @@ export function useAddRecord<RecordType>(
       const recordKey = props.getRowKey(row, -1);
       validateRecordKey(recordKey);
       const recordKeyStr = recordKeyToString(recordKey)?.toString();
-      if (recordKeyStr) {
+      if (recordKeyStr != null) {
         // 新建行：用 null 作为快照标记，避免多行编辑取消时误删其他行
         preEditRowRefs.current.set(recordKeyStr, null);
       }

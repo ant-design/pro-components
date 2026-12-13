@@ -2,7 +2,10 @@ import { fireEvent, render, waitFor } from '@testing-library/react';
 import React from 'react';
 import { expect, it, vi } from 'vitest';
 import { WrapContent } from '../../src/layout/WrapContent';
-import { matchesRoute } from '../../src/layout/utils/routeUtils';
+import {
+  createMenuMatcher,
+  matchesRoute,
+} from '../../src/layout/utils/routeUtils';
 import { SettingDrawer } from '../../src/layout/components/SettingDrawer';
 
 it('uses supplied boundary components including object wrappers', async () => {
@@ -34,6 +37,9 @@ it('uses supplied boundary components including object wrappers', async () => {
 it('preserves literal route case semantics for non-ASCII paths', () => {
   expect(matchesRoute('/k', '/K')).toBe(true);
   expect(matchesRoute('/k', '/K')).toBe(false);
+  const matchMenu = createMenuMatcher([{ key: 'k', path: '/k', name: 'K' }]);
+  expect(matchMenu('/K')).toEqual([]);
+  expect(matchMenu('/K/详情').map((item) => item.key)).toEqual(['k']);
   expect(matchesRoute('/k', '/K/详情', false)).toBe(true);
 });
 

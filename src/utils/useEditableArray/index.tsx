@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useIntl } from '../../provider/useIntl';
 import type { AnyObject } from '../antdTypes';
 import { conversionMomentValue } from '../conversionMomentValue';
+import { useDeepCompareMemoize } from '../hooks/useDeepCompareEffect';
 import { useRefFunction } from '../hooks/useRefFunction';
 import useLazyKVMap from '../useLazyKVMap';
 import { defaultActionRender } from './actions';
@@ -87,10 +88,8 @@ export function useEditableArray<RecordType extends AnyObject>(
 
   const newLineRecordRef = useRef<NewLineConfig<RecordType>>();
   newLineRecordRef.current = newLineRecordCache;
-  const { dataSourceKeyIndexMapRef, defaultGetRealIndex } = useRowIndex(
-    props,
-    preEditRowRefs,
-  );
+  const { aliases, dataSourceKeyIndexMapRef, defaultGetRealIndex } =
+    useRowIndex(props, preEditRowRefs);
   const editableType = props.type || 'single';
   const [getRecordByKey] = useLazyKVMap(
     props.dataSource,
@@ -100,7 +99,7 @@ export function useEditableArray<RecordType extends AnyObject>(
 
   const [editableKeys, setEditableRowKeysInner] = useControlledState<
     React.Key[] | undefined
-  >([], props.editableKeys);
+  >([], useDeepCompareMemoize(props.editableKeys));
   const setEditableRowKeys = useCallback(
     (
       updater:
@@ -247,7 +246,7 @@ export function useEditableArray<RecordType extends AnyObject>(
 
       preEditRowRef.current = record ?? findRecordByKey(recordKey) ?? null;
       const recordKeyStr = recordKeyToString(recordKey)?.toString();
-      if (recordKeyStr) {
+      if (recordKeyStr != null) {
         preEditRowRefs.current.set(recordKeyStr, preEditRowRef.current);
       }
 
@@ -355,17 +354,18 @@ export function useEditableArray<RecordType extends AnyObject>(
         `${intl.getMessage('deleteThisLine', '删除此项')}?`,
     };
 
-    const renderResult = defaultActionRender<RecordType>(row, config);
-    // 缓存一下saveRef
-    if (props.tableName) {
-      saveRefsMap.current.set(
-        dataSourceKeyIndexMapRef.current.get(recordKeyToString(key)) ||
-          recordKeyToString(key),
-        renderResult.saveRef,
-      );
-    } else {
-      saveRefsMap.current.set(recordKeyToString(key), renderResult.saveRef);
-    }
+    // Resolve positions from this render. Publish the handle only once React
+    // commits the action, so an abandoned reorder cannot replace a live ref.
+    const rowKey = recordKeyToString(key);
+    const saveKey = props.tableName ? (aliases.get(rowKey) ?? rowKey) : rowKey;
+    const renderResult = defaultActionRender<RecordType>(
+      row,
+      config,
+      (handle) => {
+        if (handle) saveRefsMap.current.set(saveKey, handle);
+        else saveRefsMap.current.delete(saveKey);
+      },
+    );
     if (existCustomActionRender)
       return customActionRenderRef(row, config, {
         save: renderResult.save,

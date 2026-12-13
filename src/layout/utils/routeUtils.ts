@@ -222,7 +222,9 @@ export function createMenuMatcher(menuData: readonly MenuDataItem[]) {
       const matches = literals.get(key);
       if (matches) paths.push(...matches);
     };
-    const normalized = url.toLowerCase();
+    // Only ASCII case folding is valid for indexed literal paths. Non-ASCII
+    // segments can still have matching ASCII parent routes.
+    const normalized = url.replace(/[A-Z]/g, (letter) => letter.toLowerCase());
     addLiteral(normalized);
     if (exact) {
       if (normalized.endsWith('/')) addLiteral(normalized.slice(0, -1));

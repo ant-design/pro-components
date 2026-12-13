@@ -1,5 +1,5 @@
 import { LoadingOutlined } from '@ant-design/icons';
-import { get, set } from '@rc-component/util';
+import { composeRef, get, set } from '@rc-component/util';
 import { Form, Popconfirm } from 'antd';
 import React, {
   createRef,
@@ -185,7 +185,7 @@ export const DeleteEditableAction = <T,>({
       return null;
     } finally {
       const recordKeyStr = recordKeyToString(recordKey)?.toString();
-      if (recordKeyStr) {
+      if (recordKeyStr != null) {
         preEditRowRefs?.current?.delete(recordKeyStr);
       }
       if (preEditRowRef) preEditRowRef.current = null;
@@ -261,7 +261,7 @@ const CancelEditableAction = <T,>(
           if (newLineKey == null || recordKey == null) return false;
           const newLineKeyStr = recordKeyToString(newLineKey)?.toString();
           const currentKeyStr = recordKeyToString(recordKey)?.toString();
-          if (!newLineKeyStr || !currentKeyStr) return false;
+          if (newLineKeyStr == null || currentKeyStr == null) return false;
           return newLineKeyStr === currentKeyStr;
         })();
 
@@ -282,7 +282,7 @@ const CancelEditableAction = <T,>(
           form.setFieldsValue(set({}, namePath, restoreRow));
         }
 
-        if (recordKeyStr) {
+        if (recordKeyStr != null) {
           preEditRowRefs?.current?.delete(recordKeyStr);
         }
         if (preEditRowRef) preEditRowRef.current = null;
@@ -305,6 +305,7 @@ const ForwardSaveAction = forwardRef(SaveEditableAction) as <T>(
 export function defaultActionRender<T>(
   row: T & { index?: number },
   config: ActionRenderConfig<T, NewLineConfig<T>>,
+  onSaveRef?: React.RefCallback<SaveEditableActionRef<T>>,
 ) {
   const { recordKey, newLineConfig, saveText, deleteText } = config;
   const saveRef = createRef<SaveEditableActionRef<T>>();
@@ -315,7 +316,7 @@ export function defaultActionRender<T>(
         key={'save' + recordKey}
         {...config}
         row={row}
-        ref={saveRef}
+        ref={onSaveRef ? composeRef(saveRef, onSaveRef) : saveRef}
       >
         {saveText}
       </ForwardSaveAction>

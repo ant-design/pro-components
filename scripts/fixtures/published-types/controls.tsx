@@ -1,3 +1,5 @@
+import { useFieldFetchData } from '../../../es/field/components/Select';
+import type { SearchSelectProps } from '../../../es/field/components/Select/SearchSelect';
 import React from 'react';
 import {
   BetaSchemaForm,
@@ -63,6 +65,9 @@ const schema: ProFormColumnsType<Row, 'text', string> = {
 };
 export function Controls() {
   const ref = React.useRef<ProFormInstance<SearchParams>>();
+  const selection: Pick<SearchSelectProps, 'options'> = { options };
+  useFieldFetchData({ text: '', fieldProps: { options: selection.options } });
+  useFieldFetchData({ text: '', fieldProps: { options } });
   const field = React.useContext(ProFormContext).getFieldFormatValue?.('title');
   useControlModel(
     { value: 1, onChange: (value: number) => value.toFixed() },
@@ -73,7 +78,7 @@ export function Controls() {
       {typeof field === 'string' && field.toUpperCase()}
       <ProField fieldProps={control} request={request} />
       <ProFormField proFieldProps={{ render: (_text, _props, dom) => dom }} />
-      <StepsForm<SearchParams> formRef={ref}>
+      <StepsForm<Row, SearchParams> formRef={ref}>
         <StepsForm.StepForm />
       </StepsForm>
       <ProTable<Row> columns={[column, count]} />

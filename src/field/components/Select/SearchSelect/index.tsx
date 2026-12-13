@@ -1,3 +1,4 @@
+import type { RequestOptionsType } from '../../../../utils/typing';
 import type { IndexedOption } from '../types';
 import { useControlledState } from '@rc-component/util';
 import type { SelectProps } from 'antd';
@@ -22,7 +23,7 @@ export type LabeledValue = {
 export type DefaultOptionType = NonNullable<SelectProps['options']>[number];
 
 // 支持 key, value, label，兼容 UserSearch 中只填写了 key 的情况。
-export type KeyLabel = Partial<LabeledValue> & IndexedOption;
+export type KeyLabel = Partial<LabeledValue> & RequestOptionsType;
 
 /** 用户扩展数据后的值类型 */
 export type DataValueType<T> = KeyLabel & T;
@@ -50,7 +51,7 @@ export interface SearchSelectProps<T = Record<string, unknown>> extends Omit<
   /** 指定默认选中的条目 */
   defaultValue?: KeyLabel | KeyLabel[];
 
-  options?: IndexedOption[];
+  options?: RequestOptionsType[];
 
   /**
    * 样式

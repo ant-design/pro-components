@@ -45,7 +45,7 @@ export function useRemoveRecord<RecordType>(
       }
       props.setDataSource(editableRowByKey(actionProps, 'delete'));
       const recordKeyStr = recordKeyToString(recordKey)?.toString();
-      if (recordKeyStr) {
+      if (recordKeyStr != null) {
         preEditRowRefs.current.delete(recordKeyStr);
       }
 

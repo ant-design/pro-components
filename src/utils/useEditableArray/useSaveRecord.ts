@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useRef } from 'react';
 import { useRefFunction } from '../hooks/useRefFunction';
 import { merge } from '../merge';
 import { type SaveEditableActionRef } from './actions';
@@ -26,30 +26,9 @@ export function useSaveRecord<RecordType>(
     normalizeRowDateValues: (row: RecordType) => RecordType;
   },
 ) {
-  const saveRefsMap = useRef<
-    Map<React.Key, React.RefObject<SaveEditableActionRef<RecordType>>>
-  >(new Map<React.Key, React.RefObject<SaveEditableActionRef<RecordType>>>());
-
-  useEffect(() => {
-    // saveRefsMap 的 key 在 tableName 模式下写入的是 mappedKey（indexKey）而非 realKey
-    // （见下方 `actionRender` 内 `dataSourceKeyIndexMapRef.current.get(...) || ...`），
-    // 而 editableKeys 里存的是 realKey ── 直接拿 editableKeys 反查会导致 tableName 模式
-    // 下永远命中不了，缓存只增不减，最终泄漏。
-    // 修复：把 editableKeys 双向展开（自身 + 映射后的 indexKey），都视为「仍在编辑」。
-    const aliveKeysSet = new Set<string>();
-    (editableKeys ?? []).forEach((key) => {
-      const keyStr = key?.toString();
-      if (keyStr == null) return;
-      aliveKeysSet.add(keyStr);
-      const mapped = dataSourceKeyIndexMapRef.current.get(keyStr);
-      if (mapped != null) aliveKeysSet.add(mapped.toString());
-    });
-    saveRefsMap.current.forEach((_ref, key) => {
-      if (!aliveKeysSet.has(key?.toString())) {
-        saveRefsMap.current.delete(key);
-      }
-    });
-  }, [editableKeys]);
+  const saveRefsMap = useRef(
+    new Map<React.Key, SaveEditableActionRef<RecordType>>(),
+  );
 
   /**
    * 获取保存引用
@@ -82,7 +61,7 @@ export function useSaveRecord<RecordType>(
 
       if (
         !isInEditableSet &&
-        mappedKey &&
+        mappedKey != null &&
         (needReTry ?? true) &&
         props.tableName
       ) {
@@ -90,11 +69,11 @@ export function useSaveRecord<RecordType>(
       }
 
       const saveRef = getSaveRef(recordKey);
-      if (!saveRef?.current) {
+      if (!saveRef) {
         return false;
       }
 
-      await saveRef.current.save();
+      await saveRef.save();
       return true;
     },
   );
@@ -164,7 +143,7 @@ export function useSaveRecord<RecordType>(
       // 保存时解除编辑模式，统一在这里调用一次
       await cancelEditable(recordKey);
       const recordKeyStr = recordKeyToString(recordKey)?.toString();
-      if (recordKeyStr) {
+      if (recordKeyStr != null) {
         preEditRowRefs.current.delete(recordKeyStr);
       }
       return res;

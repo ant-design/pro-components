@@ -224,3 +224,75 @@ it('tracks empty row keys and multiple active cells by business key and position
     '1:status',
   ]);
 });
+
+it('merges changes at the empty key and remembers each editing snapshot', async () => {
+  const first = { id: '', title: 'initial' };
+  const second = { id: 'b', title: 'other' };
+  const dataSource = [first, second];
+  const onValuesChange = vi.fn();
+  const onCancel = vi.fn();
+  const { result } = renderHook(() =>
+    useEditableArray<Row>({
+      type: 'multiple',
+      dataSource,
+      getRowKey: getKey,
+      onCancel,
+      onValuesChange,
+      setDataSource: vi.fn(),
+    }),
+  );
+  act(() => {
+    result.current.startEditable('');
+  });
+  act(() => {
+    result.current.startEditable('b');
+  });
+  const values = { '': { title: 'new' } };
+  result.current.onValuesChange(values, values);
+  const updated = { id: '', title: 'new' };
+  await waitFor(() =>
+    expect(onValuesChange).toHaveBeenCalledWith(updated, [updated, second]),
+  );
+  await act(async () => {
+    await result.current.cancelEditable('');
+  });
+  expect(onCancel).toHaveBeenCalledWith('', first, first, undefined);
+  expect(result.current.editableKeys).toEqual(['b']);
+});
+
+it('saves the requested business key after a named table reorders its rows', async () => {
+  const onSave = vi.fn(async () => false);
+  const a = { id: 'a', title: 'A' };
+  const b = { id: 'b', title: 'B' };
+  function Table({ rows }: { rows: Row[] }) {
+    const edit = useEditableArray<Row>({
+      type: 'multiple',
+      dataSource: rows,
+      editableKeys: ['a', 'b'],
+      getRowKey: (row, index) => (index === -1 ? row.id : String(index)),
+      tableName: 'rows',
+      onSave,
+      setDataSource: vi.fn(),
+    });
+    return (
+      <Form>
+        {rows.map((row, index) => (
+          <div key={row.id}>{edit.actionRender({ ...row, index })}</div>
+        ))}
+        <button type="button" onClick={() => edit.saveEditable('a')}>
+          Save A
+        </button>
+      </Form>
+    );
+  }
+  const view = render(<Table rows={[a, b]} />);
+  view.rerender(<Table rows={[b, a]} />);
+  fireEvent.click(view.getByText('Save A'));
+  await waitFor(() => expect(onSave).toHaveBeenCalledOnce());
+  expect(onSave.mock.calls[0]).toEqual([
+    '1',
+    expect.objectContaining(a),
+    expect.objectContaining(a),
+    undefined,
+  ]);
+});

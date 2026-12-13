@@ -42,7 +42,9 @@ const FieldTimePicker: ProFieldFC<
   const [open, setOpen] = useState<boolean>(false);
   const intl = useIntl();
   const finalFormat =
-    typeof fieldProps?.format === 'string' ? fieldProps.format : format;
+    typeof fieldProps?.format === 'string' && fieldProps.format
+      ? fieldProps.format
+      : format;
 
   if (isProFieldReadMode(mode)) {
     return FieldTimePickerRead(
@@ -121,7 +123,9 @@ const FieldTimeRangePickerComponents: ProFieldFC<
   const intl = useIntl();
   const [open, setOpen] = useState<boolean>(false);
   const finalFormat =
-    typeof fieldProps?.format === 'string' ? fieldProps.format : format;
+    typeof fieldProps?.format === 'string' && fieldProps.format
+      ? fieldProps.format
+      : format;
   const [startText, endText] = Array.isArray(text) ? text : [];
   const startTextIsNumberOrMoment =
     dayjs.isDayjs(startText) || typeof startText === 'number';

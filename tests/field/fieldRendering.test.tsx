@@ -1,3 +1,4 @@
+import FieldTimePicker from '../../src/field/components/TimePicker';
 import FieldRangePicker from '../../src/field/components/RangePicker';
 import { FieldTimeRangePicker } from '../../src/field/components/TimePicker';
 import FieldMoney from '../../src/field/components/Money';
@@ -178,4 +179,25 @@ it('passes a string to the money blur callback', () => {
   );
   fireEvent.blur(view.getByRole('spinbutton'));
   expect(onBlur).toHaveBeenCalledWith(expect.any(String));
+});
+
+it('falls back to the supplied format for empty time format overrides', () => {
+  const view = render(
+    <>
+      <FieldTimePicker
+        text="10:25"
+        mode="read"
+        format="HH:mm"
+        fieldProps={{ format: '' }}
+      />
+      <FieldTimeRangePicker
+        text={['11:30', '12:50']}
+        mode="read"
+        format="HH:mm"
+        fieldProps={{ format: '' }}
+      />
+    </>,
+  );
+  expect(view.getByText('10:25')).toBeTruthy();
+  expect(view.getByText('11:30 ~ 12:50')).toBeTruthy();
 });

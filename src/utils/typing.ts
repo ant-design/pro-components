@@ -364,7 +364,7 @@ export type RequestOptionsType<Extra extends object = object> = {
   /**
    * 选项的值，可以是一个字符串或数字类型。
    */
-  value?: string | number | boolean | null;
+  value?: string | number | boolean;
   /** 渲染的节点类型 */
   optionType?: 'optGroup' | 'option';
   /**

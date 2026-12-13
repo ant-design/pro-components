@@ -13,11 +13,11 @@ import type { ProFormInstance } from '../../src';
 describe('#8108 StepsForm formRef with request', () => {
   it('formRef is populated after step form request resolves', async () => {
     let outerRef: React.MutableRefObject<
-      ProFormInstance<{ name: string }> | undefined
+      ProFormInstance<{ name?: string }> | undefined
     >;
 
     const Demo = () => {
-      const ref = useRef<ProFormInstance<{ name: string }>>();
+      const ref = useRef<ProFormInstance<{ name?: string }>>();
       outerRef = ref;
       return (
         <StepsForm<{

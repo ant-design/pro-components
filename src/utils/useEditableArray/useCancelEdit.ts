@@ -19,11 +19,12 @@ export function useCancelEdit<RecordType extends AnyObject>(
     newLineRecordCache,
     setNewLineRecordCache,
     preEditRowRef,
+    preEditRowRefs,
     findRecordByKey,
     defaultGetRealIndex,
   }: Pick<
     EditSession<RecordType>,
-    'dataSourceKeyIndexMapRef' | 'editableKeys'
+    'dataSourceKeyIndexMapRef' | 'editableKeys' | 'preEditRowRefs'
   > & {
     setEditableRowKeys: (keys: React.Key[]) => void;
     newLineRecordCache?: NewLineConfig<RecordType>;
@@ -50,6 +51,7 @@ export function useCancelEdit<RecordType extends AnyObject>(
       editableKeys?.filter(
         (key) => key?.toString() !== relayKeyStr && key !== relayKey,
       ) ?? [];
+    preEditRowRefs.current.delete(relayKeyStr);
     setEditableRowKeys(newKeys);
   });
 
@@ -85,11 +87,18 @@ export function useCancelEdit<RecordType extends AnyObject>(
    * cancelEditable 子步骤 1：调用用户 onCancel（仅用于测试与外部 actionRef.cancel 入口；
    * UI 上点取消会走 CancelEditableAction）
    */
+  const getSnapshot = (key: RecordKey) => {
+    const id = String(recordKeyToString(key));
+    return preEditRowRefs.current.has(id)
+      ? preEditRowRefs.current.get(id)
+      : preEditRowRef.current;
+  };
+
   const tryRunOnCancel = useRefFunction(async (recordKey: RecordKey) => {
     if (!props.onCancel) return;
     const keyForFind = Array.isArray(recordKey) ? recordKey[0] : recordKey;
     const record = findRecordByKey(keyForFind);
-    const originRow = preEditRowRef.current;
+    const originRow = getSnapshot(recordKey);
     const newLineConfig = matchNewLineConfig(recordKey);
     const fallback =
       record || newLineConfig?.defaultValue || ({} as RecordType);
@@ -121,7 +130,7 @@ export function useCancelEdit<RecordType extends AnyObject>(
    * 或直接清空（非 name 模式），并重置 preEditRowRef
    */
   const tryRestoreFormFields = useRefFunction((recordKey: RecordKey) => {
-    const originRow = preEditRowRef.current;
+    const originRow = getSnapshot(recordKey);
     if (!originRow) return;
     if (!isSameRecordKey(props.getRowKey(originRow, -1), recordKey)) return;
 
@@ -210,7 +219,7 @@ export function useCancelEdit<RecordType extends AnyObject>(
       // 用映射后的 key 再试一次（避免 name 模式下用户传错维度的 key 导致取消失败）
       if (
         !isInEditableSet &&
-        mappedKey &&
+        mappedKey != null &&
         (needReTry ?? true) &&
         props.tableName
       ) {

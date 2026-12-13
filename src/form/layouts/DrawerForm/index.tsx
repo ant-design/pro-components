@@ -136,6 +136,7 @@ function DrawerForm<T = Record<string, unknown>, U = Record<string, unknown>>({
     contentRender,
     onFinishHandle,
     resetFields,
+    mergedFormRef,
     onFormMount,
   } = useOverlayForm<T>({
     propsOpen,
@@ -253,13 +254,8 @@ function DrawerForm<T = Record<string, unknown>, U = Record<string, unknown>>({
           formComponentType="DrawerForm"
           layout="vertical"
           {...rest}
-          formRef={formRef}
+          formRef={mergedFormRef}
           onInit={(_, form) => {
-            if (rest.formRef) {
-              (
-                rest.formRef as React.MutableRefObject<ProFormInstance<T>>
-              ).current = form;
-            }
             rest?.onInit?.(_, form);
             formRef.current = form;
             // #8920 通知 useOverlayForm form 已挂载，flush 缓冲的 onOpenChange

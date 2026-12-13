@@ -1,3 +1,4 @@
+import type { RequestOptionsType } from '../../../utils/typing';
 import type { GetRef, SelectProps } from 'antd';
 import { Select, Spin } from 'antd';
 import React, { useMemo } from 'react';
@@ -14,7 +15,7 @@ export type FieldSelectSearchEditProps = Parameters<
 >[0] & {
   intl: IntlType;
   loading: boolean;
-  options: IndexedOption[];
+  options: RequestOptionsType[];
   fetchData: (keyWord?: string) => void;
   resetData: () => void;
   inputRef: React.RefObject<GetRef<typeof Select>>;

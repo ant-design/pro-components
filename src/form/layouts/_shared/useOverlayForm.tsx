@@ -1,11 +1,5 @@
-import { merge, useControlledState } from '@rc-component/util';
-import React, {
-  useEffect,
-  useImperativeHandle,
-  useLayoutEffect,
-  useRef,
-  useState,
-} from 'react';
+import { merge, useComposeRef, useControlledState } from '@rc-component/util';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useRefFunction } from '../../../utils';
 import type { CommonFormProps, ProFormInstance } from '../../BaseForm';
@@ -23,7 +17,7 @@ export type UseOverlayFormOptions<T> = {
   /** 内部 formRef（由 hook 创建并管理） */
   formRef: React.MutableRefObject<ProFormInstance<T> | undefined>;
   /** 用户从外部传入的 formRef（用于 useImperativeHandle 暴露） */
-  propsFormRef?: React.Ref<unknown>;
+  propsFormRef?: CommonFormProps<T>['formRef'];
   /** 是否在关闭时销毁并重置表单 */
   destroyOnHidden?: boolean;
   /** 提交超时（毫秒），超时期间禁用取消按钮 */
@@ -61,6 +55,7 @@ export type UseOverlayFormResult<T> = {
   onFinishHandle: (values: T) => Promise<boolean | void>;
   /** 关闭时重置表单，仅在 destroyOnHidden=true 时有效 */
   resetFields: () => void;
+  mergedFormRef: CommonFormProps<T>['formRef'];
   /** form 实例挂载完成回调（传给 BaseForm onInit 中调用），用于缓冲首次 onOpenChange */
   onFormMount: (form?: ProFormInstance<T>) => void;
 };
@@ -74,7 +69,7 @@ export type UseOverlayFormResult<T> = {
  * - contentRender（formDom + portal 到 footer）
  * - onFinishHandle（submitTimeout 超时保护）
  * - trigger cloneElement
- * - useImperativeHandle 同步 propsFormRef
+ * - useComposeRef 同步 propsFormRef
  */
 export function useOverlayForm<T = Record<string, unknown>>({
   propsOpen,
@@ -201,12 +196,10 @@ export function useOverlayForm<T = Record<string, unknown>>({
     }
   });
 
-  /**
-   * 将内部 formRef 暴露给调用方传入的 propsFormRef。
-   * deps 必须是 []：formRef.current 是 mutable value，变化不会触发更新，
-   * 用它做依赖项毫无意义。
-   */
-  useImperativeHandle(propsFormRef, () => formRef.current, []);
+  // Bind the public ref to the actual form, including delayed mounts and
+  // destroyOnHidden unmounts, instead of reading a snapshot of the ref.
+  const mergedFormRef =
+    useComposeRef(formRef, propsFormRef ?? null) ?? undefined;
 
   // 保留历史行为：受控弹层初始为 open 时通知一次。只在挂载时执行，
   // 避免 trigger 已通知后，propsOpen 的 false -> true 变化再次重复通知。
@@ -303,6 +296,7 @@ export function useOverlayForm<T = Record<string, unknown>>({
     contentRender,
     onFinishHandle,
     resetFields,
+    mergedFormRef,
     onFormMount,
   };
 }

@@ -37,9 +37,9 @@ export function useValuesChange<RecordType>(
    * 构建表单字段路径
    */
   const buildFormFieldPath = useRefFunction((recordKey: string): string[] => {
-    return [props.tableName || '', recordKey]
+    return [props.tableName, recordKey]
       .flat(1)
-      .filter((key) => key || key === 0) as string[];
+      .filter((key) => key != null) as string[];
   });
 
   /**
