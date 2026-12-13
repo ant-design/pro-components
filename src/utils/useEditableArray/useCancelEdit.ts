@@ -131,14 +131,17 @@ export function useCancelEdit<RecordType extends AnyObject>(
    */
   const tryRestoreFormFields = useRefFunction((recordKey: RecordKey) => {
     const originRow = getSnapshot(recordKey);
-    if (!originRow) return;
-    if (!isSameRecordKey(props.getRowKey(originRow, -1), recordKey)) return;
 
     try {
       const form = resolveFormInstance();
       if (!form) return;
 
       if (props.tableName) {
+        if (
+          !originRow ||
+          !isSameRecordKey(props.getRowKey(originRow, -1), recordKey)
+        )
+          return;
         // name 模式：把该行字段值恢复成进入编辑前的快照
         // #fix OOM：表单字段的行路径段是 indexKey（如 '0'），而这里拿到的
         // recordKey 可能是业务 rowKey（如 '624748504'，mappedKey 重试后的方向）。
@@ -194,7 +197,7 @@ export function useCancelEdit<RecordType extends AnyObject>(
       console.warn('Failed to reset form fields in cancelEditable:', error);
     }
 
-    preEditRowRef.current = null;
+    if (originRow === preEditRowRef.current) preEditRowRef.current = null;
   });
 
   /**
@@ -237,9 +240,9 @@ export function useCancelEdit<RecordType extends AnyObject>(
       // ③ 清 newLineRecordCache
       tryClearNewLineCache(recordKey);
 
-      // ④ 还原 form 字段：注意必须在 clearEditableState 之前，
-      // 否则 editableKeys 一变更，行重渲会先于字段重置发生，残留输入框
-      if (operation === 'cancel' && isInEditableSet) {
+      // Named forms own the saved values. Unnamed tables use a temporary
+      // field store that must be cleared before the next edit.
+      if (isInEditableSet && (operation === 'cancel' || !props.tableName)) {
         tryRestoreFormFields(recordKey);
       }
 

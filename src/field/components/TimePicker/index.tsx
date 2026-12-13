@@ -1,5 +1,4 @@
-﻿import dayjs from 'dayjs';
-import React, { useState } from 'react';
+﻿import React, { useState } from 'react';
 import { useFieldIntl as useIntl } from '../../internal/useFieldIntl';
 import {
   isProFieldEditOrUpdateMode,
@@ -8,7 +7,7 @@ import {
 import type { ProFieldFC, ProFieldLightProps } from '../../types';
 import { FieldTimePickerEdit } from './FieldTimePickerEdit';
 import { FieldTimePickerLightEdit } from './FieldTimePickerLightEdit';
-import { FieldTimePickerRead } from './FieldTimePickerRead';
+import { FieldTimePickerRead, formatTime } from './FieldTimePickerRead';
 import { FieldTimeRangePickerEdit } from './FieldTimeRangePickerEdit';
 import { FieldTimeRangePickerLightEdit } from './FieldTimeRangePickerLightEdit';
 import { FieldTimeRangePickerRead } from './FieldTimeRangePickerRead';
@@ -142,25 +141,10 @@ const FieldTimeRangePickerComponents: ProFieldFC<
     fieldProps?.format,
     format,
   );
-  const [startText, endText] = Array.isArray(text) ? text : [];
-  const startTextIsNumberOrMoment =
-    dayjs.isDayjs(startText) || typeof startText === 'number';
-  const endTextIsNumberOrMoment =
-    dayjs.isDayjs(endText) || typeof endText === 'number';
-
-  const parsedStartText: string = startText
-    ? dayjs(
-        startText,
-        startTextIsNumberOrMoment ? undefined : parseFormat,
-      ).format(displayFormat)
-    : '';
-  const parsedEndText: string = endText
-    ? dayjs(endText, endTextIsNumberOrMoment ? undefined : parseFormat).format(
-        displayFormat,
-      )
-    : '';
-
   if (isProFieldReadMode(mode)) {
+    const [startText, endText] = Array.isArray(text) ? text : [];
+    const parsedStartText = formatTime(startText, parseFormat, displayFormat);
+    const parsedEndText = formatTime(endText, parseFormat, displayFormat);
     return FieldTimeRangePickerRead(
       {
         text,

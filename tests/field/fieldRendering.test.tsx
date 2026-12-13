@@ -261,3 +261,19 @@ it('parses alternate time inputs and displays the first configured format', asyn
   expect(view.getByText('08:15')).toBeTruthy();
   expect(view.getByText('11:30 ~ 14:40')).toBeTruthy();
 });
+
+it('matches the complete time input before choosing a display format', () => {
+  const format = ['HH:mm', 'HHmm'];
+  const view = render(
+    <>
+      <FieldTimePicker mode="read" text="1234" fieldProps={{ format }} />
+      <FieldTimeRangePicker
+        mode="read"
+        text={['0935', '17:30']}
+        fieldProps={{ format }}
+      />
+    </>,
+  );
+  expect(view.getByText('12:34')).toBeTruthy();
+  expect(view.getByText('09:35 ~ 17:30')).toBeTruthy();
+});

@@ -357,3 +357,51 @@ it('keeps the saved form value while cancel restores only the other row', async 
   expect(formRef.current?.getFieldValue(['rows', 0, 'title'])).toBe('new');
   expect(onCancel).toHaveBeenCalledOnce();
 });
+
+it('discards the unnamed table draft after save so re-editing uses refreshed data', async () => {
+  const formRef = React.createRef<import('antd').FormInstance>();
+  const onCancel = vi.fn();
+  const setDataSource = vi.fn();
+  function Table({ title }: { title: string }) {
+    const [form] = Form.useForm();
+    const row = { id: 'a', title };
+    const edit = useEditableArray<Row>({
+      form,
+      dataSource: [row],
+      getRowKey: getKey,
+      onCancel,
+      setDataSource,
+    });
+    return (
+      <Form form={form} ref={formRef}>
+        <button type="button" onClick={() => edit.startEditable(row.id)}>
+          Edit
+        </button>
+        {edit.isEditable(row).isEditable && (
+          <>
+            <Form.Item name={['a', 'title']} initialValue={title}>
+              <input aria-label="title" />
+            </Form.Item>
+            {edit.actionRender({ ...row, index: 0 })}
+            <button type="button" onClick={() => edit.saveEditable(row.id)}>
+              Save row
+            </button>
+          </>
+        )}
+      </Form>
+    );
+  }
+  const view = render(<Table title="old" />);
+  fireEvent.click(view.getByText('Edit'));
+  fireEvent.change(view.getByLabelText('title'), {
+    target: { value: 'draft' },
+  });
+  fireEvent.click(view.getByText('Save row'));
+  await waitFor(() => expect(view.queryByLabelText('title')).toBeNull());
+  expect(setDataSource.mock.calls[0][0][0].title).toBe('draft');
+  expect(formRef.current?.getFieldValue(['a', 'title'])).toBeUndefined();
+  expect(onCancel).not.toHaveBeenCalled();
+  view.rerender(<Table title="canonical" />);
+  fireEvent.click(view.getByText('Edit'));
+  expect(view.getByDisplayValue('canonical')).toBeTruthy();
+});
