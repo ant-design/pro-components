@@ -1,6 +1,16 @@
 # B22 答疑分诊（2026-10-02）
 
-范围：`todo.md` B22 的 25 个仍开放 issue。以下结论按当前工作区 `src/` 与 issue 讨论核对；“待复现”不等于已经排除缺陷。回复 issue 前应在提问者使用的主版本和当前主线各验证一次。
+## 核验结果（2026-12-13）
+
+本批 25 项均已关闭。23 项有维护者答复，另两项分别通过 [#9725](https://github.com/ant-design/pro-components/pull/9725) 和 [#9727](https://github.com/ant-design/pro-components/pull/9727) 落地。
+
+- [表单回归用例](../tests/form/fieldDefaults.test.tsx) 覆盖 #8903 父组件重渲染后返回上一步、#9621 异步选项回显和原值提交，以及 #8745 全局清除按钮配置和字段覆盖。
+- #8375 的重复参数回填见 [BaseForm 测试](../tests/form/base.test.tsx)，#8105 的取消编辑见 [EditableProTable 测试](../tests/table/editor-table.test.tsx)。
+- #8528 的 ProConfigProvider API 和 #8745 的配置方式见[中文文档](../site/zh-CN/docs/pro-config-provider.mdx)及[英文文档](../site/en-US/docs/pro-config-provider.mdx)。
+
+## 原分诊记录（2026-10-02）
+
+下表保留当时的复现建议和判断，待验证标记仅反映分诊时的状态。
 
 | Issue | 给提问者的可操作答复 / 验证方法 | 结论 |
 | --- | --- | --- |
@@ -29,9 +39,3 @@
 | [#9621](https://github.com/ant-design/pro-components/issues/9621) | 异步 Select 只有 `value` 而请求尚未返回对应 `{label,value}` 时，无法推断 label。初始化时同时提供该选项（`options`/`valueEnum` 或 request 首次结果），字段值保持原始 value；若要提交对象则启用 `labelInValue` 并以 `{label,value}` 初始化。测试“首次挂载、请求完成、未改动直接提交”；如果请求已含对应项仍不能回显，转 B10 修复。 | 转 B10：异步默认值待复现。 |
 | [#6680](https://github.com/ant-design/pro-components/issues/6680) | 当前表单栅格由 `GridContext`/`ColWrapper` 处理，自定义 `ProFormItem` 并不自动等同内置字段。最小解决方式是 `<Col xs={24} md={12}><ProForm.Item name="x"><CustomInput /></ProForm.Item></Col>`；检查生成 DOM 的 Col 宽度。若需通用自动布局，另开设计需求。 | 答疑。 |
 | [#8528](https://github.com/ant-design/pro-components/issues/8528) | `ProConfigProvider` 当前可配置 `token`、`valueTypeMap`、`dark`、`hashed`、`prefixCls`、`intl`、`autoClearCache`；`needDeps` 主要是组件内部使用。举例：`<ProConfigProvider token={{ colorPrimary: '#1677ff' }} valueTypeMap={{ lookup: { render: () => '...' } }}>...</ProConfigProvider>`。需补官方中英文 API 文档后回复文档链接。 | 转文档修复：缺少独立 API 文档。 |
-
-## 后续动作
-
-1. 先对转批次的 #9291、#8903、#8467、#8375、#8105、#7776、#9621 做最小复现；未复现时向提问者索要版本、锁文件和运行示例，保留开放状态。
-2. 将 #8745 纳入 B21 需求评估；#8528 补中英文文档；其余答疑在 issue 中给出对应配置和验证步骤。
-3. 只有提问者确认、或维护者核实版本与复现结论后，才关闭相应 issue。不要因本表写了“答疑”就直接关闭。
