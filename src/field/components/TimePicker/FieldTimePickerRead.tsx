@@ -16,6 +16,23 @@ type Props = Parameters<
   parseFormat: string | string[];
 };
 
+// Retry only the widths of time tokens. Keep separators and literals exact,
+// so e.g. HH:mm cannot consume a compact HHmm input.
+function unpaddedFormats(formats: string[]) {
+  const candidates = new Set(formats);
+  const originalCount = candidates.size;
+  for (const token of ['HH', 'hh', 'mm', 'ss']) {
+    for (const format of [...candidates]) {
+      candidates.add(
+        format.replace(/\[[^\]]*\]|HH|hh|mm|ss/g, (part) =>
+          part === token ? token[0] : part,
+        ),
+      );
+    }
+  }
+  return [...candidates].slice(originalCount);
+}
+
 export function formatTime(
   value: string | number | dayjs.Dayjs | null | undefined,
   parseFormat: string | string[],
@@ -27,6 +44,16 @@ export function formatTime(
     typeof value === 'string'
       ? dayjs(value, parseFormat, Array.isArray(parseFormat))
       : dayjs(value);
+  if (
+    !parsed.isValid() &&
+    typeof value === 'string' &&
+    Array.isArray(parseFormat)
+  ) {
+    for (const candidate of unpaddedFormats(parseFormat)) {
+      const retry = dayjs(value, candidate, true);
+      if (retry.isValid()) return retry.format(displayFormat);
+    }
+  }
   return parsed.format(displayFormat);
 }
 

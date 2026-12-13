@@ -277,3 +277,25 @@ it('matches the complete time input before choosing a display format', () => {
   expect(view.getByText('12:34')).toBeTruthy();
   expect(view.getByText('09:35 ~ 17:30')).toBeTruthy();
 });
+
+it('accepts unpadded time segments only after trying every exact format', () => {
+  const format = ['HH:mm', 'HH:mm:ss', 'HHmm'];
+  const view = render(
+    <>
+      <FieldTimePicker mode="read" text="9:35" fieldProps={{ format }} />
+      <FieldTimeRangePicker
+        mode="read"
+        text={['9:05:07', '17:5']}
+        fieldProps={{ format }}
+      />
+      <FieldTimeRangePicker
+        mode="read"
+        text={['1234', '00:00']}
+        fieldProps={{ format }}
+      />
+    </>,
+  );
+  expect(view.getByText('09:35')).toBeTruthy();
+  expect(view.getByText('09:05 ~ 17:05')).toBeTruthy();
+  expect(view.getByText('12:34 ~ 00:00')).toBeTruthy();
+});
