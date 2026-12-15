@@ -40,6 +40,8 @@
 $ pnpm install @ant-design/pro-components
 ```
 
+通过 [Pro Components MCP Server](./mcp/README.md)，AI 开发工具可以离线查询组件 API、文档和示例源码。
+
 <br/>
 
 ## ✨ 特性

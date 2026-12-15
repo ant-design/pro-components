@@ -14,7 +14,7 @@ vi.mock('antd', async (importOriginal) => {
     Cascader: ReactModule.forwardRef<unknown, Record<string, unknown>>(
       (props, _ref) => {
         state.props = props;
-        return ReactModule.createElement('div', { 'data-testid': 'cascader' });
+        return <actual.Cascader {...props} />;
       },
     ),
   };
@@ -52,16 +52,21 @@ afterEach(() => {
 
 describe('FieldCascader antd 6 suffix API', () => {
   editComponents.forEach(([name, Component]) => {
-    it(`${name} uses suffix and never passes deprecated suffixIcon`, () => {
-      const { rerender } = render(<Component {...createProps(false)} />);
+    it(`${name} shows the loading icon without passing deprecated suffixIcon`, () => {
+      const { container, rerender } = render(
+        <Component {...createProps(false)} />,
+      );
 
       expect(state.props).not.toHaveProperty('suffixIcon');
-      expect(state.props.suffix).toBeUndefined();
+      expect(container.querySelector('.anticon-loading')).toBeNull();
 
       rerender(<Component {...createProps(true)} />);
 
       expect(state.props).not.toHaveProperty('suffixIcon');
-      expect(state.props.suffix).toBeTruthy();
+      expect(container.querySelector('.anticon-loading')).toBeTruthy();
+
+      rerender(<Component {...createProps(false)} />);
+      expect(container.querySelector('.anticon-loading')).toBeNull();
     });
   });
 });

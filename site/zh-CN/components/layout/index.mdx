@@ -12,9 +12,9 @@ ProLayout 可以提供一个标准又不失灵活的中后台标准布局，同�
 
 页面中需要承载内容时，可以使用 ProLayout 来减少布局成本。
 
-## Issue 回归场景
+## 导航主题
 
-```tsx file="<root>/demos/layout/nav-theme.tsx" title="导航主题：ProLayout.navTheme" preview
+```tsx file="<root>/demos/layout/nav-theme.tsx" title="导航主题：ProLayout.navTheme" preview="iframe-follow" height="550"
 ```
 
 ## API
@@ -39,6 +39,7 @@ ProLayout 可以提供一个标准又不失灵活的中后台标准布局，同�
 | onTopMixMenuHeaderClick    | mix 模式下顶部栏的头部点击事件                                                                                                                                  | `(e: React.MouseEvent<HTMLDivElement>) => void`                                                                                                | -                                        | -    |
 | contentStyle               | layout 的内容区 style                                                                                                                                           | `CSSProperties`                                                                                                                                | -                                        | -    |
 | layout                     | layout 的菜单模式，side：右侧导航，top：顶部导航                                                                                                                | `'side'` \| `'top'` \| `'mix'`                                                                                                                 | `'side'`                                 | -    |
+| navTheme                   | 导航主题                                                                                                                                           | `'light'` \| `'realDark'`                                                                                                                      | `'light'`                                | -    |
 | contentWidth               | layout 的内容模式，Fluid：自适应，Fixed：定宽 1200px                                                                                                            | `'Fluid'` \| `'Fixed'`                                                                                                                         | `'Fluid'`                                | -    |
 | actionRef                  | layout 的常见操作，比如刷新菜单                                                                                                                                 | `React.MutableRefObject<{reload: () => void} \| undefined>`                                                                                    | -                                        | -    |
 | fixedHeader                | 是否固定 header 到顶部                                                                                                                                          | `boolean`                                                                                                                                      | `false`                                  | -    |

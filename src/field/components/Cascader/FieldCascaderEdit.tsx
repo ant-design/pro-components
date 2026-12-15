@@ -1,5 +1,4 @@
-﻿import { LoadingOutlined } from '@ant-design/icons';
-import type { CascaderProps, GetRef } from 'antd';
+﻿import type { CascaderProps, GetRef } from 'antd';
 import { Cascader } from 'antd';
 import { clsx } from 'clsx';
 import React from 'react';
@@ -41,7 +40,7 @@ export function FieldCascaderEdit(props: Props): React.JSX.Element {
     <Cascader
       ref={cascaderRef}
       open={open}
-      suffix={loading ? <LoadingOutlined /> : undefined}
+      loading={loading}
       placeholder={
         placeholder || intl.getMessage('tableForm.selectPlaceholder', '请选择')
       }

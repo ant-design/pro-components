@@ -21,3 +21,20 @@ describe('documentation links', () => {
     expect(docs).toContain('/en-US/components/schema-form#valueenum');
   });
 });
+
+describe('ProLayout documentation (#9787)', () => {
+  it.each(['zh-CN', 'en-US'])(
+    'isolates the %s navigation demo from the API table',
+    (locale) => {
+      const doc = fs.readFileSync(
+        path.join(root, 'site', locale, 'components/layout/index.mdx'),
+        'utf8',
+      );
+      const demo = doc
+        .split('\n')
+        .find((line) => line.includes('demos/layout/nav-theme.tsx'));
+      expect(demo).toContain('preview="iframe-follow"');
+      expect(doc).toMatch(/^\| navTheme +\|.*realDark/m);
+    },
+  );
+});
