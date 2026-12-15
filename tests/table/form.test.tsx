@@ -40,7 +40,8 @@ describe('BasicTable Search', () => {
       />,
     );
 
-    const input = container.querySelector<HTMLInputElement>('input[id$="_pid"]');
+    const input =
+      container.querySelector<HTMLInputElement>('input[id$="_pid"]');
     expect(input).toBeTruthy();
 
     fireEvent.change(input!, { target: { value: '10001' } });
@@ -204,7 +205,6 @@ describe('BasicTable Search', () => {
     const ref = React.createRef<FormInstance | undefined>();
     const { container } = render(
       <ProTable
-        // @ts-ignore
         formRef={ref}
         type="form"
         size="small"
@@ -254,7 +254,7 @@ describe('BasicTable Search', () => {
     const { container } = render(
       <ProTable
         type="form"
-        // @ts-ignore
+
         formRef={ref}
         size="small"
         columns={[
@@ -271,7 +271,11 @@ describe('BasicTable Search', () => {
             dataIndex: 'status',
             dependencies: ['name'],
             fieldProps: (form) => {
-              if (form.getFieldValue?.('name') === 'closed') {
+              if (
+                (
+                  form as import('antd').FormInstance<{ name: string }>
+                ).getFieldValue?.('name') === 'closed'
+              ) {
                 return {
                   disabled: true,
                   id: 'status',
@@ -282,7 +286,11 @@ describe('BasicTable Search', () => {
               };
             },
             formItemProps: (form) => {
-              if (form.getFieldValue?.('name') === 'closed') {
+              if (
+                (
+                  form as import('antd').FormInstance<{ name: string }>
+                ).getFieldValue?.('name') === 'closed'
+              ) {
                 return {
                   noStyle: true,
                 };
@@ -318,7 +326,7 @@ describe('BasicTable Search', () => {
     render(
       <ProTable
         type="form"
-        // @ts-ignore
+
         formRef={ref}
         size="small"
         form={{

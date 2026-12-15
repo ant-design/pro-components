@@ -24,17 +24,16 @@ const useLazyKVMap = <RecordType extends AnyObject = AnyObject>(
       ) {
         records.forEach((record, index) => {
           const rowKey = getRowKey(record, index);
-          kv.set(rowKey, record);
+          // Positional keys restart in each subtree. Keep the root row when
+          // its first child has the same key in a named editable table.
+          if (records === data || !kv.has(rowKey)) kv.set(rowKey, record);
 
           if (
             record &&
             typeof record === 'object' &&
             childrenColumnName in record
           ) {
-            dig(
-              ((record as any)[childrenColumnName] || []) as RecordType[],
-              kv,
-            );
+            dig((record[childrenColumnName] || []) as RecordType[], kv);
           }
         });
       }

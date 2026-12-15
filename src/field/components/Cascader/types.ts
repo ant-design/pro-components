@@ -6,4 +6,6 @@ export type GroupProps = {
   radioType?: 'button' | 'radio';
   placeholder?: string;
   variant?: 'outlined' | 'borderless' | 'filled';
-} & FieldSelectProps;
+} & FieldSelectProps<
+  import('antd').CascaderProps & { fieldNames?: { options?: string } }
+>;

@@ -6,7 +6,7 @@ import { resolveEditingPayloadForRowEditableOnChange } from '../../utils';
 import type { EditableProTableProps } from './index';
 
 export function useEditableKeysChange<
-  DataType extends Record<string, any>,
+  DataType extends object,
   Params extends ParamsType,
   ValueType,
 >(

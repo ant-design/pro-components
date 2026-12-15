@@ -30,7 +30,7 @@ export function FieldPasswordRead(props: Props, ref: React.Ref<unknown>) {
     );
   }
   if (render) {
-    return render(text, { mode, ...fieldProps }, dom);
+    return render(text, { ...fieldProps, mode }, dom);
   }
   return dom;
 }

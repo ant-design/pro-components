@@ -29,7 +29,7 @@ const columns: ProColumns<TableListItem>[] = [
   },
   {
     title: 'User Last Name',
-    dataIndex: 'surname',
+    dataIndex: 'lastName',
   },
   {
     title: 'ID',
@@ -41,7 +41,7 @@ const Demo = () => {
   return (
     <ProTable<TableListItem>
       columns={columns}
-      request={() => Promise.resolve(tableListDataSource)}
+      request={() => Promise.resolve({ data: tableListDataSource })}
       options={{
         search: true,
         setting: {

@@ -3,7 +3,9 @@ import { ProForm, useControlModel } from '@ant-design/pro-components';
 import { Checkbox, Input } from 'antd';
 import { useState } from 'react';
 
-const ReviewEditor: FormControlFC<object> = (props) => {
+const ReviewEditor: FormControlFC<{
+  value?: { approved: boolean; note: string };
+}> = (props) => {
   const model = useControlModel(props, [
     { name: 'approved', valuePropName: 'checked' },
     { name: 'note' },

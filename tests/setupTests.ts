@@ -19,9 +19,6 @@ vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
 vi.stubGlobal('ANT_DESIGN_PRO_ONLY_DO_NOT_USE_IN_YOUR_PRODUCTION', true);
 vi.stubEnv('TZ', 'UTC');
 
-//@ts-ignore
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
-
 vi.mock('antd', async (importActual) => {
   const antd = await importActual<typeof import('antd')>();
   antd.theme.defaultConfig.hashed = false;
@@ -59,14 +56,14 @@ Object.defineProperty(globalThis, 'open', {
 if (!globalThis.crypto) {
   Object.defineProperty(globalThis, 'crypto', {
     value: {
-      getRandomValues: (arr: any[]) => crypto.randomBytes(arr.length),
+      getRandomValues: (arr: unknown[]) => crypto.randomBytes(arr.length),
     },
   });
 }
 
 // browserMocks.js
 export const localStorageMock = (() => {
-  let store: any = {
+  let store: Record<string, string | null> = {
     umi_locale: 'zh-CN',
   };
 
@@ -81,7 +78,7 @@ export const localStorageMock = (() => {
       store[key] = null;
     },
     clear() {
-      store = {} as Record<string, any>;
+      store = {};
     },
   };
 })();
@@ -96,20 +93,22 @@ MockDate.set(1479828164000);
 
 Math.random = () => 0.8404419276253765;
 
-// @ts-ignore-next-line
-globalThis.Worker = class {
-  constructor(stringUrl: string) {
-    // @ts-ignore-next-line
-    this.url = stringUrl;
-    // @ts-ignore-next-line
-    this.onmessage = () => {};
-  }
+vi.stubGlobal(
+  'Worker',
+  class {
+    url: string;
+    onmessage: (msg: string) => void;
+    constructor(stringUrl: string) {
+      this.url = stringUrl;
 
-  postMessage(msg: string) {
-    // @ts-ignore-next-line
-    this.onmessage(msg);
-  }
-};
+      this.onmessage = () => {};
+    }
+
+    postMessage(msg: string) {
+      this.onmessage(msg);
+    }
+  },
+);
 
 if (process.env.TEST_LOG === 'none') {
   console.error = () => {};
@@ -119,13 +118,13 @@ if (process.env.TEST_LOG === 'none') {
 
 // 重写 console.error 来过滤 act() 警告
 const originalError = console.error;
-console.error = (...args: any[]) => {
+console.error = (...args: unknown[]) => {
   if (
     (typeof args[0] === 'string' &&
       (args[0].includes('was not wrapped in act') ||
         args[0].includes('inside a test was not wrapped in act') ||
         args[0].includes('Warning: An update to'))) ||
-    args?.[0]?.includes?.('act(...)')
+    (typeof args[0] === 'string' && args[0].includes('act(...)'))
   ) {
     return;
   }
@@ -137,5 +136,5 @@ const { getComputedStyle } = globalThis;
 globalThis.getComputedStyle = (elt) => getComputedStyle(elt);
 
 // with jest-canvas-mock
-(globalThis as any).jest = vi;
+Object.assign(globalThis, { jest: vi });
 await import('jest-canvas-mock');

@@ -272,11 +272,13 @@ const SiderMenu: React.FC<SiderMenuProps & PrivateSiderMenuProps> = (props) => {
     [baseClassName, hashId, menuContentRender, onOpenChange, props],
   );
 
-  const linksMenuItems: any[] = (links || []).map((node, index) => ({
-    className: `${baseClassName}-link`,
-    label: node,
-    key: index,
-  }));
+  const linksMenuItems: import('antd').MenuProps['items'] = (links || []).map(
+    (node, index) => ({
+      className: `${baseClassName}-link`,
+      label: node,
+      key: index,
+    }),
+  );
 
   const menuRenderDom = useMemo(() => {
     return menuContentRender ? menuContentRender(props, menuDom) : menuDom;
@@ -499,7 +501,9 @@ const SiderMenu: React.FC<SiderMenuProps & PrivateSiderMenuProps> = (props) => {
               height: '100%',
               width: '100%',
               opacity: hideMenuWhenCollapsedClassName ? 0 : 1,
-              pointerEvents: hideMenuWhenCollapsedClassName ? 'none' : undefined,
+              pointerEvents: hideMenuWhenCollapsedClassName
+                ? 'none'
+                : undefined,
             }}
           >
             {menuDomItems}

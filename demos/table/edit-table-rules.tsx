@@ -16,9 +16,9 @@ const defaultData: DataSourceType[] = [];
 
 const Demo = () => {
   const [editableKeys, setEditableRowKeys] = useState<React.Key[]>(() => []);
-  const formRef = useRef<ProFormInstance<any>>();
+  const formRef = useRef<ProFormInstance<{ table: DataSourceType[] }>>();
   const actionRef = useRef<ActionType>();
-  const editableFormRef = useRef<EditableFormInstance>();
+  const editableFormRef = useRef<EditableFormInstance<DataSourceType>>();
   const columns: ProColumns<DataSourceType>[] = [
     {
       title: '关联题库',

@@ -15,7 +15,9 @@ export default () => (
     search={{ labelWidth: 'auto' }}
     pagination={false}
     request={async ({ owner }) => {
-      const data = tasks.filter((task) => !owner || task.owner.includes(owner));
+      const data = tasks.filter(
+        (task) => !owner || task.owner.includes(String(owner)),
+      );
       return { data, total: data.length, success: true };
     }}
     columns={[

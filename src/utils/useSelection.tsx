@@ -11,7 +11,7 @@ type UseSelectionConfig<RecordType> = {
   pageData: RecordType[];
   expandType?: 'row' | 'nest';
   childrenColumnName?: string;
-  locale?: any;
+  locale?: unknown;
 };
 
 /**
@@ -20,7 +20,7 @@ type UseSelectionConfig<RecordType> = {
  */
 type GetCheckboxProps<RecordType> = (
   record: RecordType,
-) => Record<string, any> | undefined;
+) => Record<string, unknown> | undefined;
 
 /**
  * antd v6 的 Checkbox / Radio onChange 事件结构一致：target.checked 表示选中状态。
@@ -33,9 +33,9 @@ function useSelection<RecordType>(
   config: UseSelectionConfig<RecordType>,
   rowSelection?: TableRowSelection<RecordType>,
 ): readonly [
-  (columns?: any[]) => Array<{
+  (columns?: unknown[]) => Array<{
     render: (
-      text: any,
+      text: unknown,
       record: RecordType,
       index: number,
     ) => React.ReactElement;
@@ -66,7 +66,7 @@ function useSelection<RecordType>(
    * 用于透传 disabled / aria-label 等行级配置，行为与 antd Table 保持一致。
    */
   const getRecordCheckboxProps = React.useCallback(
-    (record: RecordType): Record<string, any> => {
+    (record: RecordType): Record<string, unknown> => {
       const getCheckboxProps = rowSelection?.getCheckboxProps as
         GetCheckboxProps<RecordType> | undefined;
       if (!getCheckboxProps) return {};
@@ -99,12 +99,13 @@ function useSelection<RecordType>(
         if (rowSelection?.type === 'radio') {
           const nextKeys = [key];
           const selectedRows = [record];
-          rowSelection?.onChange?.(nextKeys, selectedRows, {
-            type: 'single',
+          const info = {
+            type: 'single' as const,
             selectedRows,
             selectedRowKeys: nextKeys,
-          } as any);
-          rowSelection?.onSelect?.(record, checked, selectedRows, {} as any);
+          };
+          rowSelection?.onChange?.(nextKeys, selectedRows, info);
+          rowSelection?.onSelect?.(record, checked, selectedRows, {} as Event);
           if (!controlledKeys) {
             return nextKeys;
           }
@@ -124,12 +125,13 @@ function useSelection<RecordType>(
         const selectedRows = nextKeys
           .map((selectedKey) => getRecordByKey(selectedKey))
           .filter((item): item is RecordType => item !== undefined);
-        rowSelection?.onChange?.(nextKeys, selectedRows, {
-          type: 'multiple',
+        const info = {
+          type: 'multiple' as const,
           selectedRows,
           selectedRowKeys: nextKeys,
-        } as any);
-        rowSelection?.onSelect?.(record, checked, selectedRows, {} as any);
+        };
+        rowSelection?.onChange?.(nextKeys, selectedRows, info);
+        rowSelection?.onSelect?.(record, checked, selectedRows, {} as Event);
 
         if (!controlledKeys) {
           return nextKeys;
@@ -141,24 +143,26 @@ function useSelection<RecordType>(
   );
 
   const selectItemRender = React.useCallback(
-    (columns?: any[]) => {
+    (columns?: unknown[]) => {
       void columns;
       if (!rowSelection) {
         return [];
       }
       return [
         {
-          render: (_text: any, record: RecordType, index: number) => {
+          render: (_text: unknown, record: RecordType, index: number) => {
             const key = getRowKey(record, index);
             const checked = selectedKeySet.has(key);
             // #9779: 透传 getCheckboxProps 返回的行级属性（disabled / aria-label 等）
             const checkboxProps = getRecordCheckboxProps(record);
             const onCheckboxClick = (e: React.MouseEvent<HTMLElement>) => {
-              checkboxProps.onClick?.(e);
+              if (typeof checkboxProps.onClick === 'function')
+                checkboxProps.onClick(e);
             };
             const onCheckboxChange = (e: SelectionChangeEvent) => {
               toggleKey(key, record, e.target.checked);
-              checkboxProps.onChange?.(e);
+              if (typeof checkboxProps.onChange === 'function')
+                checkboxProps.onChange(e);
             };
             if (rowSelection?.type === 'radio') {
               return (

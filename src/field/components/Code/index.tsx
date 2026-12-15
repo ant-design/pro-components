@@ -12,10 +12,13 @@ import { languageFormat } from './utils';
 /**
  * 代码片段组件 这个组件为了显示简单的配置，复杂的请使用更加重型的组件
  */
-const FieldCode: ProFieldFC<{
-  text: string;
-  language?: 'json' | 'text';
-}> = ({ text, mode, language = 'text', ...rest }, ref) => {
+const FieldCode: ProFieldFC<
+  {
+    text: string;
+    language?: 'json' | 'text';
+  },
+  import('antd/es/input').TextAreaProps
+> = ({ text, mode, language = 'text', ...rest }, ref) => {
   const code = languageFormat(text, language) as string;
   const { token } = proTheme.useToken();
   if (isProFieldReadMode(mode)) {

@@ -1,27 +1,31 @@
 import { omit } from '@rc-component/util';
 import type { TablePaginationConfig } from 'antd';
 import React, { memo, useMemo } from 'react';
-import { isDeepEqualReact, omitUndefined, useRefFunction } from '../../../utils';
+import {
+  isDeepEqualReact,
+  omitUndefined,
+  useRefFunction,
+} from '../../../utils';
 import type { ActionType, ProTableProps } from '../../typing';
 import { getCardBordered } from '../../utils/index';
 import FormRender from './FormRender';
 
 type BaseFormProps<T, U> = {
   pagination?: TablePaginationConfig | false;
-  beforeSearchSubmit?: (params: Partial<U>) => any;
+  beforeSearchSubmit?: ProTableProps<T, U>['beforeSearchSubmit'];
   action: React.MutableRefObject<ActionType | undefined>;
   onSubmit?: (params: U) => void;
   onReset?: () => void;
   loading: boolean;
   onFormSearchSubmit: (params: U) => void;
-  columns: ProTableProps<T, U, any>['columns'];
-  dateFormatter: ProTableProps<T, U, any>['dateFormatter'];
-  formRef: ProTableProps<T, U, any>['formRef'];
-  type: ProTableProps<T, U, any>['type'];
-  cardBordered: ProTableProps<T, U, any>['cardBordered'];
-  form: ProTableProps<T, U, any>['form'];
-  search: ProTableProps<T, U, any>['search'];
-  manualRequest: ProTableProps<T, U, any>['manualRequest'];
+  columns: ProTableProps<T, U, unknown>['columns'];
+  dateFormatter: ProTableProps<T, U, unknown>['dateFormatter'];
+  formRef: ProTableProps<T, U, unknown>['formRef'];
+  type: ProTableProps<T, U, unknown>['type'];
+  cardBordered: ProTableProps<T, U, unknown>['cardBordered'];
+  form: ProTableProps<T, U, unknown>['form'];
+  search: ProTableProps<T, U, unknown>['search'];
+  manualRequest: ProTableProps<T, U, unknown>['manualRequest'];
 };
 
 /** 查询表单相关的配置 */
@@ -61,7 +65,7 @@ const FormSearch = <T, U>(props: BaseFormProps<T, U> & { ghost?: boolean }) => {
     const runSubmit = () => {
       const submitParams = { ...value, _timestamp: Date.now(), ...pageInfo };
       const omitParams = omit(
-        beforeSearchSubmit(submitParams),
+        beforeSearchSubmit(submitParams) as Record<string, unknown>,
         Object.keys(pageInfo!),
       ) as U;
       onFormSearchSubmit(omitParams);
@@ -75,7 +79,10 @@ const FormSearch = <T, U>(props: BaseFormProps<T, U> & { ghost?: boolean }) => {
 
     if (form?.ignoreRules === false && firstLoad) {
       // 首次提交时需要先通过校验再执行
-      formRef?.current?.validateFields().then(runSubmit).catch(() => {});
+      formRef?.current
+        ?.validateFields()
+        .then(runSubmit)
+        .catch(() => {});
       return;
     }
     runSubmit();
@@ -85,7 +92,10 @@ const FormSearch = <T, U>(props: BaseFormProps<T, U> & { ghost?: boolean }) => {
   const onResetHandler = useRefFunction((value: Partial<U>) => {
     const resetLogic = () => {
       const omitParams = omit(
-        beforeSearchSubmit({ ...value, ...pageInfo }),
+        beforeSearchSubmit({ ...value, ...pageInfo }) as Record<
+          string,
+          unknown
+        >,
         Object.keys(pageInfo!),
       ) as U;
       onFormSearchSubmit(omitParams);
@@ -97,7 +107,10 @@ const FormSearch = <T, U>(props: BaseFormProps<T, U> & { ghost?: boolean }) => {
     };
 
     if (form?.ignoreRules === false) {
-      formRef?.current?.validateFields().then(resetLogic).catch(() => {});
+      formRef?.current
+        ?.validateFields()
+        .then(resetLogic)
+        .catch(() => {});
       return;
     }
     resetLogic();

@@ -1,5 +1,9 @@
 import React from 'react';
-import type { ExtendsProps, ProFormFieldItemProps, ProFormItemCreateConfig } from '../../typing';
+import type {
+  ExtendsProps,
+  ProFormFieldItemProps,
+  ProFormItemCreateConfig,
+} from '../../typing';
 import {
   type ProFormFieldShellFunctionProps,
   useProFormFieldShell,
@@ -7,15 +11,15 @@ import {
 
 export const TYPE = Symbol('ProFormComponent');
 
-type ProFormFieldDependencyModule = typeof import('./proFormFieldDependencyBranch');
+type ProFormFieldDependencyModule =
+  typeof import('./proFormFieldDependencyBranch');
 
 let dependencyModule: ProFormFieldDependencyModule | undefined;
-const dependencyLoadPromise: Promise<ProFormFieldDependencyModule> = import(
-  './proFormFieldDependencyBranch',
-).then((module) => {
-  dependencyModule = module;
-  return module;
-});
+const dependencyLoadPromise: Promise<ProFormFieldDependencyModule> =
+  import('./proFormFieldDependencyBranch').then((module) => {
+    dependencyModule = module;
+    return module;
+  });
 
 function useProFormFieldDependencyModule() {
   const [module, setModule] = React.useState(dependencyModule);
@@ -37,7 +41,7 @@ function useProFormFieldDependencyModule() {
 }
 
 type ProFormComponent<P, Extends> = React.ForwardRefExoticComponent<
-  React.PropsWithoutRef<P & Extends> & React.RefAttributes<any>
+  React.PropsWithoutRef<P & Extends> & React.RefAttributes<unknown>
 >;
 
 /**
@@ -45,14 +49,16 @@ type ProFormComponent<P, Extends> = React.ForwardRefExoticComponent<
  *
  * @see useProFormFieldShell 壳层合并逻辑
  */
-export function createProFormField<P extends ProFormFieldItemProps = any>(
+export function createProFormField<
+  P extends ProFormFieldItemProps<object> = ProFormFieldItemProps,
+>(
   Field: React.ComponentType<P> | React.ForwardRefExoticComponent<P>,
   config?: ProFormItemCreateConfig,
 ): ProFormComponent<P, ExtendsProps & ProFormFieldShellFunctionProps> {
   Field.displayName = 'ProFormComponent';
 
   const FieldWithContext = React.forwardRef<
-    any,
+    unknown,
     P & ExtendsProps & ProFormFieldShellFunctionProps
   >((props, forwardedRef) =>
     useProFormFieldShell(
@@ -64,7 +70,7 @@ export function createProFormField<P extends ProFormFieldItemProps = any>(
   FieldWithContext.displayName = 'ProFormComponent';
 
   const DependencyWrapper = React.forwardRef<
-    any,
+    unknown,
     P &
       ExtendsProps &
       ProFormFieldShellFunctionProps & {

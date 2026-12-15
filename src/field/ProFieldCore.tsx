@@ -42,13 +42,13 @@ export function isProFieldDualRender(
 export function createProField(
   render: ProFieldRenderText | ProFieldDualRender,
 ): React.ForwardRefExoticComponent<
-  ProFieldPropsType & React.RefAttributes<any>
+  ProFieldPropsType & React.RefAttributes<unknown>
 > {
   const renderRead = isProFieldDualRender(render) ? render.renderRead : render;
   const renderEdit = isProFieldDualRender(render) ? render.renderEdit : render;
 
   const ProFieldComponent: React.ForwardRefRenderFunction<
-    any,
+    unknown,
     ProFieldPropsType
   > = (
     {
@@ -70,32 +70,43 @@ export function createProField(
   ) => {
     const context = useContext(ProConfigContext);
 
-    const onChangeCallBack = useRefFunction((...restParams: any[]) => {
-      restFieldProps?.onChange?.(...restParams);
+    const onChangeCallBack = useRefFunction((...restParams: unknown[]) => {
+      if (
+        restFieldProps &&
+        'onChange' in restFieldProps &&
+        typeof restFieldProps.onChange === 'function'
+      )
+        restFieldProps.onChange(...restParams);
       onChange?.(...restParams);
     });
 
-    const onBlurCallBack = useRefFunction((...restParams: any[]) => {
-      restFieldProps?.onBlur?.(...restParams);
+    const onBlurCallBack = useRefFunction((...restParams: unknown[]) => {
+      if (
+        restFieldProps &&
+        'onBlur' in restFieldProps &&
+        typeof restFieldProps.onBlur === 'function'
+      )
+        restFieldProps.onBlur(...restParams);
       injectedOnBlur?.(...restParams);
     });
 
-    const fieldProps: any = useDeepCompareMemo(() => {
-      return (
-        (value !== undefined || restFieldProps || injectedOnBlur) && {
-          value,
-          ...omitUndefined(restFieldProps),
-          onChange: onChangeCallBack,
-          ...(injectedOnBlur ? { onBlur: onBlurCallBack } : {}),
-        }
-      );
-    }, [
-      value,
-      restFieldProps,
-      onChangeCallBack,
-      onBlurCallBack,
-      injectedOnBlur,
-    ]);
+    const fieldProps: ProFieldRenderProps['fieldProps'] =
+      useDeepCompareMemo(() => {
+        return value !== undefined || restFieldProps || injectedOnBlur
+          ? {
+              value,
+              ...omitUndefined(restFieldProps ?? {}),
+              onChange: onChangeCallBack,
+              ...(injectedOnBlur ? { onBlur: onBlurCallBack } : {}),
+            }
+          : undefined;
+      }, [
+        value,
+        restFieldProps,
+        onChangeCallBack,
+        onBlurCallBack,
+        injectedOnBlur,
+      ]);
 
     const customValueType = Object.keys(context.valueTypeMap || {}).includes(
       String(valueType),
@@ -118,7 +129,7 @@ export function createProField(
         : renderRead;
 
     const renderedDom = renderFn(
-      dataValue,
+      dataValue as import('../utils').ProFieldTextType,
       valueType || 'text',
       omitUndefined({
         ref,
@@ -130,7 +141,7 @@ export function createProField(
         mode: effectiveMode,
         formItemRender: formItemRender
           ? (
-              curText: any,
+              curText: unknown,
               props: ProFieldFCRenderProps,
               dom: React.JSX.Element,
             ) => {
@@ -139,7 +150,7 @@ export function createProField(
               if (React.isValidElement(newDom)) {
                 return React.cloneElement(newDom, {
                   ...fieldProps,
-                  ...((newDom.props as any) || {}),
+                  ...(newDom.props || {}),
                 });
               }
               return newDom;

@@ -16,7 +16,10 @@ export type { FieldDigitProps, FieldSecondProps };
 /**
  * 格式化秒
  */
-const Second: ProFieldFC<FieldSecondProps> = (props, ref) => {
+const Second: ProFieldFC<
+  FieldSecondProps,
+  import('antd').InputNumberProps<string | number>
+> = (props, ref) => {
   const intl = useIntl();
   const placeholderValue =
     props.placeholder ||

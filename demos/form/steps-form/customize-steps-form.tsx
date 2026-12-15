@@ -19,7 +19,7 @@ export default () => {
                 返回上一步
               </Button>
             ),
-            <Button key="next" type="primary" onClick={onSubmit}>
+            <Button key="next" type="primary" onClick={() => onSubmit?.()}>
               {step === 0
                 ? '填写负责人'
                 : step === 1

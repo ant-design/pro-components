@@ -15,10 +15,13 @@ export { getProgressStatus };
 /**
  * 进度条组件
  */
-const FieldProgress: ProFieldFC<{
-  text: number | string;
-  placeholder?: string;
-}> = (props, ref) => {
+const FieldProgress: ProFieldFC<
+  {
+    text: number | string;
+    placeholder?: string;
+  },
+  import('antd').ProgressProps | import('antd').InputNumberProps<number>
+> = (props, ref) => {
   const intl = useIntl();
   const { text, mode, placeholder } = props;
   const placeholderValue =

@@ -55,7 +55,7 @@ describe('EditableProTable dynamic formItemProps rules (#9184)', () => {
               title: '描述',
               dataIndex: 'decs',
               formItemProps: (_form, config) => {
-                const entry = (config as any)?.entry as Row | undefined;
+                const entry = (config as { entry?: Row })?.entry;
                 seenEntries.push(entry?.state);
                 return {
                   rules:

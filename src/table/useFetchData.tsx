@@ -7,11 +7,7 @@ import {
   usePrevious,
   useRefFunction,
 } from '../utils';
-import type {
-  RequestData,
-  UseFetchDataAction,
-  UseFetchProps,
-} from './typing';
+import type { RequestData, UseFetchDataAction, UseFetchProps } from './typing';
 import { postDataPipeline } from './utils/index';
 import { usePageInfo } from './utils/usePageInfo';
 
@@ -25,23 +21,23 @@ const MIN_POLLING_INTERVAL_MS = 2000;
 /**
  * useFetchData hook 用来获取数据并控制数据的状态和分页
  * @template T
- * @param {(undefined | ((params?: { pageSize: number; current?: number; nextToken?: string }) => Promise<DataSource>))} getData - 获取数据的函数，参数为分页参数，
+ * @param {(undefined | ((params?: { pageSize: number; current?: number; nextToken?: string }) => Promise<Partial<RequestData<DataSource>>>))} getData - 获取数据的函数，参数为分页参数，
  * 返回一个 Promise 类型的 T 类型的数据
- * @param {(undefined | any[])} defaultData - 默认的数据
+ * @param {(undefined | unknown[])} defaultData - 默认的数据
  * @param {UseFetchProps} options - 配置项，包括了默认的分页参数、格式化数据的函数等
  * @returns {UseFetchDataAction} 返回一个对象，包含当前的数据列表、loading 状态、error、以及可控制的分页参数等
  */
-const useFetchData = <DataSource extends RequestData<any>>(
+const useFetchData = <DataSource,>(
   getData:
     | undefined
     | ((params?: {
         pageSize?: number;
         current?: number;
         nextToken?: string;
-      }) => Promise<DataSource>),
-  defaultData: any[] | undefined,
-  options: UseFetchProps,
-): UseFetchDataAction => {
+      }) => Promise<Partial<RequestData<DataSource>>>),
+  defaultData: DataSource[] | undefined,
+  options: UseFetchProps<DataSource>,
+): UseFetchDataAction<DataSource> => {
   const umountRef = useRef<boolean>(false);
   /**
    * 用于保存 AbortController 实例的引用，方便需要时进行请求的取消操作
@@ -70,14 +66,14 @@ const useFetchData = <DataSource extends RequestData<any>>(
   const manualRequestRef = useRef<boolean>(manual);
 
   /** 轮询的setTime ID 存储 */
-  const pollingSetTimeRef = useRef<any>();
+  const pollingSetTimeRef = useRef<ReturnType<typeof setTimeout>>();
 
   /**
    * 用于存储最新的数据，这样可以在切换的时候保持数据的一致性
    */
   const [tableDataList, setTableDataListInner] = useControlledState<
     DataSource[] | undefined
-  >(defaultData, options?.dataSource);
+  >(defaultData, options.dataSource as DataSource[] | undefined);
   const setTableDataList = useRefFunction(
     (
       updater:
@@ -96,7 +92,7 @@ const useFetchData = <DataSource extends RequestData<any>>(
             : updater;
         // 使用 queueMicrotask 延迟回调，避免在渲染期间更新其他组件状态
         queueMicrotask(() => {
-          options?.onDataSourceChange?.(next);
+          if (next) options.onDataSourceChange?.(next);
         });
         return next;
       });
@@ -256,7 +252,7 @@ const useFetchData = <DataSource extends RequestData<any>>(
 
       const responseData = postDataPipeline<DataSource[]>(
         data!,
-        [options.postData].filter((item) => item) as any,
+        options.postData ? [options.postData] : [],
       );
       // 设置表格数据
       if (signal?.aborted) {
@@ -363,9 +359,9 @@ const useFetchData = <DataSource extends RequestData<any>>(
         }
         pollingSetTimeRef.current = setTimeout(
           () => {
-            fetchListDebounce.run(needPolling);
+            fetchListDebounce.run(true);
           },
-          Math.max(needPolling as number, MIN_POLLING_INTERVAL_MS),
+          Math.max(needPolling, MIN_POLLING_INTERVAL_MS),
         );
       }
 
@@ -434,11 +430,7 @@ const useFetchData = <DataSource extends RequestData<any>>(
     //
     // 旧实现末尾的 `|| 0` 是 dead expression（`||` 优先级低于整个表达式，最终参与判断的
     // 只是 0 这个 falsy 值，对条件无影响）。这里直接移除。
-    if (
-      options.pageInfo &&
-      tableDataList &&
-      tableDataList.length > pageSize
-    ) {
+    if (options.pageInfo && tableDataList && tableDataList.length > pageSize) {
       return;
     }
 

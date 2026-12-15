@@ -8,7 +8,9 @@ const { noteOnce } = warning;
 
 export type { StepFormProps } from './StepForm.types';
 
-function StepForm<T = Record<string, any>>(stepNativeProps: StepFormProps<T>) {
+function StepForm<T = Record<string, unknown>>(
+  stepNativeProps: StepFormProps<T>,
+) {
   const formRef = useRef<FormInstance | undefined>();
   const context = useContext(StepsFormProvide);
   const stepContext = useContext(StepFormProvide);
@@ -30,8 +32,8 @@ function StepForm<T = Record<string, any>>(stepNativeProps: StepFormProps<T>) {
     onFinish,
     step,
     formRef: propFormRef,
-    title,
-    stepProps,
+    title: _title,
+    stepProps: _stepProps,
     ...restProps
   } = props;
 
@@ -41,15 +43,13 @@ function StepForm<T = Record<string, any>>(stepNativeProps: StepFormProps<T>) {
   );
 
   /** 重置 formRef */
-  useImperativeHandle(propFormRef, () => formRef.current, [
-    propFormRef?.current,
-  ]);
+  useImperativeHandle(propFormRef, () => formRef.current, [formRef.current]);
 
   /** Dom 不存在的时候解除挂载 */
   useEffect(() => {
     if (!(props.name || props.step)) return;
     const name = (props.name || props.step)!.toString();
-    context?.regForm(name, props);
+    context?.regForm(name, props as StepFormProps);
     return () => {
       context?.unRegForm(name);
     };
@@ -93,7 +93,13 @@ function StepForm<T = Record<string, any>>(stepNativeProps: StepFormProps<T>) {
         restProps?.onInit?.(_, form);
       }}
       layout="vertical"
-      {...omit(restProps, ['layoutType', 'columns'] as any[])}
+      {...omit(
+        restProps as typeof restProps & {
+          layoutType?: string;
+          columns?: unknown[];
+        },
+        ['layoutType', 'columns'],
+      )}
     />
   );
 }

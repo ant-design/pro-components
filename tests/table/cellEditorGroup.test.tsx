@@ -6,7 +6,7 @@ import { waitForWaitTime } from '../util';
 
 type Row = { id: number; name: string; age: number };
 
-const columns: any[] = [
+const columns: import('@ant-design/pro-components').ProColumns<Row>[] = [
   {
     title: 'Base Info',
     children: [

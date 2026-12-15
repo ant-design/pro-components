@@ -24,9 +24,7 @@ describe('#9033 SchemaForm formList 第二条起 label 不显示', () => {
       },
     ];
 
-    const { getAllByText } = render(
-      <BetaSchemaForm columns={columns as any} />,
-    );
+    const { getAllByText } = render(<BetaSchemaForm columns={columns} />);
 
     // 三条记录，label 应渲染 3 次（锁定 #9033）
     expect(getAllByText('名称').length).toBe(3);

@@ -3,7 +3,7 @@ import type React from 'react';
 import { expect, it } from 'vitest';
 
 type ProFieldComponent = React.ForwardRefExoticComponent<
-  ProFieldPropsType & React.RefAttributes<any>
+  ProFieldPropsType & React.RefAttributes<unknown>
 >;
 
 it('exposes ProField as a forwardRef component', () => {

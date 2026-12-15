@@ -9,13 +9,14 @@ import type { ProFieldFC, ProFieldLightProps } from '../../types';
 type Props = Parameters<
   ProFieldFC<
     {
-      text: string | number;
+      text: string | number | null;
       format?: string;
       variant?: 'outlined' | 'borderless' | 'filled' | 'underlined';
-    } & ProFieldLightProps
+    } & ProFieldLightProps,
+    import('antd').TimePickerProps
   >
 >[0] & {
-  finalFormat: string;
+  parseFormat: string | string[];
   format: string;
   open: boolean;
   setOpen: React.Dispatch<React.SetStateAction<boolean>>;
@@ -36,13 +37,13 @@ export function FieldTimePickerLightEdit(
     lightLabel,
     popoverOpen,
     variant,
-    finalFormat,
+    parseFormat,
     open,
     setOpen,
     intl,
   } = props;
-  const { disabled, value } = fieldProps;
-  const dayValue = parseValueToDay(value, finalFormat) as dayjs.Dayjs;
+  const { disabled, value } = fieldProps ?? {};
+  const dayValue = parseValueToDay(value, parseFormat) as dayjs.Dayjs;
 
   const handleLabelClick = () => {
     if (disabled) return;
@@ -67,11 +68,15 @@ export function FieldTimePickerLightEdit(
         dayValue || open || popoverOpen ? (
           <TimePicker
             format={format}
-            ref={ref as React.Ref<any>}
+            ref={
+              ref as React.Ref<
+                React.ComponentRef<typeof import('antd').TimePicker>
+              >
+            }
             {...fieldProps}
             variant={variant ?? fieldProps?.variant}
             placeholder={
-              fieldProps.placeholder ??
+              fieldProps?.placeholder ??
               intl.getMessage('tableForm.selectPlaceholder', '请选择')
             }
             value={dayValue}
@@ -90,7 +95,7 @@ export function FieldTimePickerLightEdit(
   );
 
   if (formItemRender) {
-    return formItemRender(text, { mode, ...fieldProps }, dom);
+    return formItemRender(text, { ...fieldProps, mode }, dom);
   }
   return dom;
 }

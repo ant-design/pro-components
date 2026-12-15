@@ -19,7 +19,9 @@ export type ProFormInstanceType<T> = {
    *
    * @example {a:{b:value}} -> getFieldFormatValue(['a', 'b']) -> value
    */
-  getFieldFormatValue?: (nameList?: NamePath) => T;
+  getFieldFormatValue?: <K extends keyof T>(
+    nameList?: K | [K] | NamePath,
+  ) => unknown extends T ? unknown : T[K];
   /**
    * 获取被 ProForm 格式化后的单个数据, 包含他的 name
    * @param nameList (string|number)[]
@@ -39,7 +41,7 @@ export type ProFormInstanceType<T> = {
 };
 
 export const ProFormContext = React.createContext<
-  ProFormInstanceType<any> & {
-    formRef?: React.MutableRefObject<FormInstance<any>>;
+  ProFormInstanceType<unknown> & {
+    formRef?: React.MutableRefObject<FormInstance>;
   }
 >({});

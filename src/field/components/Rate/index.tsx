@@ -10,9 +10,12 @@ import { FieldRateRead } from './FieldRateRead';
 /**
  * 评分组件
  */
-const FieldRate: ProFieldFC<{
-  text: string;
-}> = (props, ref) => {
+const FieldRate: ProFieldFC<
+  {
+    text: string;
+  },
+  import('antd').RateProps
+> = (props, ref) => {
   const { mode } = props;
   if (isProFieldReadMode(mode)) {
     return FieldRateRead(props, ref);

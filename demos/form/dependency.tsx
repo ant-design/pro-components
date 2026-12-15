@@ -20,7 +20,9 @@ export default () => {
         }}
       >
         <ProFormText name={['customer', 'name']} label="客户名称" />
-        <ProFormDependency name={[['customer', 'name']]}>
+        <ProFormDependency<{ customer?: { name?: string } }>
+          name={[['customer', 'name']]}
+        >
           {({ customer }) => (
             <ProFormText
               name="note"

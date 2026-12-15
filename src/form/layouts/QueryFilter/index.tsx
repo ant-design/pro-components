@@ -16,7 +16,10 @@ import type { CommonFormProps } from '../../BaseForm';
 import { BaseForm } from '../../BaseForm';
 import type { ActionsProps } from './Actions';
 import Actions from './Actions';
-import { calcSubmitterOffset, processQueryFilterItems } from './processQueryFilterItems';
+import {
+  calcSubmitterOffset,
+  processQueryFilterItems,
+} from './processQueryFilterItems';
 import { useStyle } from './style';
 
 type BreakpointsConfig = {
@@ -101,9 +104,7 @@ export const getSpanConfig = (
 
   // Partial span 按断点向前填充，支持只写 { md: 8, xl: 6 }
   const normalizedSpan =
-    span && typeof span === 'object'
-      ? fillResponsiveConfig(span)
-      : undefined;
+    span && typeof span === 'object' ? fillResponsiveConfig(span) : undefined;
 
   const spanConfig: (string | number)[][] = normalizedSpan
     ? BREAKPOINT_ASC.map((key) => [
@@ -255,15 +256,12 @@ export type BaseQueryFilterProps = Omit<
   containerStyle?: React.CSSProperties;
 };
 
-
 export type QueryFilterProps<
-  T = Record<string, any>,
-  U = Record<string, any>,
-> = Omit<FormProps<T>, 'onFinish'> &
+  T = Record<string, unknown>,
+  U = Record<string, unknown>,
+> = Omit<FormProps<T>, 'onFinish' | 'onReset'> &
   CommonFormProps<T, U> &
-  BaseQueryFilterProps & {
-    onReset?: (values: T) => void;
-  };
+  BaseQueryFilterProps;
 
 const QueryFilterContent: React.FC<{
   defaultCollapsed: boolean;
@@ -273,11 +271,11 @@ const QueryFilterContent: React.FC<{
   searchText?: string;
   searchGutter?: RowProps['gutter'];
   split?: boolean;
-  form: FormInstance<any>;
+  form: FormInstance;
   items: React.ReactNode[];
   submitter?: React.JSX.Element | false;
   showLength: number;
-  collapseRender: QueryFilterProps<any>['collapseRender'];
+  collapseRender: QueryFilterProps<unknown>['collapseRender'];
   spanSize: {
     span: number;
     layout: FormProps['layout'];
@@ -354,7 +352,7 @@ const QueryFilterContent: React.FC<{
         submitText: searchText,
       },
       render: optionRender
-        ? (_: any, dom: React.ReactNode[]) =>
+        ? (_: unknown, dom: React.ReactNode[]) =>
             optionRender(
               {
                 ...props,
@@ -370,15 +368,14 @@ const QueryFilterContent: React.FC<{
   }, [props, resetText, searchText, optionRender]);
 
   // 通过纯函数计算布局信息，消除组件渲染阶段的命令式 let 变量
-  const { processedList, lastRowUsedSpan } =
-    processQueryFilterItems({
-      items,
-      spanSize,
-      collapsed,
-      showLength,
-      preserve: props.preserve,
-      ignoreRules: props.ignoreRules,
-    });
+  const { processedList, lastRowUsedSpan } = processQueryFilterItems({
+    items,
+    spanSize,
+    collapsed,
+    showLength,
+    preserve: props.preserve,
+    ignoreRules: props.ignoreRules,
+  });
 
   // 渲染 Col 列表：根据 processedList 生成带 split 线的布局
   let renderSpan = 0;
@@ -472,7 +469,9 @@ const QueryFilterContent: React.FC<{
 
 const defaultWidth = isBrowser() ? document?.body?.clientWidth : 1024;
 
-function QueryFilter<T = Record<string, any>>(props: QueryFilterProps<T>) {
+function QueryFilter<T = Record<string, unknown>>(
+  props: QueryFilterProps<T>,
+): React.JSX.Element {
   const {
     collapsed: controlCollapsed,
     layout,
@@ -535,7 +534,7 @@ function QueryFilter<T = Record<string, any>>(props: QueryFilterProps<T>) {
   }, [defaultColsNumber, defaultFormItemsNumber, spanSize.span]);
 
   /** 计算最大宽度防止溢出换行 */
-  const formItemFixStyle: FormItemProps<any> | undefined = useMemo(() => {
+  const formItemFixStyle: FormItemProps<unknown> | undefined = useMemo(() => {
     if (labelWidth && spanSize.layout !== 'vertical' && labelWidth !== 'auto') {
       return {
         labelCol: {

@@ -13,9 +13,12 @@ import type {
 export type ProFieldEmptyText = string | false;
 
 /** 默认的 Field 需要实现的功能 */
-export type ProFieldFC<T = {}> = React.ForwardRefRenderFunction<
-  any,
-  BaseProFieldFC & ProRenderFieldPropsType & T
+export type ProFieldFC<
+  T = {},
+  FieldProps = object,
+> = React.ForwardRefRenderFunction<
+  unknown,
+  BaseProFieldFC<FieldProps> & ProRenderFieldPropsType & T
 >;
 
 /** 轻量筛选的 field 属性 */
@@ -38,11 +41,12 @@ export type ProFieldLightProps = {
 export type ProFieldValueTypeFunction<T> = (item: T) => ProFieldValueTypeInput;
 
 /** 传给 ProField 读写渲染函数的合并 props */
-export type ProFieldRenderProps = Omit<
-  ProFieldFCRenderProps,
-  'text' | 'placeholder'
-> &
+export type ProFieldRenderProps<
+  FieldProps extends object = Record<string, unknown>,
+> = Omit<ProFieldFCRenderProps, 'text' | 'placeholder' | 'fieldProps'> &
   ProRenderFieldPropsType & {
+    fieldProps?: FieldProps;
+    onBlur?: (...args: unknown[]) => void;
     /** 从服务器读取选项 */
     request?: ProFieldRequestData;
     emptyText?: React.ReactNode;
@@ -54,11 +58,11 @@ export type ProFieldRenderProps = Omit<
      * 显式传入的 valueType 永远优先。外部无需关心此字段。
      */
     isDefaultValueType?: boolean;
-    [key: string]: any;
+    [key: string]: unknown;
   };
 
 /** ProField 对外 props */
-export type ProFieldPropsType = {
+export type ProFieldPropsType<FieldProps extends object = object> = {
   text?: ProFieldTextType;
   valueType?: ProFieldValueTypeInput;
-} & ProFieldRenderProps;
+} & ProFieldRenderProps<FieldProps>;

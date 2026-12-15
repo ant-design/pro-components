@@ -13,7 +13,7 @@ class ErrorBoundary extends React.Component<
     return { hasError: true, errorInfo: error.message };
   }
 
-  componentDidCatch(error: any, errorInfo: ErrorInfo) {
+  componentDidCatch(error: Error, errorInfo: ErrorInfo) {
     // You can also log the error to an error reporting service
     // 这里可以添加错误上报逻辑
     console.warn('ErrorBoundary caught an error', error, errorInfo);
@@ -21,7 +21,6 @@ class ErrorBoundary extends React.Component<
 
   render() {
     if (this.state.hasError) {
-      // You can render any custom fallback UI
       return (
         <Result
           status="error"

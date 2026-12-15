@@ -499,7 +499,7 @@ describe('List', () => {
   it('🚏 filter and request', async () => {
     const onRequest = vi.fn();
     const { container } = reactRender(
-      <ProList<any, { title: string }>
+      <ProList<Record<string, unknown>, { title: string }>
         columns={[{ title: '标题', dataIndex: 'title', listSlot: 'title' }]}
         request={(params, sort, filter) => {
           onRequest(params, sort, filter);
@@ -627,7 +627,7 @@ describe('List', () => {
   });
 
   it('🚏 ProList support rowClassName as a function', async () => {
-    const customizedRowClassName = (_: any, index: number): string =>
+    const customizedRowClassName = (_: unknown, index: number): string =>
       index % 2 === 0 ? 'even' : 'odd';
     const { container } = reactRender(
       <ProList
@@ -795,7 +795,11 @@ describe('List', () => {
     const html = reactRender(
       <ProList
         grid={{ gutter: 16, column: 2 }}
-        onItem={(record: any) => {
+        onItem={(record: {
+          name?: string;
+          desc?: unknown;
+          actions?: unknown;
+        }) => {
           return {
             onMouseEnter: () => {
               fn1(record.name);
@@ -1146,7 +1150,11 @@ describe('List', () => {
           { dataIndex: 'name', listSlot: 'title' },
           { dataIndex: 'desc', listSlot: 'description' },
         ]}
-        onRow={(record: any) => ({
+        onRow={(record: {
+          name?: string;
+          desc?: unknown;
+          actions?: unknown;
+        }) => ({
           onMouseEnter: () => onMouseEnter(record.name),
           onClick: () => onClick(record.name),
         })}
@@ -1165,7 +1173,11 @@ describe('List', () => {
     const html = reactRender(
       <ProList
         grid={{ gutter: 16, column: 2 }}
-        onItem={(record: any) => ({
+        onItem={(record: {
+          name?: string;
+          desc?: unknown;
+          actions?: unknown;
+        }) => ({
           onClick: () => onClick(record.name),
         })}
         dataSource={[{ name: '卡片名称' }]}
@@ -1209,7 +1221,7 @@ describe('List', () => {
       <ProList
         dataSource={[{ name: 'A' }, { name: 'B' }]}
         columns={[{ dataIndex: 'name', listSlot: 'title' }]}
-        rowClassName={(_: any, index: number) =>
+        rowClassName={(_: unknown, index: number) =>
           index === 0 ? 'first' : 'rest'
         }
       />,
@@ -1229,7 +1241,7 @@ describe('List', () => {
         columns={[{ dataIndex: 'name', listSlot: 'title' }]}
         itemRender={(item, index) => (
           <div data-testid="custom-item">
-            {index}-{(item as any).name}
+            {index}-{item.name}
           </div>
         )}
         rowKey="name"
@@ -1246,7 +1258,9 @@ describe('List', () => {
           { dataIndex: 'name', listSlot: 'title' },
           { dataIndex: 'name', listSlot: 'description' },
         ]}
-        itemHeaderRender={(item: any) => <>自定义头:{item.name}</>}
+        itemHeaderRender={(item: { name?: string; uid?: string }) => (
+          <>自定义头:{item.name}</>
+        )}
       />,
     );
     await waitForWaitTime(1200);
@@ -1260,7 +1274,9 @@ describe('List', () => {
       <ProList
         dataSource={[{ name: '标题名称' }]}
         columns={[{ dataIndex: 'name', listSlot: 'title' }]}
-        itemTitleRender={(item: any) => <>渲染标题:{item.name}</>}
+        itemTitleRender={(item: { name?: string; uid?: string }) => (
+          <>渲染标题:{item.name}</>
+        )}
       />,
     );
     await waitForWaitTime(1200);
@@ -1301,7 +1317,7 @@ describe('List', () => {
   it('🚏 columns API: request and search with light filter', async () => {
     const onRequest = vi.fn();
     const { container } = reactRender(
-      <ProList<any, { title: string }>
+      <ProList<Record<string, unknown>, { title: string }>
         columns={[
           {
             title: '标题',
@@ -1640,7 +1656,7 @@ describe('List', () => {
   it('🚏 edge: null dataSource does not crash', async () => {
     const { container } = reactRender(
       <ProList
-        dataSource={null as any}
+        dataSource={null as unknown as undefined}
         columns={[{ dataIndex: 'name', listSlot: 'title' }]}
       />,
     );
@@ -1723,7 +1739,7 @@ describe('List', () => {
           { uid: 'u1', name: '项目一' },
           { uid: 'u2', name: '项目二' },
         ]}
-        rowKey={(item: any) => item.uid}
+        rowKey={(item: { uid: string; name: string }) => item.uid}
         columns={[{ dataIndex: 'name', listSlot: 'title' }]}
         rowSelection={{}}
       />,

@@ -25,20 +25,35 @@ export const waitTime = async (time: number = 100) => {
 };
 
 export const resizeWindow = (x: number, y: number) => {
-  // @ts-ignore
   window.innerWidth = x;
-  // @ts-ignore
+
   window.innerHeight = y;
   window.dispatchEvent(new Event('resize'));
 };
 const NO_EXIST = { __NOT_EXIST: true };
 
 export function spyElementPrototypes(
-  Element: { prototype: Record<string, any> },
-  properties: { [x: string]: any; [x: number]: any },
+  Element: { prototype: Record<string, unknown> },
+  properties: Record<
+    string,
+    | ((
+        descriptor: PropertyDescriptor | undefined,
+        ...args: unknown[]
+      ) => unknown)
+    | {
+        get?: (descriptor: PropertyDescriptor | undefined) => unknown;
+        set?: (
+          descriptor: PropertyDescriptor | undefined,
+          value: unknown,
+        ) => void;
+      }
+  >,
 ) {
   const propNames = Object.keys(properties);
-  const originDescriptors = {} as Record<string, any> as Record<string, any>;
+  const originDescriptors: Record<
+    string,
+    PropertyDescriptor | typeof NO_EXIST
+  > = {};
 
   propNames.forEach((propName) => {
     const originDescriptor = Object.getOwnPropertyDescriptor(
@@ -51,7 +66,7 @@ export function spyElementPrototypes(
 
     if (typeof spyProp === 'function') {
       // If is a function
-      Element.prototype[propName] = function spyFunc(...args: any[]) {
+      Element.prototype[propName] = function spyFunc(...args: unknown[]) {
         return spyProp.call(this, originDescriptor, ...args);
       };
     } else {
@@ -84,7 +99,11 @@ export function spyElementPrototypes(
         } else if (typeof originDescriptor === 'function') {
           Element.prototype[propName] = originDescriptor;
         } else {
-          Object.defineProperty(Element.prototype, propName, originDescriptor);
+          Object.defineProperty(
+            Element.prototype,
+            propName,
+            originDescriptor as PropertyDescriptor,
+          );
         }
       });
     },

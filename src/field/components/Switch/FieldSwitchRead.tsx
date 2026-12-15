@@ -13,7 +13,7 @@ type Props = Parameters<
 export function FieldSwitchRead(props: Props) {
   const { text, mode, render, fieldProps, readLabel } = props;
   if (render) {
-    return render(text, { mode, ...fieldProps }, <>{readLabel}</>);
+    return render(text, { ...fieldProps, mode }, <>{readLabel}</>);
   }
   return readLabel ?? '-';
 }

@@ -30,4 +30,4 @@ const Embed = <T,>(props: ProFormProps<T>) => {
   );
 };
 
-export default Embed as React.FC<ProFormProps<any>>;
+export default Embed as React.FC<ProFormProps>;

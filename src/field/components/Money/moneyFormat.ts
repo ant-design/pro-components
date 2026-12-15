@@ -64,7 +64,9 @@ const isLocaleSupported = (locale?: string): boolean => {
 /** 解析用于 Intl 的 locale，不支持时回退 zh-Hans-CN */
 export const resolveNumberLocale = (locale?: string | false): string => {
   const normalized = normalizeLocale(locale || false);
-  return isLocaleSupported(normalized) ? normalized || 'zh-Hans-CN' : 'zh-Hans-CN';
+  return isLocaleSupported(normalized)
+    ? normalized || 'zh-Hans-CN'
+    : 'zh-Hans-CN';
 };
 
 type CurrencyAffixes = { prefix: string; suffix: string };
@@ -81,7 +83,12 @@ const probeCurrencyAffixes = (
   const chars = [...probe];
   const firstDigit = probe.search(/\d/);
   const lastDigit =
-    chars.length - 1 - chars.slice().reverse().findIndex((c) => /\d/.test(c));
+    chars.length -
+    1 -
+    chars
+      .slice()
+      .reverse()
+      .findIndex((c) => /\d/.test(c));
   return {
     prefix: firstDigit > 0 ? probe.slice(0, firstDigit) : '',
     suffix:
@@ -115,7 +122,7 @@ export type LocaleMoneyMeta = {
  */
 export const getLocaleMoneyMeta = (
   locale?: string | false,
-  currencyConfig?: Record<string, any>,
+  currencyConfig?: Record<string, unknown>,
 ): LocaleMoneyMeta => {
   const actual = resolveNumberLocale(locale);
 
@@ -148,7 +155,7 @@ export const getLocaleMoneyMeta = (
  * formatMoney function.
  * @param {number | string | undefined} paramsText - The text to be formatted
  * @param {number} precision - number, // decimal places
- * @param {any} [config] - the configuration of the number format, which is the same as the
+ * @param {unknown} [config] - the configuration of the number format, which is the same as the
  * configuration of the number format in the Intl.NumberFormat method.
  * @param {string} [moneySymbol] - the currency symbol to display. Its placement follows the
  * locale convention: prefix for `¥`/`$` styles, suffix for `₽` styles (e.g. ru-RU).
@@ -158,7 +165,7 @@ export const getTextByLocale = (
   locale: string | false,
   paramsText: number | string | undefined,
   precision: number,
-  config?: any,
+  config?: Record<string, unknown>,
   moneySymbol: string = '',
 ) => {
   let moneyText: number | string | undefined = paramsText
@@ -181,7 +188,7 @@ export const getTextByLocale = (
         defaultMoneyIntl),
       maximumFractionDigits: precision,
       ...config,
-    });
+    } as Intl.NumberFormatOptions);
 
     const finalMoneyText = initNumberFormatter.format(moneyText);
     const { prefix, suffix } = probeCurrencyAffixes(initNumberFormatter);

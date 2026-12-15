@@ -95,7 +95,7 @@ type CardPropsBase = Pick<AntdCardProps, 'rootClassName' | 'cover'> & {
   /** 前缀 */
   prefixCls?: string;
   /** ProCard 的 ref */
-  ref?: React.Ref<HTMLDivElement | undefined>;
+  ref?: React.Ref<HTMLDivElement>;
   /** 是否展示选中样式 */
   checked?: boolean;
   /** 选中改变 */

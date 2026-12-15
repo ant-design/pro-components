@@ -3,6 +3,18 @@ import React from 'react';
 import { describe, expect, it } from 'vitest';
 
 describe('proFieldParsingText', () => {
+  it('keeps zero and empty strings when resolving enum entries', () => {
+    for (const label of [0, '']) {
+      for (const entry of [label, { text: label }]) {
+        const result = proFieldParsingText(1, { '1': entry });
+        expect(
+          React.isValidElement<{ children: React.ReactNode }>(result) &&
+            result.props.children,
+        ).toBe(label);
+      }
+    }
+  });
+
   it('should render text from valueEnum when text matches enum key', () => {
     const result = proFieldParsingText('success', {
       success: { text: '成功', status: 'Success' },
@@ -20,7 +32,7 @@ describe('proFieldParsingText', () => {
 
   it('should pass through React elements without extracting label/title', () => {
     const jsxElement = <span className="custom-tag">成功</span>;
-    const result = proFieldParsingText(jsxElement as any, {
+    const result = proFieldParsingText(jsxElement, {
       success: { text: '成功' },
       fail: { text: '失败' },
     });
@@ -34,7 +46,7 @@ describe('proFieldParsingText', () => {
         <span style={{ color: '#87d068' }}>成功</span>
       </div>
     );
-    const result = proFieldParsingText(jsxElement as any, {
+    const result = proFieldParsingText(jsxElement, {
       success: { text: '成功', status: 'Success' },
       fail: { text: '失败', status: 'Error' },
     });

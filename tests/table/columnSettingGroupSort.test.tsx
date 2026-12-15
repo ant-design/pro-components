@@ -7,7 +7,7 @@ import {
 } from '../../src/table/components/ColumnSetting';
 import { waitForWaitTime } from '../util';
 
-const columns: any[] = [
+const columns: import('@ant-design/pro-components').ProColumns[] = [
   { title: 'A', dataIndex: 'A', key: 'A' },
   {
     title: 'GroupL2',
@@ -40,15 +40,18 @@ describe('#8133 grouped child column order', () => {
   });
 
   it('reorders nested siblings with the same calculation used by drag and drop', () => {
-    const parent = { key: 'group', children: [] as any[] };
+    const parent = {
+      key: 'group',
+      children: [] as { key: string; parentKey: string }[],
+    };
     const children = ['B', 'C', 'E'].map((key) => ({
       key,
       parentKey: 'group',
     }));
     parent.children = children;
-    const treeMap = new Map<string, any>([
+    const treeMap = new Map<string, typeof parent | (typeof children)[number]>([
       ['group', parent],
-      ...children.map((node) => [node.key, node] as [string, any]),
+      ...children.map((node) => [node.key, node] as [string, typeof node]),
     ]);
 
     const movedDown = reorderNestedColumns({}, treeMap, [parent], 'B', 'E', 2);

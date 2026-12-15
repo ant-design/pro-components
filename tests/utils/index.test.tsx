@@ -281,7 +281,7 @@ describe('utils', () => {
     const map = new Map([['a', 1]]);
     const html = merge<{
       value: Map<string, number>;
-      plain: Record<string, any>;
+      plain: Record<string, unknown>;
     }>(
       {},
       { value: { a: 1 }, plain: dayjs('2024-01-01') },
@@ -292,7 +292,7 @@ describe('utils', () => {
   });
 
   it('📅 merge still merges plain objects and replaces arrays', () => {
-    const html = merge<Record<string, any>>(
+    const html = merge<Record<string, unknown>>(
       {},
       { nested: { a: 1, b: 2 }, list: [1, 2], bare: Object.create(null) },
       { nested: { b: 3, c: 4 }, list: [3], bare: { a: 1 } },
@@ -367,7 +367,7 @@ describe('utils', () => {
   });
 
   it('📅 conversionSubmitValue namePath string', async () => {
-    const html = conversionSubmitValue<any>(
+    const html = conversionSubmitValue(
       {
         date: {
           dataTime: dayjs('2019-11-16 12:50:26'),
@@ -501,7 +501,7 @@ describe('utils', () => {
 
   it('📅 parseValueToMoment moment to dayjs', async () => {
     const html = parseValueToDay(
-      [dayjs(1573862400000), dayjs(1573862400000)] as any[],
+      [dayjs(1573862400000), dayjs(1573862400000)],
       'YYYY-MM-DD',
     );
     expect((html as Dayjs[]).map((item) => item.valueOf()).join(',')).toBe(
@@ -769,7 +769,6 @@ describe('utils', () => {
         time: (value) => ({ 'new-time': value }),
         name: () => 'new-name',
         money: (value) => ({ 'new-money': value }),
-        // @ts-ignore
         dateRange2: () => 'dateRange',
       },
     );
@@ -796,10 +795,14 @@ describe('utils', () => {
         'dateRange',
       ].sort(),
     );
-    expect((html as any)['new-dataTime']).toBe('2019-11-16 12:50:26');
-    expect((html as any)['new-time']).toBe('2019-11-16 12:50:26');
-    expect((html as any).name).toBe('new-name');
-    expect((html as any)['new-money']).toBe(20);
+    expect((html as Record<string, unknown>)['new-dataTime']).toBe(
+      '2019-11-16 12:50:26',
+    );
+    expect((html as Record<string, unknown>)['new-time']).toBe(
+      '2019-11-16 12:50:26',
+    );
+    expect(html.name).toBe('new-name');
+    expect((html as Record<string, unknown>)['new-money']).toBe(20);
     expect(html.dateTimeRange.join(',')).toBe(
       '2019-11-16 12:50:26,2019-11-16 12:55:26',
     );
@@ -809,7 +812,7 @@ describe('utils', () => {
   });
 
   it('📅 transformKeySubmitValue will return file', async () => {
-    const html = await transformKeySubmitValue(false as any, {
+    const html = await transformKeySubmitValue(false, {
       dataTime: () => 'new-dataTime',
       time: () => 'new-time',
       name: () => 'new-name',
@@ -835,12 +838,12 @@ describe('utils', () => {
       },
       {
         dateTimeRange: {
-          time: (value: any) => ({
+          time: (value: string[]) => ({
             dateTimeRange1: value[0],
             dateTimeRange2: value[1],
           }),
         },
-        dateRange: (value: any) => ({
+        dateRange: (value: string[]) => ({
           dateRange1: value[0],
           dateRange2: value[1],
         }),
@@ -875,10 +878,18 @@ describe('utils', () => {
     expect(html.time).toBe('2019-11-16 12:50:26');
     expect(html.name).toBe('qixian');
     expect(html.money).toBe(20);
-    expect((html as any).dateTimeRange1).toBe('2019-11-16 12:50:26');
-    expect((html as any).dateTimeRange2).toBe('2019-11-16 12:55:26');
-    expect((html as any).dateRange1).toBe('2019-11-16 12:50:26');
-    expect((html as any).dateRange2).toBe('2019-11-16 12:55:26');
+    expect((html as Record<string, unknown>).dateTimeRange1).toBe(
+      '2019-11-16 12:50:26',
+    );
+    expect((html as Record<string, unknown>).dateTimeRange2).toBe(
+      '2019-11-16 12:55:26',
+    );
+    expect((html as Record<string, unknown>).dateRange1).toBe(
+      '2019-11-16 12:50:26',
+    );
+    expect((html as Record<string, unknown>).dateRange2).toBe(
+      '2019-11-16 12:55:26',
+    );
   });
 
   it('📅 transformKeySubmitValue return nest object', async () => {
@@ -905,7 +916,7 @@ describe('utils', () => {
                 },
               },
             }),
-          } as any,
+          },
         },
       },
     );
@@ -975,7 +986,9 @@ describe('utils', () => {
       },
       time: undefined,
     });
-    expect((html as any)['new-dataTime']).toBe('2019-11-16 12:50:26');
+    expect((html as Record<string, unknown>)['new-dataTime']).toBe(
+      '2019-11-16 12:50:26',
+    );
     expect(html.tag).not.toBe(labelInValue);
     // React 元素被序列化后的结构比较
     expect(html.tag.label.type).toBe('div');
@@ -998,7 +1011,9 @@ describe('utils', () => {
       },
       time: undefined,
     });
-    expect((html as any)['new-dataTime']).toBe('2019-11-16 12:50:26');
+    expect((html as Record<string, unknown>)['new-dataTime']).toBe(
+      '2019-11-16 12:50:26',
+    );
 
     // Blob 对象被序列化，只保留类型信息
     expect(html.file.type).toBe('application/octet-stream');
@@ -1019,7 +1034,9 @@ describe('utils', () => {
       },
       time: undefined,
     });
-    expect((html as any)['new-dataTime']).toBe('2019-11-16 12:50:26');
+    expect((html as Record<string, unknown>)['new-dataTime']).toBe(
+      '2019-11-16 12:50:26',
+    );
     expect(html.file).toBe(undefined);
   });
 
@@ -1089,7 +1106,7 @@ describe('utils', () => {
   });
 
   it('🪓 isDeepEqualReact', async () => {
-    const CustomComponent: React.FC<any> = () => {
+    const CustomComponent: React.FC<Record<string, unknown>> = () => {
       return <div />;
     };
 
@@ -1168,12 +1185,18 @@ describe('utils', () => {
   });
 
   it('🪓 isDeepEqualReact should handle circular references', () => {
-    const projectA: any = { id: '1', name: 'A' };
-    const paymentA: any = { id: 'p1', amount: 100, project: projectA };
+    const projectA: { id: string; name: string; payments?: unknown[] } = {
+      id: '1',
+      name: 'A',
+    };
+    const paymentA = { id: 'p1', amount: 100, project: projectA };
     projectA.payments = [paymentA];
 
-    const projectB: any = { id: '1', name: 'A' };
-    const paymentB: any = { id: 'p1', amount: 100, project: projectB };
+    const projectB: { id: string; name: string; payments?: unknown[] } = {
+      id: '1',
+      name: 'A',
+    };
+    const paymentB = { id: 'p1', amount: 100, project: projectB };
     projectB.payments = [paymentB];
 
     expect(() => isDeepEqualReact(projectA, projectB)).not.toThrow();
@@ -1192,22 +1215,24 @@ describe('utils', () => {
   });
 
   it('🪓 isDeepEqualReact should reject cycles at different ancestor depths', () => {
-    const aRoot: any = { id: 'r' };
-    const aChild: any = { id: 'c', up: aRoot };
+    const aRoot: { id: string; up?: object; down?: object } = { id: 'r' };
+    const aChild: { id: string; up?: object; down?: object } = {
+      id: 'c',
+      up: aRoot,
+    };
     aRoot.down = aChild;
 
-    const bRoot: any = { id: 'r' };
-    const bChild: any = { id: 'c' };
+    const bRoot: { id: string; up?: object; down?: object } = { id: 'r' };
+    const bChild: { id: string; up?: object; down?: object } = { id: 'c' };
     bRoot.down = bChild;
     bChild.up = bChild;
 
     expect(isDeepEqualReact(aRoot, bRoot)).toBe(false);
   });
 
-
   it('🪓 nanoid', () => {
     if (!window.crypto.randomUUID) {
-      window.crypto.randomUUID = () => '1' as any;
+      window.crypto.randomUUID = () => '00000000-0000-4000-8000-000000000001';
     }
     const cryptoSpy = vi.spyOn(window.crypto, 'randomUUID');
 
@@ -1229,7 +1254,7 @@ describe('utils', () => {
       '{"name":"kiner","age":28,"liked":false,"favs":["Reading","Running"],"userInfo":{"fullName":"kinertang"}}',
     );
 
-    const json: any = {
+    const json: Record<string, unknown> = {
       name: 'kiner',
       age: 28,
     };

@@ -10,7 +10,9 @@ import { waitForWaitTime } from '../util';
 describe('ProFormList transform (#9129/#9238)', () => {
   it('children pattern: transform applies to fields inside ProFormList', async () => {
     const fn = vi.fn();
-    const formRef = { current: undefined as any };
+    const formRef: {
+      current: import('@ant-design/pro-components').ProFormInstance | undefined;
+    } = { current: undefined };
     render(
       <ProForm formRef={formRef} onFinish={async (v) => fn(v)}>
         <ProFormList name="items" initialValue={[{ answer: 'A' }]}>
@@ -33,7 +35,9 @@ describe('ProFormList transform (#9129/#9238)', () => {
 
   it('render-prop pattern: transform applies with name [index, key]', async () => {
     const fn = vi.fn();
-    const formRef = { current: undefined as any };
+    const formRef: {
+      current: import('@ant-design/pro-components').ProFormInstance | undefined;
+    } = { current: undefined };
     render(
       <ProForm formRef={formRef} onFinish={async (v) => fn(v)}>
         <ProFormList name="items" initialValue={[{ answer: 'A' }]}>
@@ -62,7 +66,9 @@ describe('ProFormList transform (#9129/#9238)', () => {
 
   it('deep nested ProFormList: transform applies two levels down', async () => {
     const fn = vi.fn();
-    const formRef = { current: undefined as any };
+    const formRef: {
+      current: import('@ant-design/pro-components').ProFormInstance | undefined;
+    } = { current: undefined };
     render(
       <ProForm formRef={formRef} onFinish={async (v) => fn(v)}>
         <ProFormList name="items" initialValue={[{ groups: [{ name: 'a' }] }]}>

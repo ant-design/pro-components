@@ -29,11 +29,14 @@ export const formList: ProSchemaRenderValueTypeFunction = (
 
     return (
       <ProFormList
-        {...item.getFormItemProps?.()}
+        {...(item.getFormItemProps?.() as Omit<
+          import('antd').FormItemProps,
+          'rules'
+        >)}
         key={item.key}
-        name={item.dataIndex}
+        name={item.dataIndex as string | (string | number)[]}
         label={item.label}
-        initialValue={item.initialValue}
+        initialValue={item.initialValue as unknown[]}
         colProps={item.colProps}
         rowProps={item.rowProps}
         {...item.getFieldProps?.()}

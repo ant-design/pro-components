@@ -14,7 +14,7 @@ import { waitForWaitTime } from '../util';
  */
 describe('#9781 ProTable 初始化搜索条件时执行字段 transform', () => {
   it('首屏请求与手动搜索的 transform 结果一致', async () => {
-    const request = vi.fn(async (_params: any) => ({
+    const request = vi.fn(async (_params: Record<string, unknown>) => ({
       data: [],
       success: true,
     }));
@@ -23,7 +23,9 @@ describe('#9781 ProTable 初始化搜索条件时执行字段 transform', () => 
     render(
       <ProTable
         request={request}
-        dateFormatter={(value: any) => value.format('YYYYMMDD')}
+        dateFormatter={(value: import('dayjs').Dayjs) =>
+          value.format('YYYYMMDD')
+        }
         columns={[
           {
             title: '创建时间',
@@ -31,7 +33,7 @@ describe('#9781 ProTable 初始化搜索条件时执行字段 transform', () => 
             valueType: 'dateRange',
             initialValue: [dayjs().startOf('day'), dayjs().endOf('day')],
             search: {
-              transform: (value: any) => ({
+              transform: (value: string[]) => ({
                 startCreatedDate: Number(value?.[0]),
                 endCreatedDate: Number(value?.[1]),
               }),
@@ -64,7 +66,7 @@ describe('#9781 ProTable 初始化搜索条件时执行字段 transform', () => 
   });
 
   it('没有配置 transform 的搜索字段首屏参数保持原样', async () => {
-    const request = vi.fn(async (_params: any) => ({
+    const request = vi.fn(async (_params: Record<string, unknown>) => ({
       data: [],
       success: true,
     }));

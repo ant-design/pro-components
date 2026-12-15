@@ -12,13 +12,13 @@ import { waitForWaitTime } from '../util';
 
 describe('ProFormList copy with preserve={false} children (#8208)', () => {
   it('条件渲染销毁后,复制/中间插入行时 preserve={false} 的子字段值应保留', async () => {
-    const actionRef = React.createRef<FormListActionType<any>>();
+    const actionRef = React.createRef<FormListActionType>();
     const html = render(
       <ProForm>
         <ProFormList
           name="users"
           label="用户"
-          actionRef={actionRef as any}
+          actionRef={actionRef}
           initialValue={[
             { printerStatus: 'idle', duration: 1 },
             { printerStatus: 'idle', duration: 2 },

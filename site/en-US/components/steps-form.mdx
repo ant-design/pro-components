@@ -72,7 +72,7 @@ Use `formMapRef` to access the first step's form instance and populate its proje
 | stepsFormRender | Customize the wrapper around the submitter                                               | `(formDom: ReactNode, submitter: ReactNode) => ReactNode`         | -       |
 | stepsRender     | Completely replace the Steps header/footer region                                        | `(steps, dom) => ReactNode`                                       | -       |
 | layoutRender    | Customize the whole layout; place stepsDom and formDom anywhere                          | `({stepsDom, formDom}) => ReactNode`                              | -       |
-| formRef         | Latest `ProFormInstance` for the visible step                                            | `MutableRefObject<ProFormInstance<any> \| null \| undefined>`     | -       |
+| formRef         | Latest `ProFormInstance` for the visible step                                            | `MutableRefObject<ProFormInstance \| null \| undefined>`     | -       |
 | stepsFormRef    | Steps container ref: merged values, per-step form instance, step jump without validation | `MutableRefObject<StepsFormRef \| null \| undefined>`             | -       |
 | formMapRef      | formMapRef of all step forms                                                             | `MutableRefObject<MutableRefObject<FormInstance \| undefined>[]>` | -       |
 | allowStepSelect | Whether clicking the step bar switches steps (without triggering validation)             | `boolean`                                                         | `false` |

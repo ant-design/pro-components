@@ -11,9 +11,17 @@ import ProFromField from '../Field';
 
 const FALLBACK_VALUE_TYPE_MAP: Record<string, ValueTypeRenderFallback> = {
   color: {
-    render: (text, props) => <FieldColorPicker {...props} text={text} />,
+    render: (text, props) => (
+      <FieldColorPicker
+        {...props}
+        text={text as React.ComponentProps<typeof FieldColorPicker>['text']}
+      />
+    ),
     formItemRender: (text, props) => (
-      <FieldColorPicker {...props} text={text} />
+      <FieldColorPicker
+        {...props}
+        text={text as React.ComponentProps<typeof FieldColorPicker>['text']}
+      />
     ),
   },
 };
@@ -30,7 +38,7 @@ export type ProFormColorPickerProps =
  * @param
  */
 const ProFormColorPicker: React.ForwardRefRenderFunction<
-  any,
+  unknown,
   ProFormColorPickerProps
 > = ({ fieldProps, popoverProps, proFieldProps, colors, ...rest }, ref) => {
   const proContext = useContext(ProProvider);
@@ -61,5 +69,7 @@ const ProFormColorPicker: React.ForwardRefRenderFunction<
   );
 };
 
-const ForwardedProFormColorPicker = React.forwardRef(ProFormColorPicker) as any;
+const ForwardedProFormColorPicker: React.ForwardRefExoticComponent<
+  ProFormColorPickerProps & React.RefAttributes<unknown>
+> = React.forwardRef(ProFormColorPicker);
 export default ForwardedProFormColorPicker;

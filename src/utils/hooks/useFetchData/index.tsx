@@ -3,12 +3,12 @@ import { useRequestData } from '../useRequestData';
 
 let requestId = 0;
 
-export type ProRequestData<T, U = Record<string, any>> = (
+export type ProRequestData<T, U = Record<string, unknown>> = (
   params: U,
-  props: any,
+  signal: AbortSignal,
 ) => Promise<T>;
 
-export function useFetchData<T, U = Record<string, any>>(props: {
+export function useFetchData<T, U = Record<string, unknown>>(props: {
   proFieldKey?: React.Key;
   params?: U;
   request?: ProRequestData<T, U>;
@@ -28,8 +28,14 @@ export function useFetchData<T, U = Record<string, any>>(props: {
     try {
       if (!props.request) return undefined;
       return await props.request(props.params as U, abort.signal);
-    } catch (error: any) {
-      if (error.name === 'AbortError') return undefined;
+    } catch (error) {
+      if (
+        error &&
+        typeof error === 'object' &&
+        'name' in error &&
+        error.name === 'AbortError'
+      )
+        return undefined;
       throw error;
     }
   };

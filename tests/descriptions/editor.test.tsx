@@ -110,8 +110,8 @@ const DescriptionsDemo = (
     [props.onEditorChange],
   );
   const [dataSource, setDataSourceInner] = useControlledState<DataSourceType>(
-    props.dataSource as any,
-    props.dataSource,
+    props.dataSource!,
+    props.dataSource!,
   );
   const handleDataSourceChange = useCallback(
     (value: DataSourceType | undefined) => {
@@ -281,9 +281,8 @@ describe('Descriptions', () => {
       />,
     );
 
-    const formItem = wrapper.container.querySelector<HTMLElement>(
-      '.ant-form-item',
-    );
+    const formItem =
+      wrapper.container.querySelector<HTMLElement>('.ant-form-item');
     expect(formItem).toHaveStyle({ flex: '1', minWidth: '0' });
     expect(wrapper.container.querySelector('textarea')).toHaveStyle({
       width: '100%',
@@ -316,9 +315,9 @@ describe('Descriptions', () => {
     expect(wrapper.container.querySelector('input.ant-input')).toBeTruthy();
     // title2 列设置 editable=false，不应渲染额外编辑控件
     // 整个 descriptions 应只有 1 个 input（title 列）
-    expect(
-      wrapper.container.querySelectorAll('input.ant-input').length,
-    ).toBe(1);
+    expect(wrapper.container.querySelectorAll('input.ant-input').length).toBe(
+      1,
+    );
     expect(wrapper.container.querySelector('.ant-descriptions')).toBeTruthy();
   });
 

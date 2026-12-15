@@ -26,6 +26,6 @@ export type ProFormFieldLightPopoverRenderProps = {
   placement?: string;
   allowClear?: boolean;
   footerRender?: LightFilterFooterRender;
-  labelFormatter?: (value: any) => string;
+  labelFormatter?: (value: unknown) => string;
   fieldAllowClear?: boolean;
 };

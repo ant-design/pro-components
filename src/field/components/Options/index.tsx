@@ -34,14 +34,10 @@ const FieldOptions: ProFieldFC = (
   useImperativeHandle(ref, () => ({}));
 
   if (render) {
-    const doms = render(
-      text,
-      { mode: type, ...fieldProps },
-      <></>,
-    ) as unknown as React.ReactNode[];
+    const doms = render(text, { ...fieldProps, mode: type }, <></>);
 
     if (!doms) return null;
-    if (!Array.isArray(doms)) return doms as unknown as React.ReactElement;
+    if (!Array.isArray(doms)) return doms;
     if (doms.length < 1) return null;
 
     return (

@@ -14,9 +14,11 @@ export default () => {
         valueTypeMap: {
           ...provider.valueTypeMap,
           tagList: {
-            render: (tags: string[]) => (
+            render: (value) => (
               <Space size={4} wrap>
-                {tags.map((tag) => <Tag key={tag}>{tag}</Tag>)}
+                {(value as string[]).map((tag) => (
+                  <Tag key={tag}>{tag}</Tag>
+                ))}
               </Space>
             ),
           },

@@ -21,7 +21,7 @@ export function FieldDigitRangeRead(
     </span>
   );
   if (render) {
-    return render(text, { mode: type, ...fieldProps }, dom);
+    return render(text, { ...fieldProps, mode: type }, dom);
   }
   return dom;
 }

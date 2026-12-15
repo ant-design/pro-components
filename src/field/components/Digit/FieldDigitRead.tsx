@@ -3,11 +3,18 @@ import type { ProFieldFC } from '../../types';
 import type { FieldDigitProps } from './types';
 
 export function FieldDigitRead(
-  props: Parameters<ProFieldFC<FieldDigitProps>>[0],
+  props: Parameters<
+    ProFieldFC<
+      FieldDigitProps,
+      import('antd').InputNumberProps<string | number> & {
+        intlProps?: Intl.NumberFormatOptions;
+      }
+    >
+  >[0],
   ref: React.Ref<unknown>,
 ) {
   const { text, mode: type, render, fieldProps } = props;
-  let fractionDigits = {} as Record<string, any> as any;
+  let fractionDigits = {} as Record<string, unknown>;
   if (fieldProps?.precision) {
     fractionDigits = {
       minimumFractionDigits: Number(fieldProps.precision),
@@ -23,14 +30,17 @@ export function FieldDigitRead(
     <span ref={ref as React.Ref<HTMLSpanElement>}>
       {fieldProps?.prefix}
       {!fieldProps?.stringMode
-        ? fieldProps?.formatter?.(digit) || digit
+        ? fieldProps?.formatter?.(digit, {
+            userTyping: false,
+            input: String(digit),
+          }) || digit
         : text}
       {fieldProps?.suffix}
     </span>
   );
 
   if (render) {
-    return render(text, { mode: type, ...fieldProps }, dom);
+    return render(text, { ...fieldProps, mode: type }, dom);
   }
   return dom;
 }

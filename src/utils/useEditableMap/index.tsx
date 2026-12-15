@@ -47,7 +47,7 @@ const warning = (messageStr: React.ReactNode) => {
  * - 嵌套数组 key（如 ['address','city']）：仅更新 data.address.city，不会把 data.address 整个替换掉
  *   这避免了之前 `{ ...data, ...row }` 顶层合并导致兄弟字段（如 data.address.zipcode）被丢失的问题。
  */
-function editableRowByKey<RecordType extends Record<string, any>>({
+function editableRowByKey<RecordType extends object>({
   data,
   row,
   key,
@@ -85,7 +85,7 @@ export type AddLineOptions = {
  * @param props
  */
 export function useEditableMap<
-  RecordType extends Record<string, any> = Record<string, any>,
+  RecordType extends object = Record<string, unknown>,
 >(
   props: RowEditableConfig<RecordType> & {
     dataSource: RecordType;
@@ -130,7 +130,7 @@ export function useEditableMap<
   const triggerOnChange = useRefFunction((nextKeys: React.Key[]) => {
     if (!props.onChange) return;
     const editingRows = nextKeys.map((key) =>
-      get(props.dataSource as any, [String(key)]),
+      get(props.dataSource, [String(key)]),
     ) as RecordType[];
     props.onChange(nextKeys, editingRows);
   });
@@ -190,7 +190,7 @@ export function useEditableMap<
    * @param recordValue 显式传入的"编辑前快照"，未传则从 dataSource 按 key 路径取
    */
   const startEditable = useRefFunction(
-    (recordKey: RecordKey, recordValue?: any): boolean => {
+    (recordKey: RecordKey, recordValue?: unknown): boolean => {
       if (!validateCanStartEdit()) {
         return false;
       }
@@ -241,7 +241,7 @@ export function useEditableMap<
 
   /**
    * 取消编辑的回调（透传给 props.onCancel，后者返回 false 视为失败、其他视为成功）。
-   * NOTE: "false 即失败" 是与 RowEditableConfig 共用的隐式协议，类型上是 `Promise<any | void>`，
+   * NOTE: "false 即失败" 是与 RowEditableConfig 共用的隐式协议，类型上是 `Promise<unknown>`，
    *       这里在文档里显式说明便于消费方理解。
    */
   const onCancel = useRefFunction(
@@ -249,7 +249,7 @@ export function useEditableMap<
       recordKey: RecordKey,
       editRow: RecordType & { index?: number },
       originRow: RecordType & { index?: number },
-      newLine?: NewLineConfig<any>,
+      newLine?: NewLineConfig<RecordType>,
     ): Promise<boolean> => {
       const success = await props?.onCancel?.(
         recordKey,

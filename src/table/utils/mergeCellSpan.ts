@@ -67,12 +67,12 @@ function isMarkerColumn(column: unknown): boolean {
 /** 深度优先拍平列配置（含分组表头 children） */
 function flattenProColumns<T>(
   columns: readonly unknown[] | undefined,
-): ProColumns<T, any>[] {
-  const result: ProColumns<T, any>[] = [];
+): ProColumns<T, unknown>[] {
+  const result: ProColumns<T, unknown>[] = [];
   const walk = (cols: readonly unknown[] | undefined) => {
     cols?.forEach((column) => {
       if (!column || isMarkerColumn(column)) return;
-      const proColumn = column as ProColumns<T, any>;
+      const proColumn = column as ProColumns<T, unknown>;
       result.push(proColumn);
       if (proColumn.children?.length) walk(proColumn.children);
     });
@@ -88,7 +88,7 @@ function flattenProColumns<T>(
  * mergeFields 指定但无对应列时回退为字段路径取值。
  */
 export function resolveMergeFieldDescriptors<T>(
-  columns: ProColumns<T, any>[] | undefined,
+  columns: readonly unknown[] | undefined,
   mergeFields?: string[],
 ): MergeFieldDescriptor<T>[] {
   const flatColumns = flattenProColumns(columns);

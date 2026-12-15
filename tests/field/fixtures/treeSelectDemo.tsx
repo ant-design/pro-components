@@ -3,8 +3,8 @@ import type { TreeSelectProps } from 'antd';
 import { waitTime } from '../../util';
 
 export function TreeSelectDemo(
-  props: TreeSelectProps<any> & {
-    request?: (...args: any) => any;
+  props: TreeSelectProps & {
+    request?: import('../../../src/utils').ProFieldRequestData;
   },
 ) {
   const { request, value, ...fieldProps } = props;
@@ -29,7 +29,7 @@ export function TreeSelectDemo(
       mode="edit"
       valueType="treeSelect"
       request={async () => {
-        request?.();
+        request?.({}, {});
         await waitTime(100);
         return [
           {

@@ -14,8 +14,18 @@ import ProField from '../Field';
 const valueType = 'time' as const;
 const FALLBACK_VALUE_TYPE_MAP: Record<string, ValueTypeRenderFallback> = {
   [valueType]: {
-    render: (text, props) => <FieldTimePicker {...props} text={text} />,
-    formItemRender: (text, props) => <FieldTimePicker {...props} text={text} />,
+    render: (text, props) => (
+      <FieldTimePicker
+        {...props}
+        text={text as React.ComponentProps<typeof FieldTimePicker>['text']}
+      />
+    ),
+    formItemRender: (text, props) => (
+      <FieldTimePicker
+        {...props}
+        text={text as React.ComponentProps<typeof FieldTimePicker>['text']}
+      />
+    ),
   },
 };
 
@@ -59,8 +69,6 @@ const ProFormTimePicker: React.FC<ProFormFieldItemProps<DatePickerProps>> = ({
 
 const WrappedProFormTimePicker: typeof ProFormTimePicker & {
   RangePicker: typeof ProFormTimeRangePicker;
-} = ProFormTimePicker as any;
-
-WrappedProFormTimePicker.RangePicker = ProFormTimeRangePicker;
+} = Object.assign(ProFormTimePicker, { RangePicker: ProFormTimeRangePicker });
 
 export default WrappedProFormTimePicker;

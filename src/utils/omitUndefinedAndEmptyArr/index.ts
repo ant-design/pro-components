@@ -1,8 +1,7 @@
-export const omitUndefinedAndEmptyArr = <T extends Record<string, any>>(
-  obj: T,
-): T => {
-  const newObj = {} as Record<string, any> as Record<string, any>;
-  Object.keys(obj || {}).forEach((key) => {
+export const omitUndefinedAndEmptyArr = <T extends object>(obj?: T): T => {
+  if (!obj) return {} as T;
+  const newObj: Partial<T> = {};
+  (Object.keys(obj || {}) as (keyof T)[]).forEach((key) => {
     if (Array.isArray(obj[key]) && obj[key]?.length === 0) {
       return;
     }

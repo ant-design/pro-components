@@ -196,10 +196,10 @@ describe('#9793 global valueTypeMap overrides built-in valueType', () => {
 type FormCase = {
   label: string;
   valueType: string;
-  Component: ComponentType<any>;
-  initialValue: any;
+  Component: ComponentType<{ name: string }>;
+  initialValue: unknown;
   builtinSelector: string;
-  extraProps?: Record<string, any>;
+  extraProps?: Record<string, unknown>;
 };
 
 const standaloneFormCases: FormCase[] = [
@@ -336,10 +336,7 @@ describe('standalone form components nested in table/descriptions', () => {
   it('preserves proFieldProps.locale when no top-level locale is given', async () => {
     const wrapper = render(
       <ProForm submitter={false} initialValues={{ amount: 44.33 }}>
-        <ProFormMoney
-          name="amount"
-          proFieldProps={{ locale: 'en-US' } as any}
-        />
+        <ProFormMoney name="amount" proFieldProps={{ locale: 'en-US' }} />
       </ProForm>,
     );
 
@@ -357,7 +354,7 @@ describe('standalone form components nested in table/descriptions', () => {
         <ProFormMoney
           name="amount"
           locale="ru-RU"
-          proFieldProps={{ locale: 'en-US' } as any}
+          proFieldProps={{ locale: 'en-US' }}
         />
       </ProForm>,
     );
@@ -400,12 +397,12 @@ describe.each([
   {
     name: 'ProFormMoney',
     valueType: 'money',
-    Component: ProFormMoney as ComponentType<any>,
+    Component: ProFormMoney,
   },
   {
     name: 'ProFormText',
     valueType: 'text',
-    Component: ProFormText as ComponentType<any>,
+    Component: ProFormText,
   },
 ])('$name field-level renderer props', ({ valueType, Component }) => {
   const overrideMap = {
@@ -416,13 +413,13 @@ describe.each([
   };
 
   it('keeps value on the field-level render callback', async () => {
-    const received: any[] = [];
+    const received: Record<string, unknown>[] = [];
     const wrapper = render(
       <ProConfigProvider valueTypeMap={overrideMap}>
         <ProForm submitter={false} readonly initialValues={{ field: 44.33 }}>
           <Component
             name="field"
-            render={(text: any, props: any) => {
+            render={(text: unknown, props: Record<string, unknown>) => {
               received.push(props);
               return <span>FIELD_READ</span>;
             }}
@@ -439,13 +436,13 @@ describe.each([
   });
 
   it('keeps value on the field-level formItemRender callback', async () => {
-    const received: any[] = [];
+    const received: Record<string, unknown>[] = [];
     const wrapper = render(
       <ProConfigProvider valueTypeMap={overrideMap}>
         <ProForm submitter={false} initialValues={{ field: 44.33 }}>
           <Component
             name="field"
-            formItemRender={(text: any, props: any) => {
+            formItemRender={(text: unknown, props: Record<string, unknown>) => {
               received.push(props);
               return <span>FIELD_EDIT</span>;
             }}
@@ -462,16 +459,16 @@ describe.each([
   });
 
   it('keeps flat props on callbacks passed through proFieldProps', async () => {
-    const readProps: any[] = [];
-    const editProps: any[] = [];
-    const emptyProps: any[] = [];
+    const readProps: Record<string, unknown>[] = [];
+    const editProps: Record<string, unknown>[] = [];
+    const emptyProps: Record<string, unknown>[] = [];
     const wrapper = render(
       <ProConfigProvider valueTypeMap={overrideMap}>
         <ProForm submitter={false} readonly initialValues={{ field: 44.33 }}>
           <Component
             name="field"
             proFieldProps={{
-              render: (text: any, props: any) => {
+              render: (text: unknown, props: Record<string, unknown>) => {
                 readProps.push(props);
                 return <span>PRO_READ</span>;
               },
@@ -482,7 +479,10 @@ describe.each([
           <Component
             name="field"
             proFieldProps={{
-              formItemRender: (text: any, props: any) => {
+              formItemRender: (
+                text: unknown,
+                props: Record<string, unknown>,
+              ) => {
                 editProps.push(props);
                 return <span>PRO_EDIT</span>;
               },
@@ -493,7 +493,7 @@ describe.each([
           <Component
             name="field"
             proFieldProps={{
-              render: (text: any, props: any) => {
+              render: (text: unknown, props: Record<string, unknown>) => {
                 emptyProps.push(props);
                 return <span>PRO_EMPTY</span>;
               },

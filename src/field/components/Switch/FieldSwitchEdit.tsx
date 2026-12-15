@@ -7,7 +7,7 @@ import type { ProFieldFC } from '../../types';
 type Props = Parameters<
   ProFieldFC<{
     text: boolean;
-    fieldProps?: SwitchProps;
+    fieldProps?: SwitchProps & { variant?: string };
     variant?: 'outlined' | 'borderless' | 'filled';
   }>
 >[0] & {
@@ -19,14 +19,14 @@ export function FieldSwitchEdit(props: Props, ref: React.Ref<unknown>) {
 
   const editDom = (
     <Switch
-      ref={ref as React.Ref<any>}
+      ref={ref as React.Ref<React.ComponentRef<typeof import('antd').Switch>>}
       {...omit(fieldProps || {}, ['value'])}
       checked={fieldProps?.checked ?? fieldProps?.value}
     />
   );
 
   if (formItemRender) {
-    return formItemRender(text, { mode, ...fieldProps }, editDom);
+    return formItemRender(text, { ...fieldProps, mode }, editDom);
   }
   return editDom;
 }

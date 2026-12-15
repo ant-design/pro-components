@@ -73,10 +73,10 @@ The definition of `formItemRender`, the exact value of which can be seen by open
  formItemRender?: (
     item: ProColumns<T>,
     config: {
-      value?: any;
-      onSelect?: (value: any) => void;
+      value?: unknown;
+      onSelect?: (value: unknown) => void;
       type: ProTableTypes;
-      defaultRender: (newItem: ProColumns<any>) => JSX.Element | null;
+      defaultRender: (newItem: ProColumns) => JSX.Element | null;
     },
     form: FormInstance,
   ) => JSX.Element | false | null;

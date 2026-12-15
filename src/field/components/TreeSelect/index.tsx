@@ -64,7 +64,7 @@ const FieldTreeSelect: ProFieldFC<{} & FieldSelectProps> = (
     autoClearSearchValue: propsAutoClearSearchValue,
     searchValue: propsSearchValueProp,
     ...fieldProps
-  } = omit(rest.fieldProps, ['treeData']) as TreeSelectFieldProps;
+  } = omit(rest.fieldProps ?? {}, ['treeData']) as TreeSelectFieldProps;
   const showSearchConfig = typeof showSearch === 'object' ? showSearch : {};
 
   const onSearch =
@@ -82,7 +82,7 @@ const FieldTreeSelect: ProFieldFC<{} & FieldSelectProps> = (
       ? showSearchConfig.searchValue
       : propsSearchValueProp;
 
-  const variant = propsVariant ?? (fieldProps as any)?.variant;
+  const variant = propsVariant ?? fieldProps?.variant;
 
   const intl = useIntl();
 
@@ -97,9 +97,7 @@ const FieldTreeSelect: ProFieldFC<{} & FieldSelectProps> = (
   const setSearchValue = useCallback(
     (
       updater:
-        | string
-        | undefined
-        | ((prev: string | undefined) => string | undefined),
+        string | undefined | ((prev: string | undefined) => string | undefined),
     ) => {
       setSearchValueInner((prev) => {
         const next =
@@ -127,11 +125,7 @@ const FieldTreeSelect: ProFieldFC<{} & FieldSelectProps> = (
     return optionsToValueEnum(options, fieldProps?.fieldNames);
   }, [fieldProps?.fieldNames, mode, options]);
 
-  const onChange: TreeSelectProps<any>['onChange'] = (
-    value,
-    optionList,
-    extra,
-  ) => {
+  const onChange: TreeSelectProps['onChange'] = (value, optionList, extra) => {
     // 将搜索框置空 和 antd 行为保持一致
     if (showSearch && autoClearSearchValue) {
       fetchData(undefined);

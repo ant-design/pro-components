@@ -26,7 +26,9 @@ describe('convertValue and transform pipeline (#8907, #8480, #9120, #9032)', () 
           convertValue={(value) =>
             typeof value === 'string' ? value.split(':').map(Number) : value
           }
-          transform={(value) => ({ printing_time: `${value[0]}:${value[1]}` })}
+          transform={(value: string[]) => ({
+            printing_time: `${value[0]}:${value[1]}`,
+          })}
         >
           <ProFormText fieldProps={{ 'data-testid': 'hours' }} />
           <ProFormText fieldProps={{ 'data-testid': 'minutes' }} />
@@ -101,7 +103,9 @@ describe('convertValue and transform pipeline (#8907, #8480, #9120, #9032)', () 
           <ProFormList name="groups">
             <ProFormText
               name="name"
-              transform={(value) => ({ normalizedName: value.toUpperCase() })}
+              transform={(value: string) => ({
+                normalizedName: value.toUpperCase(),
+              })}
             />
           </ProFormList>
         </ProFormList>
@@ -156,7 +160,7 @@ describe('convertValue and transform pipeline (#8907, #8480, #9120, #9032)', () 
           {
             title: '编码',
             dataIndex: 'code',
-            convertValue: (value) => value?.toUpperCase(),
+            convertValue: (value: string) => value?.toUpperCase(),
           },
         ]}
       />,

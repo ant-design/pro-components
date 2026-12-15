@@ -8,7 +8,8 @@ export interface ProLayoutBaseMenuToken extends ProAliasToken {
 
 export const genProLayoutBaseMenuStyle: GenerateStyle<
   ProLayoutBaseMenuToken
-> = (token, mode) => {
+> = (token, rawMode) => {
+  const mode = typeof rawMode === 'string' ? rawMode : '';
   const menuToken = mode.includes('horizontal')
     ? token.layout?.header
     : token.layout?.sider;

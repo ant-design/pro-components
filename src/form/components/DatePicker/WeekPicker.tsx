@@ -10,22 +10,27 @@ const valueType = 'dateWeek' as const;
  * @param
  */
 const ProFormDatePickerWeek: React.FC<ProFormFieldItemProps<WeekPickerProps>> =
-  React.forwardRef(({ proFieldProps, fieldProps, ...rest }, ref: any) => {
-    return (
-      <BaseDatePicker
-        valueType={valueType}
-        ref={ref as any}
-        fieldProps={{
-          ...fieldProps,
-        }}
-        proFieldProps={proFieldProps}
-        fieldConfig={{
-          valueType,
-          customLightMode: true,
-        }}
-        {...rest}
-      />
-    );
-  });
+  React.forwardRef(
+    (
+      { proFieldProps, fieldProps, ...rest },
+      ref: React.ForwardedRef<unknown>,
+    ) => {
+      return (
+        <BaseDatePicker
+          valueType={valueType}
+          ref={ref}
+          fieldProps={{
+            ...fieldProps,
+          }}
+          proFieldProps={proFieldProps}
+          fieldConfig={{
+            valueType,
+            customLightMode: true,
+          }}
+          {...rest}
+        />
+      );
+    },
+  );
 
 export default ProFormDatePickerWeek;

@@ -48,7 +48,7 @@ describe('#8976 group 菜单标题颜色', () => {
         token={{
           sider: {
             colorTextMenuSecondary: '#00ff00',
-          } as any,
+          },
         }}
       >
         welcome
@@ -76,7 +76,7 @@ describe('#8637 top 模式二级菜单背景', () => {
         token={{
           header: {
             colorBgHeader: '#001529',
-          } as any,
+          },
         }}
       >
         welcome
@@ -162,8 +162,7 @@ describe('#8748/#8672 移动端抽屉', () => {
     expect(
       getInjectedCss(
         (css) =>
-          css.includes('ant-drawer-inline') &&
-          css.includes('position:fixed'),
+          css.includes('ant-drawer-inline') && css.includes('position:fixed'),
       ),
     ).toBe(true);
   });

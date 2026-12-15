@@ -67,7 +67,7 @@ export type SettingDrawerProps = {
   settings?: MergerSettingsType<ProSettings>;
   collapse?: boolean;
   onCollapseChange?: (collapse: boolean) => void;
-  getContainer?: any;
+  getContainer?: DrawerProps['getContainer'];
   hideHintAlert?: boolean;
   hideCopyButton?: boolean;
   /** 使用实验性质的黑色主题 */
@@ -86,26 +86,17 @@ export type SettingDrawerState = {
   language?: string;
 } & MergerSettingsType<ProSettings>;
 
-type StateKey = keyof ProSettings;
-
 const getDifferentSetting = (
-  state: Partial<ProSettings>,
-): Record<string, any> => {
-  const stateObj = {} as typeof state;
-  (Object.keys(state) as StateKey[]).forEach((key) => {
-    if (
-      state[key] !== defaultSettings[key] &&
-      //@ts-ignore
-      key !== 'collapse'
-    ) {
-      stateObj[key as 'navTheme'] = state[key as 'navTheme'];
-    } else {
-      stateObj[key] = undefined;
-    }
+  state: Partial<ProSettings> & { collapse?: boolean },
+): Record<string, unknown> => {
+  const stateObj: Record<string, unknown> = {};
+  for (const key of Object.keys(state) as (keyof typeof state)[]) {
+    const value = state[key];
+    stateObj[key] =
+      key !== 'collapse' && value !== defaultSettings[key] ? value : undefined;
     if (key.includes('Render'))
-      stateObj[key as 'headerRender'] =
-        state[key] === false ? false : undefined;
-  });
+      stateObj[key] = value === false ? false : undefined;
+  }
   stateObj.menu = undefined;
   return stateObj;
 };
@@ -118,20 +109,22 @@ export { getFormatMessage };
  * @param param0
  */
 const initState = (
-  urlParams: Record<string, any>,
+  urlParams: Record<string, unknown>,
   settings: Partial<ProSettings>,
   onSettingChange: SettingDrawerProps['onSettingChange'],
 ) => {
   if (!isBrowser()) return;
 
-  const replaceSetting = {} as Record<string, any>;
+  const replaceSetting = {} as Record<string, unknown>;
   Object.keys(urlParams).forEach((key) => {
     if (
       defaultSettings[key as 'navTheme'] ||
       defaultSettings[key as 'navTheme'] === undefined
     ) {
       if (key === 'colorPrimary') {
-        replaceSetting[key] = genStringToTheme(urlParams[key]);
+        replaceSetting[key] = genStringToTheme(
+          urlParams[key] as string | undefined,
+        );
         return;
       }
       replaceSetting[key] = urlParams[key];
@@ -151,7 +144,7 @@ const initState = (
 };
 
 const getParamsFromUrl = (
-  urlParams: Record<string, any>,
+  urlParams: Record<string, unknown>,
   settings?: MergerSettingsType<ProSettings>,
 ) => {
   if (!isBrowser()) return defaultSettings;
@@ -320,8 +313,8 @@ export const SettingDrawer: React.FC<SettingDrawerProps> = (props) => {
    * @param key
    * @param value
    */
-  const changeSetting = (key: string, value: string | boolean) => {
-    const nextState = {} as Record<string, any> as any;
+  const changeSetting = (key: string, value: string | boolean | undefined) => {
+    const nextState = {} as Record<string, unknown>;
     nextState[key] = value;
 
     if (key === 'layout') {
@@ -619,8 +612,8 @@ export const SettingDrawer: React.FC<SettingDrawerProps> = (props) => {
                       message.success(
                         formatMessage({ id: 'app.setting.copyinfo' }),
                       );
-                    } catch (error) {
-                      // console.log(error);
+                    } catch {
+                      // Clipboard access may be disabled by the browser.
                     }
                   }}
                 >

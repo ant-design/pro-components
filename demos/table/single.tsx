@@ -34,7 +34,7 @@ export default () => (
     request={async ({ title, state, current = 1, pageSize = 3 }) => {
       const filtered = issues.filter(
         (item) =>
-          (!title || item.title.includes(title)) &&
+          (!title || item.title.includes(String(title))) &&
           (!state || item.state === state),
       );
       return {

@@ -1,5 +1,6 @@
 ﻿import React, { useContext, useMemo } from 'react';
 import { ProField } from '../../../field';
+import type { FieldLevelRenderer } from '../../../field/ValueTypeToComponent';
 import type { ProSchema } from '../../../utils';
 import { runFunction, useRefFunction } from '../../../utils';
 import type { ProFieldValueTypeInput } from '../../../utils';
@@ -8,51 +9,55 @@ import type { ProFormFieldItemProps } from '../../typing';
 import { createProFormField } from '../FormItem/createProFormField';
 
 export type ProFormFieldProps<
-  T = any,
-  FiledProps = Record<string, any>,
-> = ProSchema<
-  T,
-  ProFormFieldItemProps<FiledProps> & {
-    mode?: 'edit' | 'read' | 'update';
-    // 用来判断是不是被嵌套渲染的 dom
-    isDefaultDom?: boolean;
-    ref?: any;
-    text?: any;
-    getFieldProps?: () => Record<string, any>;
-    getFormItemProps?: () => Record<string, any>;
-    /**
-     * dependencies value
-     */
-    dependenciesValues?: Record<string, any>;
-    originDependencies?: Record<string, any>;
-  },
-  any,
-  any
->;
+  T = Record<string, unknown>,
+  FiledProps = Record<string, unknown>,
+> = ProFormFieldItemProps<FiledProps> &
+  Omit<
+    ProSchema<
+      T,
+      {
+        mode?: 'edit' | 'read' | 'update';
+        onChange?(value: unknown, ...args: unknown[]): void;
+        // 用来判断是不是被嵌套渲染的 dom
+        isDefaultDom?: boolean;
+        ref?: React.Ref<unknown>;
+        text?: import('../../../utils').ProFieldTextType;
+        getFieldProps?: () => Record<string, unknown>;
+        getFormItemProps?: () => Record<string, unknown>;
+        /**
+         * dependencies value
+         */
+        dependenciesValues?: Record<string, unknown>;
+        originDependencies?: import('antd').FormItemProps['dependencies'];
+      },
+      'form',
+      ProFieldValueTypeInput
+    >,
+    'fieldProps' | 'params' | 'render' | 'formItemRender'
+  > & { render?: FieldLevelRenderer; formItemRender?: FieldLevelRenderer };
 
 const BaseProFormField = React.forwardRef<
-  any,
+  unknown,
   ProFormFieldProps & {
-    onChange?: (...args: any) => any;
     autoFocus?: boolean;
   }
 >((props, forwardedRef) => {
   const {
     fieldProps,
     children,
-    labelCol,
-    label,
+    labelCol: _labelCol,
+    label: _label,
     autoFocus,
-    isDefaultDom,
+    isDefaultDom: _isDefaultDom,
     render,
     proFieldProps,
     formItemRender,
     valueType,
-    initialValue,
+    initialValue: _initialValue,
     onChange,
     valueEnum,
     params,
-    name,
+    name: _name,
     dependenciesValues,
     cacheForSwr = false,
     valuePropName = 'value',
@@ -76,9 +81,9 @@ const BaseProFormField = React.forwardRef<
       : params;
   }, [dependenciesValues, params, restProps.request]);
 
-  const memoUnChange = useRefFunction((...restParams: any) => {
-    if (fieldProps?.onChange) {
-      (fieldProps?.onChange as any)?.(...restParams);
+  const memoUnChange = useRefFunction((...restParams: unknown[]) => {
+    if (typeof fieldProps?.onChange === 'function') {
+      fieldProps?.onChange?.(...restParams);
       return;
     }
   });
@@ -101,14 +106,14 @@ const BaseProFormField = React.forwardRef<
         const { readonly: _readonly, ...restWithoutReadonly } = restProps;
         return React.cloneElement(children, {
           ...restWithoutReadonly,
-          onChange: (...restParams: any) => {
-            if (fieldProps?.onChange) {
-              (fieldProps?.onChange as any)?.(...restParams);
+          onChange: (...restParams: [unknown, ...unknown[]]) => {
+            if (typeof fieldProps?.onChange === 'function') {
+              fieldProps?.onChange?.(...restParams);
               return;
             }
             onChange?.(...restParams);
           },
-          ...((children?.props as any) || {}),
+          ...(children?.props || {}),
         });
       }
       return <>{children}</>;
@@ -123,16 +128,22 @@ const BaseProFormField = React.forwardRef<
   return (
     <ProField
       ref={forwardedRef}
-      text={fieldProps?.[valuePropName]}
-      render={render as any}
-      formItemRender={formItemRender as any}
+      text={
+        fieldProps?.[valuePropName] as import('../../../utils').ProFieldTextType
+      }
+      render={
+        render as import('../../../field/types').ProFieldPropsType['render']
+      }
+      formItemRender={
+        formItemRender as import('../../../field/types').ProFieldPropsType['formItemRender']
+      }
       // #9002 保持 valueType 为 undefined 透传（缺省标记），不要在此处补 'text'：
       // ProFieldCore 依据「是否显式传入」决定 valueEnum → select 的智能推断
       valueType={valueType as ProFieldValueTypeInput}
       cacheForSwr={cacheForSwr}
       fieldProps={memoFieldProps}
       valueEnum={runFunction(valueEnum)}
-      {...proFieldProps}
+      {...(proFieldProps as Omit<typeof proFieldProps, 'render'>)}
       {...restProps}
       mode={fieldMode}
       params={propsParams}
@@ -141,10 +152,9 @@ const BaseProFormField = React.forwardRef<
 });
 BaseProFormField.displayName = 'ProFormComponent';
 
-const ProFormField = createProFormField<ProFormFieldProps>?.(BaseProFormField) as <
-  FiledProps,
-  DataType = Record<string, any>,
->(
+const ProFormField = createProFormField<ProFormFieldProps>?.(
+  BaseProFormField as React.ComponentType<ProFormFieldProps>,
+) as <FiledProps, DataType = Record<string, unknown>>(
   props: ProFormFieldProps<DataType, FiledProps>,
 ) => React.ReactElement;
 

@@ -8,14 +8,14 @@ import ruRU from './locale/ru_RU';
 import zhCN from './locale/zh_CN';
 import zhTW from './locale/zh_TW';
 
-const getMessage = (messages: Record<string, any>, id: string) => {
+const getMessage = (messages: Record<string, unknown>, id: string) => {
   const value = get(messages, id.replace(/\[(\d+)\]/g, '.$1').split('.'));
   return typeof value === 'string' ? value : undefined;
 };
 
 const createRuntimeIntl = (
   locale: string,
-  messages: Record<string, any>,
+  messages: Record<string, unknown>,
 ): IntlType => ({
   locale,
   getMessage: (id, defaultMessage) =>

@@ -38,13 +38,13 @@ const resolveCardVariant = (
 };
 
 // 子卡片元素类型：props 形如 CardProps，组件类型用 React.JSXElementConstructor 收紧，
-// 比 any 安全，但仍允许 React.cloneElement / element.type?.isProCard 这类访问。
+// 允许通过 React.cloneElement 更新子卡片，也可以读取 element.type.isProCard。
 type ProCardChildType = React.ReactElement<
   CardProps,
   React.JSXElementConstructor<CardProps> & { isProCard?: boolean }
 >;
 
-const Card = React.forwardRef((props: CardProps, ref: any) => {
+const Card = React.forwardRef<HTMLDivElement, CardProps>((props, ref) => {
   const {
     className,
     rootClassName,

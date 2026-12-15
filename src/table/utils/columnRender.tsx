@@ -17,13 +17,13 @@ import cellRenderToFromItem from './cellRenderToFromItem';
 /** 转化列的定义 */
 type ColumnRenderInterface<T> = {
   columnProps: ProColumns<T>;
-  text: any;
+  text: unknown;
   rowData: T;
   index: number;
   columnEmptyText?: ProFieldEmptyText;
   type: ProSchemaComponentTypes;
   counter: ReturnType<ContainerType>;
-  editableUtils: UseEditableUtilType;
+  editableUtils: UseEditableUtilType<T & object>;
   subName: string[];
   marginSM?: number;
 };
@@ -33,7 +33,7 @@ type ColumnRenderInterface<T> = {
  *
  * @param item
  */
-export const renderColumnsTitle = (item: ProColumns<any>) => {
+export const renderColumnsTitle = <T,>(item: ProColumns<T>) => {
   const { title } = item;
   const ellipsis =
     typeof item?.ellipsis === 'boolean' ? item?.ellipsis : !!item?.ellipsis;
@@ -47,7 +47,7 @@ export const renderColumnsTitle = (item: ProColumns<any>) => {
 
 /** 判断是否为不可编辑的单元格 */
 function isNotEditableCell<T>(
-  text: any,
+  text: unknown,
   rowData: T,
   index: number,
   editable?: ProTableEditableFnType<T> | boolean,
@@ -66,14 +66,14 @@ function isNotEditableCell<T>(
  * @param dataIndex
  * @returns
  */
-export const defaultOnFilter = (
+export const defaultOnFilter = <T,>(
   value: string,
-  record: any,
+  record: T,
   dataIndex: string | string[],
 ) => {
   const recordElement = Array.isArray(dataIndex)
     ? get(record, dataIndex as string[])
-    : record[dataIndex];
+    : record[dataIndex as keyof T];
   const itemValue = String(recordElement) as string;
 
   return String(itemValue) === String(value);
@@ -95,7 +95,7 @@ export function columnRender<T extends AnyObject>({
   subName,
   marginSM,
   editableUtils,
-}: ColumnRenderInterface<T>): any {
+}: ColumnRenderInterface<T>) {
   const { action, prefixName } = counter;
   const {
     isEditable,
@@ -103,9 +103,14 @@ export function columnRender<T extends AnyObject>({
     isRowEditable,
     cellEditableKeys = [],
   } = editableUtils.isEditable(rowData, index);
-  const { renderText = (val: any) => val } = columnProps;
+  const { renderText = (val: unknown) => val } = columnProps;
 
-  const renderTextStr = renderText(text, rowData, index, action as ActionType);
+  const renderTextStr = renderText(
+    text,
+    rowData,
+    index,
+    action as ActionType,
+  ) as React.ReactNode;
 
   // cell 粒度：当前列的复合键（`${rowKey}:${dataIndex}`）是否激活
   const columnId = [columnProps.key ?? columnProps.dataIndex ?? index]
@@ -145,7 +150,7 @@ export function columnRender<T extends AnyObject>({
     type,
     recordKey,
     mode,
-    prefixName,
+    prefixName: prefixName as string | undefined,
     editableUtils,
   });
 

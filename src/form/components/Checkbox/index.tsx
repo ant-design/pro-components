@@ -19,8 +19,18 @@ import { createProFormField } from '../FormItem/createProFormField';
 
 const FALLBACK_VALUE_TYPE_MAP: Record<string, ValueTypeRenderFallback> = {
   checkbox: {
-    render: (text, props) => <FieldCheckbox {...props} text={text} />,
-    formItemRender: (text, props) => <FieldCheckbox {...props} text={text} />,
+    render: (text, props) => (
+      <FieldCheckbox
+        {...props}
+        text={text as React.ComponentProps<typeof FieldCheckbox>['text']}
+      />
+    ),
+    formItemRender: (text, props) => (
+      <FieldCheckbox
+        {...props}
+        text={text as React.ComponentProps<typeof FieldCheckbox>['text']}
+      />
+    ),
   },
 };
 
@@ -45,7 +55,7 @@ const CheckboxGroup: React.FC<ProFormCheckboxGroupProps> = React.forwardRef(
         <ProFormField
           ref={ref}
           valueType="checkbox"
-          valueEnum={runFunction<[any]>(valueEnum, undefined)}
+          valueEnum={runFunction(valueEnum, undefined)}
           fieldProps={{
             options,
             ...fieldProps,
@@ -82,17 +92,15 @@ const ProFormCheckboxComponents: React.FC<ProFormCheckboxProps> =
     },
   );
 
-const ProFormCheckbox = (createProFormField<ProFormCheckboxProps>)?.(
+const ProFormCheckbox = createProFormField<ProFormCheckboxProps>?.(
   ProFormCheckboxComponents,
   {
     valuePropName: 'checked',
   },
 );
 
-const WrappedProFormCheckbox: typeof ProFormCheckboxComponents & {
-  Group: typeof CheckboxGroup;
-} = ProFormCheckbox as any;
-
-WrappedProFormCheckbox.Group = CheckboxGroup;
+const WrappedProFormCheckbox = Object.assign(ProFormCheckbox, {
+  Group: CheckboxGroup,
+});
 
 export default WrappedProFormCheckbox;

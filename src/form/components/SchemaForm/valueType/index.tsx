@@ -12,7 +12,7 @@ import { group } from './group';
 import { ignore } from './ignore';
 
 // 按照数组顺序执行
-const tasks: ProSchemaRenderValueTypeFunction<any, any>[] = [
+const tasks: ProSchemaRenderValueTypeFunction[] = [
   ignore,
   group,
   formList,

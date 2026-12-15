@@ -18,14 +18,14 @@ const FALLBACK_VALUE_TYPE_MAP: Record<string, ValueTypeRenderFallback> = {
       <FieldMoney
         {...props}
         placeholder={props.placeholder as string}
-        text={text}
+        text={text as React.ComponentProps<typeof FieldMoney>['text']}
       />
     ),
     formItemRender: (text, props) => (
       <FieldMoney
         {...props}
         placeholder={props.placeholder as string}
-        text={text}
+        text={text as React.ComponentProps<typeof FieldMoney>['text']}
       />
     ),
   },
@@ -46,8 +46,8 @@ export type ProFormMoneyProps = ProFormFieldItemProps<
  * @param
  */
 type MoneyFieldRenderer = (
-  text: any,
-  props: any,
+  text: unknown,
+  props: Record<string, unknown>,
   dom: React.JSX.Element,
 ) => React.ReactNode;
 type ProFormMoneyRenderProps = ProFormMoneyProps & {
@@ -60,7 +60,7 @@ type MoneyProFieldCallbacks = {
 };
 
 const ProFormMoney: React.ForwardRefRenderFunction<
-  any,
+  unknown,
   ProFormMoneyRenderProps
 > = (
   {
@@ -89,7 +89,7 @@ const ProFormMoney: React.ForwardRefRenderFunction<
   const wrappedProFieldProps = useMemo(() => {
     const { render: proRender, formItemRender: proFormItemRender } =
       (proFieldProps || {}) as MoneyProFieldCallbacks;
-    const next: Record<string, any> = { ...proFieldProps };
+    const next: Record<string, unknown> = { ...proFieldProps };
     if (locale !== undefined) next.locale = locale;
     if (proRender) next.render = withFieldCallbackProps(proRender);
     if (proFormItemRender) {
@@ -115,8 +115,8 @@ const ProFormMoney: React.ForwardRefRenderFunction<
         // locale 经 proFieldProps 顶层透传给 FieldMoney，使 valueType 保持字符串形式，
         // 从而让全局 valueTypeMap 的自定义 render / formItemRender 能命中。
         proFieldProps={wrappedProFieldProps as typeof proFieldProps}
-        render={fieldRender as any}
-        formItemRender={fieldFormItemRender as any}
+        render={fieldRender}
+        formItemRender={fieldFormItemRender}
         {...rest}
       />
     </ProConfigProvider>

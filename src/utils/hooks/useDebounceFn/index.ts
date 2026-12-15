@@ -2,16 +2,16 @@ import { useCallback, useEffect, useRef } from 'react';
 import { useRefFunction } from '../useRefFunction';
 /**
  * 一个去抖的 hook，传入一个 function，返回一个去抖后的 function
- * @param  {(...args:T) => Promise<any>} fn
+ * @param  {(...args:T) => Promise<U>} fn
  * @param  {number} wait?
  */
-export function useDebounceFn<T extends any[], U = any>(
-  fn: (...args: T) => Promise<any>,
+export function useDebounceFn<T extends unknown[], U = unknown>(
+  fn: (...args: T) => Promise<U>,
   wait?: number,
 ) {
   const callback = useRefFunction(fn);
 
-  const timer = useRef<any>();
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const cancel = useCallback(() => {
     if (timer.current) {
@@ -21,7 +21,7 @@ export function useDebounceFn<T extends any[], U = any>(
   }, []);
 
   const run = useCallback(
-    async (...args: any): Promise<U | undefined> => {
+    async (...args: T): Promise<U | undefined> => {
       if (wait === 0 || wait === undefined) {
         return callback(...args);
       }

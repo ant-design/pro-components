@@ -28,15 +28,14 @@ import { genColumnKey } from '../../utils/index';
 import type { SettingOptionType } from '../ToolBar';
 import { useStyle } from './style';
 
-type ColumnSettingProps<T = any> = SettingOptionType & {
+type ColumnSettingProps<T = Record<string, unknown>> = SettingOptionType & {
   // `columns` 类型与 ToolBar 保持一致（TableColumnType<T> & { index? }），
-  // 使用与 ToolBar 一致的类型，以便消费 index 等字段，
-  // 同时与 GroupCheckboxList / CheckboxList 的内部 any cast 保持兼容。
+  // 使用与 ToolBar 一致的类型，保留 index 等列字段。
   columns: (TableColumnType<T> & { index?: number })[];
 };
 
 type ColumnSettingTreeNode = DataNode &
-  Omit<TableColumnType<any>, 'children'> & {
+  Omit<TableColumnType<unknown>, 'children'> & {
     parentKey?: string;
     children?: ColumnSettingTreeNode[];
   };
@@ -140,7 +139,7 @@ const CheckboxListItem: React.FC<{
   columnKey: string | number;
   className?: string;
   title?: React.ReactNode;
-  fixed?: TableColumnType<any>['fixed'];
+  fixed?: TableColumnType<unknown>['fixed'];
   showListItemOption?: boolean;
 }> = ({ columnKey, title, className, fixed, showListItemOption }) => {
   const intl = useIntl();
@@ -186,7 +185,7 @@ const CheckboxListItem: React.FC<{
 };
 
 const CheckboxList: React.FC<{
-  list: (ProColumns<any> & { index?: number })[];
+  list: (ProColumns & { index?: number })[];
   className?: string;
   title: string;
   draggable: boolean;
@@ -214,13 +213,10 @@ const CheckboxList: React.FC<{
   const treeDataConfig = useMemo(() => {
     if (!show) return {};
     const checkedKeys: string[] = [];
-    const treeMap = new Map<
-      string | number,
-      ColumnSettingTreeNode
-    >();
+    const treeMap = new Map<string | number, ColumnSettingTreeNode>();
 
     const loopData = (
-      data: any[],
+      data: (ProColumns & { index?: number })[],
       parentConfig?: ColumnsState & {
         columnKey: string;
       },
@@ -235,7 +231,7 @@ const CheckboxList: React.FC<{
           checkedKeys.push(columnKey);
         }
 
-        const item: ColumnSettingTreeNode = {
+        const item = {
           key: columnKey,
           dataIndex,
           ...omit(rest, ['className']),
@@ -250,7 +246,7 @@ const CheckboxList: React.FC<{
           // (如 L2 > L3)会被标记为叶子，列设置树无法再展开，
           // 三级及以下的列永远无法在列设置中显示/勾选。
           isLeaf: !children,
-        };
+        } as ColumnSettingTreeNode;
 
         if (children) {
           item.children = loopData(children, {
@@ -329,48 +325,50 @@ const CheckboxList: React.FC<{
   );
 
   /** 选中反选功能 */
-  const onCheckTree = useRefFunction((e) => {
-    const newColumnMap = { ...columnsMap };
+  const onCheckTree = useRefFunction(
+    (e: { checked: boolean; node: { key: React.Key } }) => {
+      const newColumnMap = { ...columnsMap };
 
-    const syncAncestorShow = (key: string | number) => {
-      const parentKey = treeDataConfig.map?.get(key)?.parentKey;
-      if (!parentKey) return;
-      if (e.checked) {
-        newColumnMap[parentKey] = { ...newColumnMap[parentKey], show: true };
-        syncAncestorShow(parentKey);
-        return;
-      }
-      const siblings = treeDataConfig.map?.get(parentKey)?.children ?? [];
-      const allSiblingsUnchecked = siblings.every(
-        (sibling) => newColumnMap[sibling.key as string]?.show === false,
-      );
-      if (allSiblingsUnchecked) {
-        newColumnMap[parentKey] = { ...newColumnMap[parentKey], show: false };
-        syncAncestorShow(parentKey);
-      }
-    };
+      const syncAncestorShow = (key: string | number) => {
+        const parentKey = treeDataConfig.map?.get(key)?.parentKey;
+        if (!parentKey) return;
+        if (e.checked) {
+          newColumnMap[parentKey] = { ...newColumnMap[parentKey], show: true };
+          syncAncestorShow(parentKey);
+          return;
+        }
+        const siblings = treeDataConfig.map?.get(parentKey)?.children ?? [];
+        const allSiblingsUnchecked = siblings.every(
+          (sibling) => newColumnMap[sibling.key as string]?.show === false,
+        );
+        if (allSiblingsUnchecked) {
+          newColumnMap[parentKey] = { ...newColumnMap[parentKey], show: false };
+          syncAncestorShow(parentKey);
+        }
+      };
 
-    const loopSetShow = (key: string | number) => {
-      const newSetting = { ...newColumnMap[key] };
-      newSetting.show = e.checked;
+      const loopSetShow = (key: string | number) => {
+        const newSetting = { ...newColumnMap[key] };
+        newSetting.show = e.checked;
 
-      // 如果含有子节点，也要同步子节点状态
-      if (treeDataConfig.map?.get(key)?.children) {
-        treeDataConfig.map
-          .get(key)
-          ?.children?.forEach((item) => loopSetShow(item.key as string));
-      }
+        // 如果含有子节点，也要同步子节点状态
+        if (treeDataConfig.map?.get(key)?.children) {
+          treeDataConfig.map
+            .get(key)
+            ?.children?.forEach((item) => loopSetShow(item.key as string));
+        }
 
-      // 先写入当前节点，再检查父节点 —— 顺序至关重要：
-      // 父节点逻辑需要读取兄弟节点的最新状态，当前节点必须先写入 newColumnMap，
-      // 否则读到的仍是旧值，导致 allSiblingsUnchecked 判断出错。
-      newColumnMap[key] = newSetting;
+        // 先写入当前节点，再检查父节点 —— 顺序至关重要：
+        // 父节点逻辑需要读取兄弟节点的最新状态，当前节点必须先写入 newColumnMap，
+        // 否则读到的仍是旧值，导致 allSiblingsUnchecked 判断出错。
+        newColumnMap[key] = newSetting;
 
-      syncAncestorShow(key);
-    };
-    loopSetShow(e.node.key);
-    setColumnsMap({ ...newColumnMap });
-  });
+        syncAncestorShow(key);
+      };
+      loopSetShow(e.node.key as string | number);
+      setColumnsMap({ ...newColumnMap });
+    },
+  );
 
   /**
    * #9115 拖拽列时接近列表边缘自动滚动。
@@ -527,7 +525,7 @@ const CheckboxList: React.FC<{
 };
 
 const GroupCheckboxList: React.FC<{
-  localColumns: (ProColumns<any> & { index?: number })[];
+  localColumns: (ProColumns & { index?: number })[];
   className?: string;
   draggable: boolean;
   checkable: boolean;
@@ -544,9 +542,9 @@ const GroupCheckboxList: React.FC<{
   listItemTitleRender,
 }) => {
   const { hashId } = useContext(ProProvider);
-  const rightList: (ProColumns<any> & { index?: number })[] = [];
-  const leftList: (ProColumns<any> & { index?: number })[] = [];
-  const list: (ProColumns<any> & { index?: number })[] = [];
+  const rightList: (ProColumns & { index?: number })[] = [];
+  const leftList: (ProColumns & { index?: number })[] = [];
+  const list: (ProColumns & { index?: number })[] = [];
   const intl = useIntl();
 
   localColumns.forEach((item) => {
@@ -610,16 +608,16 @@ const GroupCheckboxList: React.FC<{
   );
 };
 
-function ColumnSetting<T>(props: ColumnSettingProps<T>) {
+function ColumnSetting<T>(props: ColumnSettingProps<T>): React.JSX.Element {
   // 获得当前上下文的 hashID
   const counter = useContext(TableContext);
   // 注意：括号必不可少。`&` 优先级低于数组类型后缀 `[]`，
   // 若写成 `T & { ... }[]` 实际是「单个对象 & 数组」的交叉类型，
-  // 导致泛型 T 字段信息完全坍塌为 any[]（本轮修复的核心问题）。
+  // 此时无法保留每一项的泛型字段。
   const localColumns: (TableColumnType<T> & {
     index?: number;
-    fixed?: any;
-    key?: any;
+    fixed?: unknown;
+    key?: unknown;
   })[] = props.columns;
   const { checkedReset = true } = props;
   const {
@@ -635,15 +633,21 @@ function ColumnSetting<T>(props: ColumnSettingProps<T>) {
    * @param show
    */
   const setAllSelectAction = useRefFunction((show: boolean = true) => {
-    const columnKeyMap = {} as Record<string, any>;
-    const loopColumns = (columns: any) => {
-      columns.forEach(({ key, fixed, index, children, disable }: any) => {
+    const columnKeyMap: Record<string, ColumnsState> = {};
+    const loopColumns = (
+      columns: (TableColumnType<T> & {
+        index?: number;
+        children?: TableColumnType<T>[];
+        disable?: ColumnsState['disable'];
+      })[],
+    ) => {
+      columns.forEach(({ key, fixed, index, children, disable }) => {
         const columnKey = genColumnKey(key, index);
         if (columnKey) {
           columnKeyMap[columnKey] = {
             // 子节点 disable 时，不修改节点显示状态
             show: disable ? columnsMap?.[columnKey]?.show : show,
-            fixed,
+            fixed: fixed as ColumnsState['fixed'],
             disable,
             order: columnsMap?.[columnKey]?.order,
           };
@@ -751,7 +755,7 @@ function ColumnSetting<T>(props: ColumnSettingProps<T>) {
           draggable={props.draggable ?? true}
           showListItemOption={props.showListItemOption ?? true}
           className={className}
-          localColumns={localColumns as any}
+          localColumns={localColumns as (ProColumns & { index?: number })[]}
           listsHeight={props.listsHeight}
           listItemTitleRender={props.listItemTitleRender}
         />

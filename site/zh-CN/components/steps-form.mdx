@@ -72,7 +72,7 @@ StepsForm 通过 Provider 来管理子表单的数据，每个子表单都是完
 | stepsFormRender | 自定义整个表单区域（返回的 dom 在表单的外部）                                                    | `(formDom: ReactNode, submitter: ReactNode) => ReactNode`         | -       |
 | stepsRender     | 自定义步骤器                                                                                     | `(steps, dom) => ReactNode`                                       | -       |
 | layoutRender    | 自定义整个布局，可将 stepsDom 和 formDom 放置到任意位置                                          | `({stepsDom, formDom}) => ReactNode`                              | -       |
-| formRef         | 当前展示表单的 `formRef`（便于自定义触发）                                                       | `MutableRefObject<ProFormInstance<any> \| undefined \| null>`     | -       |
+| formRef         | 当前展示表单的 `formRef`（便于自定义触发）                                                       | `MutableRefObject<ProFormInstance \| undefined \| null>`     | -       |
 | stepsFormRef    | 分步容器 ref，可合并取值、获取指定步表单实例、无校验跳转等                                       | `MutableRefObject<StepsFormRef \| null \| undefined>`             | -       |
 | formMapRef      | 所有表单的 formMapRef                                                                            | `MutableRefObject<MutableRefObject<FormInstance \| undefined>[]>` | -       |
 | allowStepSelect | 是否允许点击步骤条切换步骤（不触发表单校验）                                                     | `boolean`                                                         | `false` |

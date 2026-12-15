@@ -4,7 +4,7 @@ import merge from 'es-toolkit/compat/merge';
 import { createContext, useEffect, useMemo, useRef, useState } from 'react';
 import type { DensitySize } from '../components/ToolBar/DensityIcon';
 import type { ProTableProps } from '../index';
-import type { ActionType, ProColumns } from '../typing';
+import type { ActionType } from '../typing';
 import { genColumnKey } from '../utils';
 import { useRefFunction } from '../../utils';
 
@@ -21,22 +21,27 @@ export type ColumnsState = {
 
 export type ProTableColumn<T> = ColumnsState & TableColumnType<T>;
 
-export type UseContainerProps<T = any> = {
+export type UseContainerProps<T = Record<string, unknown>> = {
   size?: DensitySize;
   defaultSize?: DensitySize;
   onSizeChange?: (size: DensitySize) => void;
-  columns?: ProTableColumn<T>[] | ProColumns<T, T>[];
-  columnsState?: ProTableProps<any, any, any>['columnsState'];
+  columns?: {
+    key?: React.Key;
+    dataIndex?: unknown;
+    fixed?: TableColumnType<T>['fixed'];
+    disable?: ColumnsState['disable'];
+  }[];
+  columnsState?: ProTableProps<unknown, unknown, unknown>['columnsState'];
 };
 
 function useContainer(props: UseContainerProps = {}) {
   const actionRef = useRef<ActionType>();
   const rootDomRef = useRef<HTMLDivElement>(null);
   /** 父 form item 的 name */
-  const prefixNameRef = useRef<any>();
+  const prefixNameRef = useRef<unknown>();
 
   /** 自己 props 的引用 */
-  const propsRef = useRef<ProTableProps<any, any, any>>();
+  const propsRef = useRef<ProTableProps<unknown, unknown, unknown>>();
 
   // 共享状态比较难，就放到这里了
   const [keyWords, setKeyWords] = useState<string | undefined>('');
@@ -64,13 +69,13 @@ function useContainer(props: UseContainerProps = {}) {
   const defaultColumnKeyMap = useMemo(() => {
     if (props?.columnsState?.defaultValue)
       return props.columnsState.defaultValue;
-    const columnKeyMap = {} as Record<string, any>;
+    const columnKeyMap: Record<string, ColumnsState> = {};
     props.columns?.forEach(({ key, dataIndex, fixed, disable }, index) => {
       const columnKey = genColumnKey(key ?? (dataIndex as React.Key), index);
       if (columnKey) {
         columnKeyMap[columnKey] = {
           show: true,
-          fixed,
+          fixed: fixed as ColumnsState['fixed'],
           disable,
         };
       }
@@ -248,7 +253,7 @@ function useContainer(props: UseContainerProps = {}) {
       setKeyWords,
       setTableSize,
       tableSize,
-      setPrefixName: (name: any) => {
+      setPrefixName: (name: unknown) => {
         prefixNameRef.current = name;
       },
       setColumnsMap,
@@ -258,7 +263,7 @@ function useContainer(props: UseContainerProps = {}) {
       get action() {
         return actionRef.current;
       },
-      get prefixName(): string {
+      get prefixName() {
         return prefixNameRef.current;
       },
       get sortKeyColumns(): string[] {
@@ -276,12 +281,14 @@ function useContainer(props: UseContainerProps = {}) {
 }
 type ContainerReturnType = ReturnType<ContainerType>;
 
-const TableContext = createContext<ContainerReturnType>({} as any);
+const TableContext = createContext<ContainerReturnType>(
+  {} as ContainerReturnType,
+);
 
 export type ContainerType = typeof useContainer;
 
 const TableProvider: React.FC<{
-  initValue: UseContainerProps<any>;
+  initValue: UseContainerProps<unknown>;
   children: React.ReactNode;
 }> = (props) => {
   const value = useContainer(props.initValue);

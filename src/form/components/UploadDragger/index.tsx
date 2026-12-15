@@ -90,12 +90,12 @@ const BaseProFormUploadDragger: React.FC<ProFormUploadDraggerProps> =
       return (
         <span id={fieldId}>
           <Upload.Dragger
-            ref={ref}
+            ref={ref as React.Ref<import('antd').UploadRef>}
             name="files"
             action={action}
             accept={accept}
             fileList={value}
-            {...uploadFieldProps}
+            {...(uploadFieldProps as import('antd').UploadProps)}
             onChange={(info) => {
               onChange?.(info);
               if (uploadFieldProps?.onChange) {

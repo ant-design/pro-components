@@ -70,7 +70,7 @@ export type ItemProps<RecordType> = {
   checkbox?: React.ReactNode;
   className?: string;
   prefixCls?: string;
-  item?: any;
+  item?: unknown;
   subheader?: {
     title: React.ReactNode;
     actions: React.ReactNode[];
@@ -88,7 +88,7 @@ export type ItemProps<RecordType> = {
   expand?: boolean;
   rowSupportExpand?: boolean;
   onExpand?: (expand: boolean) => void;
-  expandable?: ExpandableConfig<any>;
+  expandable?: ExpandableConfig<RecordType>;
   /** #7421: actions 渲染到 card 的哪个位置，默认 extra */
   cardActionProps?: 'actions' | 'extra';
   /** #7421: 何时展示 actions，'hover' 时鼠标悬浮列表项才显示 */
@@ -300,7 +300,7 @@ function ProListItemInner<RecordType>(props: ItemProps<RecordType>) {
           {...(itemProps as CheckCardProps)}
           onClick={(e) => {
             cardProps?.onClick?.(e);
-            itemProps?.onClick?.(e as any);
+            itemProps?.onClick?.(e);
           }}
         >
           <Skeleton avatar title={false} loading={loading} active>

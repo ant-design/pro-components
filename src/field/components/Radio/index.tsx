@@ -16,14 +16,14 @@ export type { GroupProps };
 /**
  * 单选组件
  */
-const FieldRadio: ProFieldFC<GroupProps> = (
-  { radioType, formItemRender, mode, render, ...rest },
-  ref,
-) => {
+const FieldRadio: ProFieldFC<
+  GroupProps,
+  import('antd').RadioGroupProps & { layout?: string }
+> = ({ radioType, formItemRender, mode, render, ...rest }, ref) => {
   const { getPrefixCls } = useContext(ConfigProvider.ConfigContext);
   const layoutClassName = getPrefixCls('pro-field-radio');
   const [loading, options, fetchData] = useFieldFetchData(rest);
-  const radioRef = useRef();
+  const radioRef = useRef<HTMLDivElement>(null);
   const status = Form.Item?.useStatus?.();
 
   useImperativeHandle(
@@ -61,8 +61,8 @@ const FieldRadio: ProFieldFC<GroupProps> = (
   }
 
   const optionsValueEnum = options?.length
-    ? options?.reduce((pre: any, cur) => {
-        return { ...pre, [(cur.value as any) ?? '']: cur.label };
+    ? options?.reduce<Record<string, React.ReactNode>>((pre, cur) => {
+        return { ...pre, [String(cur.value ?? '')]: cur.label };
       }, {})
     : undefined;
 
@@ -86,7 +86,7 @@ const FieldRadio: ProFieldFC<GroupProps> = (
         formItemRender={formItemRender}
         mode={mode}
         render={render}
-        options={options}
+        options={options as import('antd').RadioGroupProps['options']}
         loading={loading}
         radioRef={radioRef}
         layoutClassName={layoutClassName}

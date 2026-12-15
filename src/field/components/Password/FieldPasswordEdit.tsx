@@ -18,12 +18,16 @@ export function FieldPasswordEdit(props: Props, ref: React.Ref<unknown>) {
   const dom = (
     <Input.Password
       placeholder={intl.getMessage('tableForm.inputPlaceholder', '请输入')}
-      ref={ref as React.Ref<any>}
+      ref={
+        ref as React.Ref<
+          React.ComponentRef<typeof import('antd').Input.Password>
+        >
+      }
       {...fieldProps}
     />
   );
   if (formItemRender) {
-    return formItemRender(text, { mode, ...fieldProps }, dom);
+    return formItemRender(text, { ...fieldProps, mode }, dom);
   }
   return dom;
 }

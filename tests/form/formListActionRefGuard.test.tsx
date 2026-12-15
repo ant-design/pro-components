@@ -8,7 +8,7 @@ import { waitForWaitTime } from '../util';
 
 describe('ProFormList actionRef guards & callbacks (#8939)', () => {
   it('actionRef.add/remove 应触发 actionGuard 与 onAfterAdd/onAfterRemove', async () => {
-    const actionRef = React.createRef<FormListActionType<any>>();
+    const actionRef = React.createRef<FormListActionType>();
     const beforeAddRow = vi.fn(async () => true);
     const beforeRemoveRow = vi.fn(async () => true);
     const onAfterAdd = vi.fn();
@@ -19,7 +19,7 @@ describe('ProFormList actionRef guards & callbacks (#8939)', () => {
         <ProFormList
           name="users"
           label="用户"
-          actionRef={actionRef as any}
+          actionRef={actionRef}
           actionGuard={{ beforeAddRow, beforeRemoveRow }}
           onAfterAdd={onAfterAdd}
           onAfterRemove={onAfterRemove}
@@ -301,7 +301,7 @@ describe('ProFormList actionRef guards & callbacks (#8939)', () => {
   });
 
   it('actionRef.add 被 beforeAddRow 拦截时不新增也不触发 onAfterAdd', async () => {
-    const actionRef = React.createRef<FormListActionType<any>>();
+    const actionRef = React.createRef<FormListActionType>();
     const onAfterAdd = vi.fn();
 
     render(
@@ -309,7 +309,7 @@ describe('ProFormList actionRef guards & callbacks (#8939)', () => {
         <ProFormList
           name="users"
           label="用户"
-          actionRef={actionRef as any}
+          actionRef={actionRef}
           actionGuard={{ beforeAddRow: async () => false }}
           onAfterAdd={onAfterAdd}
         >

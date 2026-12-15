@@ -42,7 +42,7 @@ const NavigationSwitch: React.FC<{
 };
 
 export const RenderContentPanel: React.FC<{
-  dataSourceChildren: ProHelpDataSourceChildren<any>[];
+  dataSourceChildren: ProHelpDataSourceChildren<unknown>[];
   onInit?: (ref: HTMLDivElement) => void;
 }> = ({ dataSourceChildren, onInit }) => {
   const { valueTypeMap } = useContext(ProHelpProvide);
@@ -58,7 +58,10 @@ export const RenderContentPanel: React.FC<{
    * @param {number} index
    * @return {*}
    */
-  const itemRender = (item: ProHelpDataSourceChildren, index: number) => {
+  const itemRender = (
+    item: ProHelpDataSourceChildren<unknown>,
+    index: number,
+  ) => {
     // 自定义的渲染，优先级最高
     if (valueTypeMap.has(item.valueType)) {
       return (

@@ -218,9 +218,9 @@ interface ComponentRef {
 
 ```tsx
 // ✅ 正确：使用 interface 定义 Props
-interface ProFormProps {
+interface ProFormProps<Values = Record<string, unknown>> {
   submitter?: ProFormDependencyProps;
-  onFinish?: (values: any) => Promise<boolean | void>;
+  onFinish?: (values: Values) => Promise<boolean | void>;
 }
 
 // ✅ 正确：组件 Props 接口命名

@@ -1,28 +1,31 @@
 import dayjs from 'dayjs';
 
-type FormatType = ((dayjs: any) => string) | string;
+type FormatType = ((dayjs: dayjs.Dayjs) => string) | string;
 
 /**
  * 通过 format 来格式化日期，因为支持了function 所以需要单独的方法来处理
- * @param  {any} endText
+ * @param  {unknown} endText
  * @param  {FormatType} format
  * @return string
  */
-const toDayjsInstance = (endText: any) => {
+const toDayjsInstance = (endText: unknown) => {
   if (dayjs.isDayjs(endText)) {
-    return endText;
+    return endText as dayjs.Dayjs;
   }
   if (
     endText != null &&
+    typeof endText === 'object' &&
+    'format' in endText &&
+    'isValid' in endText &&
     typeof endText.format === 'function' &&
     typeof endText.isValid === 'function'
   ) {
-    return endText;
+    return endText as dayjs.Dayjs;
   }
-  return dayjs(endText);
+  return dayjs(endText as dayjs.ConfigType);
 };
 
-const formatString = (endText: any, format: FormatType): string => {
+const formatString = (endText: unknown, format: FormatType): string => {
   const d = toDayjsInstance(endText);
   if (typeof format === 'function') {
     return format(d);
@@ -31,12 +34,12 @@ const formatString = (endText: any, format: FormatType): string => {
 };
 /**
  * 格式化区域日期,如果是一个数组，会返回 start ~ end
- * @param  {any} value
+ * @param  {unknown} value
  * @param  {FormatType | FormatType[]} format
  * returns string
  */
 export const dateArrayFormatter = (
-  value: any[],
+  value: unknown[],
   format:
     | FormatType
     | FormatType[]

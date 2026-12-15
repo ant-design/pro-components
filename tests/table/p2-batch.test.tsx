@@ -1,12 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import React from 'react';
 import { describe, expect, it, vi } from 'vitest';
-import {
-  BetaSchemaForm,
-  ProForm,
-  ProTable,
-  type FormSchema,
-} from '../../src';
+import { BetaSchemaForm, ProForm, ProTable, type FormSchema } from '../../src';
 import type { ProColumns } from '../../src';
 
 /**
@@ -18,7 +13,7 @@ import type { ProColumns } from '../../src';
 
 describe('#9167 SchemaForm group className', () => {
   it('group 列的 className 透传到 Group 根节点', async () => {
-    const columns: ProColumns[] = [
+    const columns: import('../../src').ProFormColumnsType[] = [
       {
         valueType: 'group',
         label: '分组',
@@ -27,11 +22,11 @@ describe('#9167 SchemaForm group className', () => {
           { title: '名称', dataIndex: 'name' },
           { title: '编码', dataIndex: 'code' },
         ],
-      } as ProColumns,
+      } as import('../../src').ProFormColumnsType,
     ];
 
     const { container } = render(
-      <BetaSchemaForm columns={columns as any} submitter={false} />,
+      <BetaSchemaForm columns={columns} submitter={false} />,
     );
 
     await waitFor(() =>
@@ -71,16 +66,20 @@ describe('#9082 ProTable onScroll', () => {
     const content = document.querySelector('.ant-table-content') as HTMLElement;
     expect(content).toBeTruthy();
     // jsdom 下 scrollWidth/clientWidth 均为 0，需手动模拟可滚动状态
-    Object.defineProperty(content, 'scrollWidth', { value: 1200, configurable: true });
-    Object.defineProperty(content, 'clientWidth', { value: 600, configurable: true });
+    Object.defineProperty(content, 'scrollWidth', {
+      value: 1200,
+      configurable: true,
+    });
+    Object.defineProperty(content, 'clientWidth', {
+      value: 600,
+      configurable: true,
+    });
     fireEvent.scroll(content);
     expect(onScroll).toHaveBeenCalled();
   });
 
   it('未传 onScroll 时不影响渲染', () => {
-    const columns: ProColumns[] = [
-      { title: '列', dataIndex: 'c', width: 100 },
-    ];
+    const columns: ProColumns[] = [{ title: '列', dataIndex: 'c', width: 100 }];
     render(
       <ProTable
         search={false}
@@ -103,9 +102,7 @@ describe('#9088 FormSchema 类型可用性（编译层）', () => {
       // FormSchema 泛型实例化即类型层验证，无需 as 断言
       <BetaSchemaForm {...schema} submitter={false} />,
     );
-    await waitFor(() =>
-      expect(screen.getByText('名称')).toBeTruthy(),
-    );
+    await waitFor(() => expect(screen.getByText('名称')).toBeTruthy());
   });
 });
 

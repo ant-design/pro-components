@@ -20,7 +20,11 @@ export const renderLayoutSettingItem = (item: SettingItemProps) => {
 };
 const LayoutSetting: React.FC<{
   settings: Partial<ProSettings>;
-  changeSetting: (key: string, value: any, hideLoading?: boolean) => void;
+  changeSetting: (
+    key: string,
+    value: string | boolean | undefined,
+    hideLoading?: boolean,
+  ) => void;
   hashId: string;
   prefixCls: string;
 }> = ({ settings, prefixCls, changeSetting, hashId }) => {

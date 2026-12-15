@@ -12,19 +12,15 @@ import Group from '../../components/FormItem/Group';
 import ProFormItem from '../../components/FormItem';
 
 export type ProFormProps<
-  T = Record<string, any>,
-  U = Record<string, any>,
-> = Omit<FormProps<T>, 'onFinish'> & CommonFormProps<T, U>;
+  T = Record<string, unknown>,
+  U = Record<string, unknown>,
+> = Omit<FormProps<T>, 'onFinish' | 'onReset'> & CommonFormProps<T, U>;
 
-function ProForm<T = Record<string, any>, U = Record<string, any>>(
+function ProForm<T = Record<string, unknown>, U = Record<string, unknown>>(
   props: ProFormProps<T, U>,
 ) {
   const contentRender = useCallback(
-    (
-      items: React.ReactNode[],
-      submitter: React.ReactNode,
-      _form: unknown,
-    ) => (
+    (items: React.ReactNode[], submitter: React.ReactNode, _form: unknown) => (
       <>
         {items}
         {submitter}
@@ -34,11 +30,7 @@ function ProForm<T = Record<string, any>, U = Record<string, any>>(
   );
 
   return (
-    <BaseForm
-      layout="vertical"
-      contentRender={contentRender}
-      {...props}
-    />
+    <BaseForm layout="vertical" contentRender={contentRender} {...props} />
   );
 }
 

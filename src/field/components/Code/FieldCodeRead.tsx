@@ -2,7 +2,10 @@
 import type { ProFieldFC } from '../../types';
 
 type FieldCodeReadProps = Parameters<
-  ProFieldFC<{ text: string; language?: 'json' | 'text' }>
+  ProFieldFC<
+    { text: string; language?: 'json' | 'text' },
+    import('antd/es/input').TextAreaProps
+  >
 >[0] & {
   code: string;
   token: {
@@ -19,7 +22,7 @@ export function FieldCodeRead(
   const dom = (
     <pre
       ref={ref as React.Ref<HTMLPreElement>}
-      {...fieldProps}
+      {...(fieldProps as React.HTMLAttributes<HTMLElement>)}
       style={{
         padding: 16,
         overflow: 'auto',
@@ -37,7 +40,7 @@ export function FieldCodeRead(
     </pre>
   );
   if (render) {
-    return render(code, { mode, ...fieldProps, ref }, dom);
+    return render(code, { ...fieldProps, mode, ref }, dom);
   }
   return dom;
 }

@@ -8,7 +8,6 @@ import type React from 'react';
 import { type ReactElement, Key } from 'react';
 import type { ProCardProps } from '../../card';
 import type { IntlType } from '../../provider';
-import type { UseEditableUtilType } from '../../utils';
 import type {
   ActionType,
   Bordered,
@@ -26,7 +25,7 @@ import type {
  *
  * @param value
  */
-export const checkUndefinedOrNull = (value: any) =>
+export const checkUndefinedOrNull = (value: unknown) =>
   value !== undefined && value !== null;
 
 /**
@@ -39,7 +38,7 @@ export const checkUndefinedOrNull = (value: any) =>
 export function mergePagination<T>(
   pagination: ProTablePaginationConfig | boolean | undefined,
   pageInfo: UseFetchDataAction<T>['pageInfo'] & {
-    setPageInfo: any;
+    setPageInfo: UseFetchDataAction<T>['setPageInfo'];
   },
   intl: IntlType,
 ): TablePaginationConfig | false | undefined {
@@ -114,7 +113,7 @@ export function mergePagination<T>(
  * @param counter
  * @param onCleanSelected
  */
-export function useActionType<T>(
+export function useActionType<T extends object>(
   ref: React.MutableRefObject<ActionType | undefined>,
   action: UseFetchDataAction<T>,
   props: {
@@ -123,7 +122,7 @@ export function useActionType<T>(
     fullScreen: () => void;
     onCleanSelected: () => void;
     resetAll: () => void;
-    editableUtils: UseEditableUtilType;
+    editableUtils: ReturnType<typeof import('../../utils').useEditableArray<T>>;
     getSortFilter: NonNullable<ActionType['getSortFilter']>;
     /** 透传给 ActionType 的滚动能力 */
     scrollTo?: ActionType['scrollTo'];
@@ -252,8 +251,11 @@ export function resolveTableCardVariant(
 }
 
 export const isMergeCell = (
-  dom: any, // 如果是合并单元格的，直接返回对象
-) => dom && typeof dom === 'object' && dom?.props?.colSpan;
+  dom: unknown, // 如果是合并单元格的，直接返回对象
+) =>
+  dom &&
+  typeof dom === 'object' &&
+  (dom as { props?: { colSpan?: number } })?.props?.colSpan;
 
 /**
  * 根据 key 和 dataIndex 生成唯一 id
@@ -291,11 +293,15 @@ export const parseDataIndex = (
  * @param data 列配置
  * @returns 平铺后的列配置
  */
-export const flattenColumns = (data: any[]) => {
-  const _columns: any[] = [];
+type LeafColumn<T> = T extends { children: readonly (infer Child)[] }
+  ? LeafColumn<Child>
+  : T;
+export function flattenColumns<T>(data: readonly T[]): LeafColumn<T>[];
+export function flattenColumns(data: readonly unknown[]): unknown[] {
+  const _columns: unknown[] = [];
 
   for (let i = 0; i < data.length; i++) {
-    const _curItem = data[i];
+    const _curItem = data[i] as { children?: readonly unknown[] };
     if (_curItem.children) {
       _columns.push(...flattenColumns(_curItem.children));
     } else {
@@ -304,7 +310,7 @@ export const flattenColumns = (data: any[]) => {
   }
 
   return _columns;
-};
+}
 
 /**
  * 判断是否为本地筛选
@@ -339,7 +345,7 @@ export const isLocalSorter = <T>(sorter: ProSorter<T>) => {
  */
 export const getServerFilterResult = <T>(
   filters: Record<string, AntFilterValue | null>,
-  columns: ProColumnType<T>[],
+  columns: Pick<ProColumnType<T>, 'filters' | 'onFilter' | 'dataIndex'>[],
 ) => {
   // 过滤掉本地筛选的列
   return Object.entries(filters).reduce<Record<string, FilterValue>>(
@@ -505,13 +511,13 @@ export function resolveTableViewDefaultDom(
  *   string | number | symbol | GetRowKey<DataType>
  * number / symbol 类型在运行时作为属性名使用（通过 String() 转换）。
  */
-export function buildEditableTableRowKey<DataType extends Record<string, any>>(
+export function buildEditableTableRowKey<DataType extends object>(
   rowKey:
     | string
     | number
     | symbol
     | import('antd/lib/table/interface').GetRowKey<DataType>,
-  name: any,
+  name: unknown,
 ): import('antd/lib/table/interface').GetRowKey<DataType> {
   if (typeof rowKey === 'function') {
     return rowKey as import('antd/lib/table/interface').GetRowKey<DataType>;
@@ -519,12 +525,16 @@ export function buildEditableTableRowKey<DataType extends Record<string, any>>(
   const rowKeyStr = String(rowKey);
   return (record: DataType, index?: number): React.Key => {
     if (index === -1) {
-      return (record as any)?.[rowKeyStr];
+      return (record as Record<string, React.Key>)?.[rowKeyStr];
     }
     if (name) {
       return index?.toString() ?? '';
     }
-    return (record as any)?.[rowKeyStr] ?? index?.toString() ?? '';
+    return (
+      (record as Record<string, React.Key>)?.[rowKeyStr] ??
+      index?.toString() ??
+      ''
+    );
   };
 }
 
@@ -533,7 +543,7 @@ export function buildEditableTableRowKey<DataType extends Record<string, any>>(
  * 与 useEditableArray 内 setEditableRowKeys 一致：single 为单条（可为空场景下的 undefined），multiple 为数组。
  */
 export function resolveEditingPayloadForRowEditableOnChange<
-  DataType extends Record<string, any>,
+  DataType extends object,
 >(
   keys: Key[],
   dataSource: readonly DataType[] | undefined,
@@ -552,7 +562,10 @@ export function resolveEditingPayloadForRowEditableOnChange<
         typeof record === 'object' &&
         childrenColumnName in record
       ) {
-        dig(((record as any)[childrenColumnName] || []) as DataType[]);
+        dig(
+          ((record as Record<string, unknown>)[childrenColumnName] ||
+            []) as DataType[],
+        );
       }
     });
   };

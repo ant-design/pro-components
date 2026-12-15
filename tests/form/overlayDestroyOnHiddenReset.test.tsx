@@ -142,8 +142,8 @@ describe('#9789 destroyOnHidden should clear the form of overlay forms', () => {
   });
 
   it('resets the instance mounted for this session when form changes while closing', async () => {
-    let formA: any;
-    let formB: any;
+    let formA!: import('antd').FormInstance;
+    let formB!: import('antd').FormInstance;
 
     const Demo = () => {
       const [a] = Form.useForm();
@@ -188,7 +188,10 @@ describe('#9789 destroyOnHidden should clear the form of overlay forms', () => {
       formB.setFieldsValue({ test: 'B-value' });
     });
 
-    await closeAndWaitDestroyed(wrapper.baseElement as HTMLElement, '关闭并切换');
+    await closeAndWaitDestroyed(
+      wrapper.baseElement as HTMLElement,
+      '关闭并切换',
+    );
 
     // 关闭前绑定的实例被清理
     expect(formA.getFieldValue('test')).toBeUndefined();

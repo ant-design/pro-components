@@ -10,9 +10,9 @@ export type TagProps = {
   onClick?: () => void;
 };
 
-const Tag: React.FC<TagProps> = React.forwardRef(
+const Tag: React.FC<TagProps> = React.forwardRef<HTMLDivElement, TagProps>(
   ({ color, check, ...rest }, ref) => (
-    <div {...rest} style={{ backgroundColor: color }} ref={ref as any}>
+    <div {...rest} style={{ backgroundColor: color }} ref={ref}>
       {check ? <CheckOutlined /> : ''}
     </div>
   ),
@@ -27,7 +27,7 @@ export type ThemeColorProps = {
   prefixCls: string;
   value: string;
   onChange: (color: string) => void;
-  formatMessage: (data: { id: any; defaultMessage?: string }) => string;
+  formatMessage: (data: { id: string; defaultMessage?: string }) => string;
   hashId: string;
 };
 

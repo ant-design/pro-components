@@ -14,17 +14,17 @@
  *   shallowMergeOneLevel({ a: { b: { x: 1 } } }, { a: { b: { y: 2 } } })
  *   // => { a: { b: { y: 2 } } } ← 二层对象被覆盖，不会深合并
  */
-export const shallowMergeOneLevel = <T extends Record<string, any>>(
-  ...sources: any[]
+export const shallowMergeOneLevel = <T extends object>(
+  ...sources: unknown[]
 ): T => {
-  const result = {} as Record<string, any>;
+  const result = {} as Record<string, unknown>;
   for (let i = 0; i < sources.length; i += 1) {
     const source = sources[i];
     if (!source) continue;
     for (const key in source) {
       if (!Object.prototype.hasOwnProperty.call(source, key)) continue;
       const prev = result[key];
-      const next = source[key];
+      const next = (source as Record<string, unknown>)[key];
       const canMerge =
         typeof prev === 'object' &&
         typeof next === 'object' &&

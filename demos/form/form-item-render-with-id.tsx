@@ -19,7 +19,10 @@ export default () => {
         <FormItemRender name="contact" label="联系人">
           {(itemProps) => (
             <Input
-              {...pickControlPropsWithId(itemProps)}
+              {...pickControlPropsWithId<string>({
+                ...itemProps,
+                value: itemProps.value as string,
+              })}
               placeholder="输入联系人"
             />
           )}

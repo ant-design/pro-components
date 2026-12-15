@@ -1,10 +1,10 @@
-import { ProForm, ProFormColorPicker } from '../../../src';
-import type { AggregationColor } from '../../../src/utils/antdTypes';
+import { ProForm, ProFormColorPicker } from '../../../es';
+import type { AggregationColor } from '../../../es/utils/antdTypes';
 
 /**
  * #8740:ProFormColorPicker fieldProps.onChange 应兼容 antd ColorPicker 的
- * (value: AggregationColor, css: string) => void 签名,无需 @ts-ignore。
- * 字符串签名(旧文档用法)也保持可用。
+ * (value: AggregationColor, css: string) => void 签名。
+ * 需要 CSS 字符串时使用第二个参数。
  */
 export function ColorPickerOnChangeTyped() {
   return (
@@ -24,8 +24,9 @@ export function ColorPickerOnChangeTyped() {
         name="simple"
         label="简单用法"
         fieldProps={{
-          onChange: (color: string) => {
-            console.log(color);
+          onChange: (_color, css) => {
+            const value: string = css;
+            console.log(value);
           },
         }}
       />

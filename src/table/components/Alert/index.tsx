@@ -36,7 +36,7 @@ const defaultAlertOptionRender = (props: {
 };
 
 /** 提到模块顶层，避免每次渲染重建函数导致 memo 失效 */
-const defaultAlertInfoRender: AlertRenderType<any> = ({
+const defaultAlertInfoRender: AlertRenderType<unknown> = ({
   intl,
   selectedRowKeys,
 }) => (
@@ -54,7 +54,7 @@ function TableAlert<T>({
   selectedRows,
   alertInfoRender = defaultAlertInfoRender,
   alertOptionRender = defaultAlertOptionRender,
-}: TableAlertProps<T>) {
+}: TableAlertProps<T>): React.JSX.Element | null {
   const intl = useIntl();
 
   const option =
@@ -86,9 +86,7 @@ function TableAlert<T>({
     <div className={clsx(className, hashId)}>
       <div className={clsx(`${className}-container`, hashId)}>
         <div className={clsx(`${className}-info`, hashId)}>
-          <div className={clsx(`${className}-info-content`, hashId)}>
-            {dom}
-          </div>
+          <div className={clsx(`${className}-info-content`, hashId)}>{dom}</div>
           {option ? (
             <div className={clsx(`${className}-info-option`, hashId)}>
               {option}

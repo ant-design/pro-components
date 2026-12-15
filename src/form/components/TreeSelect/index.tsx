@@ -14,12 +14,22 @@ import ProFormField from '../Field';
 
 const FALLBACK_VALUE_TYPE_MAP: Record<string, ValueTypeRenderFallback> = {
   treeSelect: {
-    render: (text, props) => <FieldTreeSelect {...props} text={text} />,
-    formItemRender: (text, props) => <FieldTreeSelect {...props} text={text} />,
+    render: (text, props) => (
+      <FieldTreeSelect
+        {...props}
+        text={text as React.ComponentProps<typeof FieldTreeSelect>['text']}
+      />
+    ),
+    formItemRender: (text, props) => (
+      <FieldTreeSelect
+        {...props}
+        text={text as React.ComponentProps<typeof FieldTreeSelect>['text']}
+      />
+    ),
   },
 };
 
-export type ProFormTreeSelectProps<T = any> = ProFormFieldItemProps<
+export type ProFormTreeSelectProps<T = unknown> = ProFormFieldItemProps<
   TreeSelectProps<T> & {
     /**
      * 当搜索关键词发生变化时是否请求远程数据
@@ -38,8 +48,8 @@ export type ProFormTreeSelectProps<T = any> = ProFormFieldItemProps<
  * @param
  */
 const ProFormTreeSelect: React.ForwardRefRenderFunction<
-  any,
-  ProFormTreeSelectProps<any>
+  unknown,
+  ProFormTreeSelectProps
 > = ({ fieldProps, request, params, proFieldProps, ...rest }, ref) => {
   const proContext = useContext(ProProvider);
   const valueTypeMap = useMemo(

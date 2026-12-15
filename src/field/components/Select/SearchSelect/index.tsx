@@ -1,3 +1,5 @@
+import type { RequestOptionsType } from '../../../../utils/typing';
+import type { IndexedOption } from '../types';
 import { useControlledState } from '@rc-component/util';
 import type { SelectProps } from 'antd';
 import { ConfigProvider, Select } from 'antd';
@@ -10,7 +12,6 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import type { RequestOptionsType } from '../../../../utils';
 import { nanoid } from '../../../../utils/nanoid';
 
 export type LabeledValue = {
@@ -37,7 +38,7 @@ export type DataValuesType<T> = DataValueType<T> | DataValueType<T>[];
  */
 type PrimitiveMatchableValue = string | number | boolean;
 
-export interface SearchSelectProps<T = Record<string, any>> extends Omit<
+export interface SearchSelectProps<T = Record<string, unknown>> extends Omit<
   SelectProps<KeyLabel | KeyLabel[]>,
   'options'
 > {
@@ -69,7 +70,8 @@ export interface SearchSelectProps<T = Record<string, any>> extends Omit<
    *
    * @default 请输入关键字搜索
    */
-  placeholder?: string;
+  label?: React.ReactNode;
+  placeholder?: React.ReactNode;
   /**
    * 是否在输入框聚焦时触发搜索
    *
@@ -109,7 +111,10 @@ export interface SearchSelectProps<T = Record<string, any>> extends Omit<
   defaultSearchValue?: string;
 }
 
-const SearchSelect = <T,>(props: SearchSelectProps<T[]>, ref: any) => {
+const SearchSelect = <T,>(
+  props: SearchSelectProps<T[]>,
+  ref: React.ForwardedRef<React.ComponentRef<typeof Select>>,
+) => {
   const {
     mode,
     onSearch,
@@ -158,9 +163,9 @@ const SearchSelect = <T,>(props: SearchSelectProps<T[]>, ref: any) => {
   );
   const [focused, setFocused] = useState(Boolean(restProps.autoFocus));
 
-  const selectRef = useRef<any>();
+  const selectRef = useRef<React.ComponentRef<typeof Select>>(null);
 
-  useImperativeHandle(ref, () => selectRef.current);
+  useImperativeHandle(ref, () => selectRef.current!);
 
   useEffect(() => {
     if (restProps.autoFocus) {
@@ -198,7 +203,14 @@ const SearchSelect = <T,>(props: SearchSelectProps<T[]>, ref: any) => {
   });
 
   // 获取原始 label 的辅助函数
-  const getOriginalLabel = (item: any, fallbackValue: any): string => {
+  const getOriginalLabel = (
+    rawItem: unknown,
+    rawFallback: unknown,
+  ): React.ReactNode => {
+    const item = rawItem as
+      { label?: React.ReactNode; text?: React.ReactNode } | undefined;
+    const fallbackValue = rawFallback as
+      { label?: React.ReactNode; text?: unknown } | undefined;
     // 优先使用 dataItem.label（原始字符串），避免使用 value.label（可能是 optionItemRender 渲染的组件）
     if (item?.label && typeof item.label === 'string') {
       return item.label;
@@ -206,20 +218,23 @@ const SearchSelect = <T,>(props: SearchSelectProps<T[]>, ref: any) => {
     if (item?.text && typeof item.text === 'string') {
       return item.text;
     }
-    if (item?.label) {
-      return String(item.label);
+    if (item?.label != null) {
+      return item.label;
     }
-    if (item?.text) {
-      return String(item.text);
+    if (item?.text != null) {
+      return item.text;
     }
     // 如果 dataItem 不存在，尝试从 value 中提取原始 label
-    if (fallbackValue?.label) {
+    if (fallbackValue?.label != null) {
       return fallbackValue.label;
     }
     return '';
   };
 
-  const getMergeValue: SelectProps<any>['onChange'] = (value, option) => {
+  const getMergeValue = (
+    value: KeyLabel | KeyLabel[],
+    option: DefaultOptionType | DefaultOptionType[] | undefined,
+  ) => {
     if (Array.isArray(value) && Array.isArray(option) && value.length > 0) {
       // 多选情况且用户有选择
 
@@ -233,7 +248,7 @@ const SearchSelect = <T,>(props: SearchSelectProps<T[]>, ref: any) => {
         return {
           ...(dataItem || {}),
           ...item,
-          label: originalLabel || item.label,
+          label: originalLabel ?? item.label,
         };
       });
     }
@@ -248,12 +263,12 @@ const SearchSelect = <T,>(props: SearchSelectProps<T[]>, ref: any) => {
    */
   const flatOptionValues = useMemo(() => {
     const values = new Map<string, PrimitiveMatchableValue>();
-    const traverse = (opts: RequestOptionsType[]) => {
+    const traverse = (opts: IndexedOption[]) => {
       opts?.forEach((item) => {
         const itemValue = item[valuePropsName];
         if (
           item.options &&
-          (item.optionType === 'optGroup' || (item.options as any)?.length)
+          (item.optionType === 'optGroup' || item.options?.length)
         ) {
           traverse(item.options);
           return;
@@ -310,20 +325,18 @@ const SearchSelect = <T,>(props: SearchSelectProps<T[]>, ref: any) => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [restProps.value, flatOptionValues]);
 
-  const genOptions = (
-    mapOptions: RequestOptionsType[],
-  ): DefaultOptionType[] => {
+  const genOptions = (mapOptions: IndexedOption[]): DefaultOptionType[] => {
     return mapOptions.map((item, index) => {
       const {
         className: itemClassName,
         optionType,
         ...resetItem
-      } = item as RequestOptionsType;
+      } = item as IndexedOption;
 
       // 获取 label，优先使用 labelPropsName，如果没有则使用 text（valueEnum 的情况）
       const label = item[labelPropsName] ?? item.text;
-      const value = item[valuePropsName];
-      const itemOptions = item[optionsPropsName] ?? [];
+      const value = item[valuePropsName] as string | number | undefined;
+      const itemOptions = (item[optionsPropsName] ?? []) as IndexedOption[];
 
       if (optionType === 'optGroup' || item.options) {
         return {
@@ -359,7 +372,7 @@ const SearchSelect = <T,>(props: SearchSelectProps<T[]>, ref: any) => {
     : undefined;
 
   return (
-    <Select<any>
+    <Select<KeyLabel | KeyLabel[]>
       ref={selectRef}
       className={classString}
       allowClear
@@ -388,7 +401,7 @@ const SearchSelect = <T,>(props: SearchSelectProps<T[]>, ref: any) => {
       }}
       {...restProps}
       // #8517: 弱匹配修正后的回显 value(仅回显,onChange/提交值保持用户数据类型)
-      value={alignedValue}
+      value={alignedValue as KeyLabel | KeyLabel[]}
       filterOption={
         effectiveFilterOption == false
           ? false
@@ -465,8 +478,10 @@ const SearchSelect = <T,>(props: SearchSelectProps<T[]>, ref: any) => {
           // 如果 dataItem 不存在，尝试从 options 中查找对应的原始数据
           let foundDataItem = dataItem;
           if (!foundDataItem && value && options) {
-            const optionValue = value[valuePropsName] ?? value.value;
-            const findDataItem = (opts: RequestOptionsType[]): any => {
+            const optionValue =
+              (value as IndexedOption)[valuePropsName] ??
+              (value as IndexedOption).value;
+            const findDataItem = (opts: IndexedOption[]): unknown => {
               for (const opt of opts) {
                 const optValue = opt[valuePropsName] ?? opt.value;
                 if (optValue === optionValue) {
@@ -474,7 +489,9 @@ const SearchSelect = <T,>(props: SearchSelectProps<T[]>, ref: any) => {
                 }
                 if (opt[optionsPropsName] || opt.options) {
                   const found = findDataItem(
-                    opt[optionsPropsName] || opt.options || [],
+                    (opt[optionsPropsName] as IndexedOption[] | undefined) ||
+                      opt.options ||
+                      [],
                   );
                   if (found) return found;
                 }
@@ -510,7 +527,7 @@ const SearchSelect = <T,>(props: SearchSelectProps<T[]>, ref: any) => {
           return;
         }
         // 合并值
-        const mergeValue = getMergeValue(value, optionList) as any;
+        const mergeValue = getMergeValue(value, optionList);
         onChange?.(mergeValue, optionList, ...rest);
 
         // 将搜索结果置空，重新搜索

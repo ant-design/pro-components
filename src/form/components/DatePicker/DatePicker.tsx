@@ -14,7 +14,7 @@ const ProFormDatePicker: React.FC<ProFormFieldItemProps<DatePickerProps>> =
     return (
       <BaseDatePicker
         valueType={valueType}
-        ref={ref as any}
+        ref={ref}
         fieldProps={{
           ...fieldProps,
         }}

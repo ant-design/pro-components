@@ -1,11 +1,7 @@
 import { render } from '@testing-library/react';
 import React, { useContext } from 'react';
 import { describe, expect, it, vi } from 'vitest';
-import {
-  BetaSchemaForm,
-  ProConfigProvider,
-  ProProvider,
-} from '../../src';
+import { BetaSchemaForm, ProProvider } from '../../src';
 import type { ProFormColumnsType } from '../../src';
 
 /**
@@ -17,14 +13,14 @@ describe('#9148 custom valueType formItemRender props', () => {
     const formItemRender = vi.fn(() => <input data-testid="custom" />);
     const request = vi.fn().mockResolvedValue([]);
 
-    const columns: ProFormColumnsType<any, 'my'>[] = [
+    const columns: ProFormColumnsType<unknown, 'my'>[] = [
       {
         title: '自定义',
         dataIndex: 'custom',
         valueType: 'my',
         fieldProps: { placeholder: '自定义占位' },
         request,
-      } as ProFormColumnsType<any, 'my'>,
+      } as ProFormColumnsType<unknown, 'my'>,
     ];
 
     const App = () => {
@@ -41,10 +37,7 @@ describe('#9148 custom valueType formItemRender props', () => {
             },
           }}
         >
-          <BetaSchemaForm<any, 'my'>
-            columns={columns}
-            submitter={false}
-          />
+          <BetaSchemaForm<unknown, 'my'> columns={columns} submitter={false} />
         </ProProvider.Provider>
       );
     };
@@ -53,7 +46,7 @@ describe('#9148 custom valueType formItemRender props', () => {
 
     expect(formItemRender).toHaveBeenCalled();
     const [firstCall] = formItemRender.mock.calls as unknown as Array<
-      [any, { request?: unknown; fieldProps?: { placeholder?: string } }]
+      [unknown, { request?: unknown; fieldProps?: { placeholder?: string } }]
     >;
     const props = firstCall?.[1];
     // request 应该在 props 中可获取

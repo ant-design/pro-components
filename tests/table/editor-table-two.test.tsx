@@ -614,7 +614,7 @@ describe('EditorProTable 2', () => {
   it('📝 EditableProTable support name and setRowData', async () => {
     const onChange = vi.fn();
     let i = 0;
-    const formRef = React.createRef<EditableFormInstance<any>>();
+    const formRef = React.createRef<EditableFormInstance<DataSourceType>>();
     const wrapper = render(
       <ProForm
         initialValues={{
@@ -787,9 +787,9 @@ describe('EditorProTable 2', () => {
       },
     ];
 
-    const editableKeys: any[] = [];
+    const editableKeys: React.Key[] = [];
     let resultTitle = '';
-    const tableData = (function generateData(prefix = '', depth = 1): any {
+    const tableData = (function generateData(prefix = '', depth = 1): unknown {
       const curData = [];
       if (depth > 3) {
         return;
@@ -935,7 +935,7 @@ describe('EditorProTable 2', () => {
         editable={{
           editableKeys: [624748504],
           onValuesChange: (record) => {
-            fn(record.id);
+            fn(record?.id);
           },
         }}
       />,
@@ -1067,7 +1067,7 @@ describe('EditorProTable 2', () => {
         editable={{
           editableKeys: ['02'],
           onValuesChange: (record) => {
-            fn(record.id);
+            fn(record?.id);
           },
         }}
       />,

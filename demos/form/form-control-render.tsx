@@ -21,7 +21,10 @@ export default () => {
           <FormControlRender>
             {(itemProps) => (
               <textarea
-                {...pickControlPropsWithId(itemProps)}
+                {...pickControlPropsWithId<string>({
+                  ...itemProps,
+                  value: itemProps.value as string,
+                })}
                 rows={4}
                 placeholder="输入说明后提交"
                 style={{

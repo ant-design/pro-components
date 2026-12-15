@@ -25,7 +25,7 @@ export type { GroupProps };
 /**
  * 级联选择组件
  */
-const FieldCascader: ProFieldFC<GroupProps> = (
+const FieldCascader: ProFieldFC<GroupProps, import('antd').CascaderProps> = (
   { placeholder, formItemRender, mode, render, label, light, variant, ...rest },
   ref,
 ) => {

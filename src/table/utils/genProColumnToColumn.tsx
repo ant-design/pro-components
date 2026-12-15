@@ -17,12 +17,12 @@ import {
   defaultOnFilter,
   renderColumnsTitle,
 } from './columnRender';
+import { columnSort } from './columnSort';
 import {
   genColumnKey,
   parseProFilteredValue,
   parseProSortOrder,
 } from './index';
-import { columnSort } from './columnSort';
 
 type ColumnToColumnReturnType<T> = (TableColumnType<T> & {
   index?: number;
@@ -32,7 +32,7 @@ export type TableColumnContext<T> = {
   counter: ReturnType<ContainerType>;
   columnEmptyText: ProFieldEmptyText;
   type: ProSchemaComponentTypes;
-  editableUtils: UseEditableUtilType;
+  editableUtils: UseEditableUtilType<T & object>;
   /** 表格是否开启行编辑（editable 配置存在），用于跳过非编辑表格的 onCell 包装 */
   editableConfig: boolean;
   marginSM: number;
@@ -42,7 +42,7 @@ export type TableColumnContext<T> = {
   proSort: Record<string, SortOrder>;
 };
 
-function resolveOnFilter<T>(columnProps: ProColumns<T, any>) {
+function resolveOnFilter<T>(columnProps: ProColumns<T>) {
   const { onFilter, dataIndex } = columnProps;
   if (onFilter === true) {
     return (value: string, row: T) =>
@@ -51,11 +51,11 @@ function resolveOnFilter<T>(columnProps: ProColumns<T, any>) {
   return omitBoolean(onFilter);
 }
 
-function resolveFilters<T>(columnProps: ProColumns<T, any>) {
+function resolveFilters<T>(columnProps: ProColumns<T>) {
   const { filters = [], valueEnum } = columnProps;
   if (filters === true) {
     return proFieldParsingValueEnumToArray(
-      runFunction<[undefined]>(valueEnum, undefined),
+      runFunction(valueEnum, undefined) ?? {},
     ).filter((valueItem) => valueItem && valueItem.value !== 'all');
   }
   return filters;
@@ -64,7 +64,7 @@ function resolveFilters<T>(columnProps: ProColumns<T, any>) {
 function getColumnConfig<T>(
   columnsMap: Record<string, { fixed?: 'left' | 'right' }> | null | undefined,
   columnKey: string,
-  columnProps: ProColumns<T, any>,
+  columnProps: ProColumns<T>,
 ) {
   const config = columnsMap?.[columnKey] || { fixed: columnProps.fixed };
   return { fixed: config.fixed };
@@ -73,7 +73,7 @@ function getColumnConfig<T>(
 function parseColumnFilterSort<T>(
   proFilter: Record<string, FilterValue>,
   proSort: Record<string, SortOrder>,
-  columnProps: ProColumns<T, any>,
+  columnProps: ProColumns<T>,
 ) {
   return {
     filteredValue: parseProFilteredValue(proFilter, columnProps),
@@ -84,7 +84,7 @@ function parseColumnFilterSort<T>(
 const EMPTY_SUB_NAME: string[] = [];
 
 function resolveRecordKey<T>(
-  record: Record<string, any>,
+  record: Record<string, unknown>,
   rowKey: TableColumnContext<T>['rowKey'],
   index: number,
 ): unknown {
@@ -103,20 +103,24 @@ function updateSubNameRecord<T>(
   if (typeof rowData !== 'object' || rowData === null) {
     return undefined;
   }
-  const record = rowData as Record<string, any>;
+  const record = rowData as Record<string, unknown>;
   const { childrenColumnName } = context;
   const uniqueKey = resolveRecordKey(record, context.rowKey, index);
   const children = record[childrenColumnName];
   // 无子行时不注册索引，查询侧统一回退共享空数组（避免每格分配）
-  if (!children?.length) {
+  if (!Array.isArray(children) || !children.length) {
     return uniqueKey;
   }
   const parentInfo = subNameRecord.get(uniqueKey) || [];
-  children.forEach((item: any, childIndex: number) => {
+  children.forEach((item: unknown, childIndex: number) => {
     const itemUniqueKey =
       item == null || typeof item !== 'object'
         ? item
-        : resolveRecordKey(item, context.rowKey, childIndex);
+        : resolveRecordKey(
+            item as Record<string, unknown>,
+            context.rowKey,
+            childIndex,
+          );
     if (!subNameRecord.has(itemUniqueKey)) {
       subNameRecord.set(
         itemUniqueKey,
@@ -128,11 +132,11 @@ function updateSubNameRecord<T>(
 }
 
 function createCellRender<T extends AnyObject>(
-  columnProps: ProColumns<T, any>,
+  columnProps: ProColumns<T>,
   context: TableColumnContext<T>,
   subNameRecord: Map<unknown, unknown[]>,
 ) {
-  return function cellRender(text: any, rowData: T, index: number) {
+  return function cellRender(text: unknown, rowData: T, index: number) {
     const uniqueKey = updateSubNameRecord(
       rowData,
       index,
@@ -163,7 +167,7 @@ function createCellRender<T extends AnyObject>(
  * 仅在表格开启编辑（editable 配置存在）时才包装，非编辑表格零开销
  */
 function createOnCell<T extends AnyObject>(
-  columnProps: ProColumns<T, any>,
+  columnProps: ProColumns<T>,
   context: TableColumnContext<T>,
 ) {
   const userOnCell = columnProps.onCell;
@@ -191,9 +195,9 @@ function createOnCell<T extends AnyObject>(
  * @param params.parents 父列，递归子列时传入
  */
 export function genProColumnToColumn<T extends AnyObject>(params: {
-  columns: ProColumns<T, any>[];
+  columns: ProColumns<T>[];
   context: TableColumnContext<T>;
-  parents?: ProColumns<T, any>;
+  parents?: ProColumns<T>;
 }): ColumnToColumnReturnType<T> {
   const { columns, context, parents } = params;
   const subNameRecord = new Map<unknown, unknown[]>();
@@ -208,7 +212,7 @@ export function genProColumnToColumn<T extends AnyObject>(params: {
         valueEnum,
         valueType = 'text',
         children,
-      } = columnProps as ProColumns<T, any>;
+      } = columnProps as ProColumns<T>;
       const columnKey = genColumnKey(
         key || (dataIndex as React.Key),
         [parents?.key, columnsIndex].filter(Boolean).join('-'),
@@ -254,12 +258,9 @@ export function genProColumnToColumn<T extends AnyObject>(params: {
             // ColumnSetting 拖拽子列时 move 只写 order（不动 columns 源数组），
             // 渲染端按 order 重排 children 才能生效
             genProColumnToColumn({
-              columns: children ?? [],
+              columns: children,
               context,
-              parents: { ...columnProps, key: columnKey } as ProColumns<
-                T,
-                any
-              >,
+              parents: { ...columnProps, key: columnKey } as ProColumns<T>,
             }).sort(columnSort(context.counter.columnsMap ?? {}))
           : undefined,
         onCell: createOnCell(columnProps, context),

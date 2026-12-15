@@ -16,7 +16,11 @@ export default () => {
         }}
         onFinish={async ({ labels }) => {
           setResult(
-            JSON.stringify(labels.map(({ value }: { value: string }) => value)),
+            JSON.stringify(
+              (labels as { value: string }[]).map(
+                ({ value }: { value: string }) => value,
+              ),
+            ),
           );
           return true;
         }}

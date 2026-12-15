@@ -22,6 +22,10 @@ import {
   type RecordKey,
 } from '../../src/utils/useEditableArray';
 
+const testWindow = window as typeof window & {
+  __editableUtils: ReturnType<typeof useEditableArray<TestRecordType>>;
+};
+
 type TestRecordType = {
   id: number;
   name: string;
@@ -46,7 +50,7 @@ describe('useEditableArray - Array recordKey Support', () => {
   afterEach(() => {
     cleanup();
     vi.clearAllMocks();
-    delete (window as any).__editableUtils;
+    Reflect.deleteProperty(testWindow, '__editableUtils');
   });
 
   /**
@@ -58,7 +62,7 @@ describe('useEditableArray - Array recordKey Support', () => {
       record: TestRecordType & { index?: number },
       originRow: TestRecordType & { index?: number },
       newLineConfig?: NewLineConfig<TestRecordType>,
-    ) => Promise<any | void>;
+    ) => Promise<unknown>;
     tableName?: string;
     initialDataSource?: TestRecordType[];
   }> = ({ onSave, tableName, initialDataSource }) => {
@@ -83,7 +87,7 @@ describe('useEditableArray - Array recordKey Support', () => {
     });
 
     // 暴露到 window 上以便测试访问
-    (window as any).__editableUtils = editableUtils;
+    testWindow.__editableUtils = editableUtils;
 
     return (
       <Form>
@@ -103,9 +107,9 @@ describe('useEditableArray - Array recordKey Support', () => {
     );
   };
 
-  const TestComponent: React.FC<
-    React.ComponentProps<typeof InnerComponent>
-  > = (props) => (
+  const TestComponent: React.FC<React.ComponentProps<typeof InnerComponent>> = (
+    props,
+  ) => (
     <App>
       <InnerComponent {...props} />
     </App>
@@ -140,21 +144,29 @@ describe('useEditableArray - Array recordKey Support', () => {
       expect(recordKeyPath).toEqual(['nested', 'field']);
 
       // 模拟 get 操作
-      const getValue = (obj: any, path: string[]) => {
-        return path.reduce((current, key) => current?.[key], obj);
+      const getValue = (obj: unknown, path: string[]) => {
+        return path.reduce(
+          (current, key) =>
+            (current as Record<string, unknown> | undefined)?.[key],
+          obj,
+        );
       };
 
       // 模拟 set 操作
-      const setValue = (obj: any, path: (number | string)[], value: any) => {
-        const newObj = { ...obj };
+      const setValue = (
+        obj: unknown,
+        path: (number | string)[],
+        value: unknown,
+      ) => {
+        const newObj = { ...(obj as Record<string, unknown>) };
         let current = newObj;
         for (let i = 0; i < path.length - 1; i++) {
           const key = path[i];
           if (!current[key]) {
             current[key] = {};
           }
-          current[key] = { ...current[key] };
-          current = current[key];
+          current[key] = { ...(current[key] as object) };
+          current = current[key] as Record<string, unknown>;
         }
         current[path[path.length - 1]] = value;
         return newObj;
@@ -168,7 +180,9 @@ describe('useEditableArray - Array recordKey Support', () => {
         recordKeyPath as (string | number)[],
         curValue,
       );
-      expect(updatedFields.nested.field).toBe('updatedNested');
+      expect((updatedFields.nested as { field: string }).field).toBe(
+        'updatedNested',
+      );
     }
   });
 
@@ -197,7 +211,7 @@ describe('useEditableArray - Array recordKey Support', () => {
 
     // 模拟深层嵌套字段的保存
     const recordKey: RecordKey = [1, 'nested', 'deep', 'value'];
-    const editableUtils = (window as any).__editableUtils;
+    const editableUtils = testWindow.__editableUtils;
 
     // 模拟保存操作
     act(() => {
@@ -236,7 +250,7 @@ describe('useEditableArray - Array recordKey Support', () => {
       expect(wrapper.getByTestId('editable-keys').textContent).toBe('1');
     });
 
-    const editableUtils = (window as any).__editableUtils;
+    const editableUtils = testWindow.__editableUtils;
 
     // 对于非数组 recordKey，应该正常处理
     act(() => {
@@ -361,7 +375,7 @@ describe('useEditableArray - Array recordKey Support', () => {
   });
 
   it('📝 保存时应该正确处理数组 recordKey 的 get 和 set 操作', async () => {
-    const wrapper = render(<TestComponent tableName="testTable" />);
+    render(<TestComponent tableName="testTable" />);
 
     // 模拟 fields 对象
     const fields = {
@@ -378,21 +392,29 @@ describe('useEditableArray - Array recordKey Support', () => {
     const [, ...recordKeyPath] = recordKey;
 
     // 模拟 get 操作：从 fields 中获取路径对应的值
-    const getValue = (obj: any, path: string[]) => {
-      return path.reduce((current, key) => current?.[key], obj);
+    const getValue = (obj: unknown, path: string[]) => {
+      return path.reduce(
+        (current, key) =>
+          (current as Record<string, unknown> | undefined)?.[key],
+        obj,
+      );
     };
 
     // 模拟 set 操作：设置路径对应的值
-    const setValue = (obj: any, path: (number | string)[], value: any) => {
-      const newObj = { ...obj };
+    const setValue = (
+      obj: unknown,
+      path: (number | string)[],
+      value: unknown,
+    ) => {
+      const newObj = { ...(obj as Record<string, unknown>) };
       let current = newObj;
       for (let i = 0; i < path.length - 1; i++) {
         const key = path[i];
         if (!current[key]) {
           current[key] = {};
         }
-        current[key] = { ...current[key] };
-        current = current[key];
+        current[key] = { ...(current[key] as object) };
+        current = current[key] as Record<string, unknown>;
       }
       current[path[path.length - 1]] = value;
       return newObj;
@@ -406,7 +428,9 @@ describe('useEditableArray - Array recordKey Support', () => {
       recordKeyPath as (string | number)[],
       curValue,
     );
-    expect(updatedFields.nested.field).toBe('originalValue');
+    expect((updatedFields.nested as { field: string }).field).toBe(
+      'originalValue',
+    );
   });
 
   it('📝 保存时应该正确处理数组 recordKey 的边界情况（空数组）', async () => {
@@ -472,21 +496,25 @@ describe('useEditableArray - Array recordKey Support', () => {
       expect(recordKeyPath).toEqual(['nested', 'deep', 'value']);
 
       // 步骤4: 使用 get 获取值
-      const get = (obj: any, path: string[]) => {
-        return path.reduce((current, key) => current?.[key], obj);
+      const get = (obj: unknown, path: string[]) => {
+        return path.reduce(
+          (current, key) =>
+            (current as Record<string, unknown> | undefined)?.[key],
+          obj,
+        );
       };
 
       // 步骤5: 使用 set 设置值
-      const set = (obj: any, path: (number | string)[], value: any) => {
-        const newObj = { ...obj };
+      const set = (obj: unknown, path: (number | string)[], value: unknown) => {
+        const newObj = { ...(obj as Record<string, unknown>) };
         let current = newObj;
         for (let i = 0; i < path.length - 1; i++) {
           const key = path[i];
           if (!current[key]) {
             current[key] = {};
           }
-          current[key] = { ...current[key] };
-          current = current[key];
+          current[key] = { ...(current[key] as object) };
+          current = current[key] as Record<string, unknown>;
         }
         current[path[path.length - 1]] = value;
         return newObj;
@@ -500,7 +528,9 @@ describe('useEditableArray - Array recordKey Support', () => {
         recordKeyPath as (string | number)[],
         curValue,
       );
-      expect(updatedFields.nested.deep.value).toBe('updatedDeepValue');
+      expect(
+        (updatedFields.nested as { deep: { value: string } }).deep.value,
+      ).toBe('updatedDeepValue');
     }
   });
 
@@ -534,8 +564,12 @@ describe('useEditableArray - Array recordKey Support', () => {
         },
       };
 
-      const get = (obj: any, path: string[]) => {
-        return path.reduce((current, key) => current?.[key], obj);
+      const get = (obj: unknown, path: string[]) => {
+        return path.reduce(
+          (current, key) =>
+            (current as Record<string, unknown> | undefined)?.[key],
+          obj,
+        );
       };
 
       const city = get(fields, recordKeyPath as string[]);

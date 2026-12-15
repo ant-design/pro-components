@@ -1,11 +1,15 @@
 ﻿import type { CascaderProps } from 'antd';
 import { Space } from 'antd';
 import React from 'react';
-import { objectToMap, proFieldParsingText } from '../../../utils/proFieldParsingText';
+import {
+  objectToMap,
+  proFieldParsingText,
+} from '../../../utils/proFieldParsingText';
 import type { ProFieldFC } from '../../types';
 import type { GroupProps } from './types';
 
-type OptionsValueEnum = Map<any, any> | undefined;
+type OptionsValueEnum =
+  import('../../../utils/typing').ProSchemaValueEnumMap | undefined;
 
 /**
  * #9023 按层级路径取每层的完整 option 对象，
@@ -15,27 +19,30 @@ function getOptionsByPath(
   text: unknown[],
   options: CascaderProps['options'],
   fieldNames: { value: string; children: string },
-): Record<string, any>[] {
-  const matchedOptions: Record<string, any>[] = [];
+): Record<string, unknown>[] {
+  const matchedOptions: Record<string, unknown>[] = [];
   let currentLevel: CascaderProps['options'] = options;
 
   for (const value of text) {
     if (!Array.isArray(currentLevel)) break;
     const matched = currentLevel.find(
-      (option) => (option as any)?.[fieldNames.value] === value,
+      (option) => option?.[fieldNames.value] === value,
     );
     if (!matched) break;
-    matchedOptions.push(matched as Record<string, any>);
-    currentLevel = (matched as any)[fieldNames.children];
+    matchedOptions.push(matched as Record<string, unknown>);
+    currentLevel = matched[fieldNames.children];
   }
   return matchedOptions;
 }
 
 export function FieldCascaderRead(
-  props: Omit<Parameters<ProFieldFC<GroupProps>>[0], 'options'> & {
+  props: Omit<
+    Parameters<ProFieldFC<GroupProps, import('antd').CascaderProps>>[0],
+    'options'
+  > & {
     optionsValueEnum: OptionsValueEnum;
     /** #9023/#9001 request 拉取的级联选项（read 模式按路径解析的兜底数据源） */
-    fetchOptions?: CascaderProps['options'] | any[];
+    fetchOptions?: CascaderProps['options'] | unknown[];
   },
 ) {
   const { mode, render, optionsValueEnum, fetchOptions, ...rest } = props;
@@ -48,12 +55,12 @@ export function FieldCascaderRead(
     value: 'value',
     label: 'label',
     children: 'children',
-    ...(rest.fieldProps?.fieldNames as any),
+    ...rest.fieldProps?.fieldNames,
   };
   // 兼容 fieldNames.options 作为 children 键名（与 antd Cascader 历史行为一致）
   const resolvedFieldNames = {
     ...fieldNames,
-    children: fieldNames.children ?? (fieldNames as any).options,
+    children: fieldNames.children ?? fieldNames.options,
   };
 
   const valueEnum = objectToMap(rest.valueEnum || optionsValueEnum);
@@ -68,7 +75,12 @@ export function FieldCascaderRead(
       const labels = pathOptions.map(
         (option) => option[fieldNames.label] ?? option[fieldNames.value],
       );
-      return rest.fieldProps.displayRender(labels, path);
+      return rest.fieldProps.displayRender(
+        labels as string[],
+        path as Parameters<
+          NonNullable<import('antd').CascaderProps['displayRender']>
+        >[1],
+      );
     }
 
     return pathOptions.map((option, index) => (
@@ -82,8 +94,12 @@ export function FieldCascaderRead(
          *   路径解析的 label 文本展示，跨层同 value 不再相互覆盖
          */}
         {rest.valueEnum
-          ? proFieldParsingText(option[fieldNames.value], valueEnum)
-          : (option[fieldNames.label] ?? option[fieldNames.value])}
+          ? proFieldParsingText(
+              option[fieldNames.value] as string | number,
+              valueEnum,
+            )
+          : ((option[fieldNames.label] ??
+              option[fieldNames.value]) as React.ReactNode)}
       </React.Fragment>
     ));
   };
@@ -92,7 +108,7 @@ export function FieldCascaderRead(
 
   if (rest.fieldProps?.multiple && Array.isArray(rest.text)) {
     // 多选：每个选中项是路径数组
-    const paths = rest.text as unknown as unknown[][];
+    const paths = rest.text as unknown[][];
     const hasPathOptions = Array.isArray(options) && options.length > 0;
     dom = hasPathOptions ? (
       <Space size={2} wrap separator="，">
@@ -106,10 +122,9 @@ export function FieldCascaderRead(
     );
   } else if (Array.isArray(rest.text)) {
     // 单选：值是路径数组（或退化的一维值数组）
-    dom = renderPath(rest.text as unknown[]) ?? proFieldParsingText(
-      rest.text,
-      valueEnum,
-    );
+    dom =
+      renderPath(rest.text as unknown[]) ??
+      proFieldParsingText(rest.text, valueEnum);
   } else if (rest.text !== undefined && rest.text !== null) {
     // 单值
     dom =
@@ -120,7 +135,7 @@ export function FieldCascaderRead(
   }
 
   if (render) {
-    return render(rest.text, { mode, ...rest.fieldProps }, <>{dom}</>) ?? null;
+    return render(rest.text, { ...rest.fieldProps, mode }, <>{dom}</>) ?? null;
   }
   return <>{dom}</>;
 }

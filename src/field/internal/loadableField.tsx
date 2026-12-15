@@ -27,14 +27,19 @@ export function loadableField<Module, T extends React.ElementType>(
     return pending;
   };
 
-  const LoadedField = ({ forwardedRef, ...props }: any) => {
+  const LoadedField = ({
+    forwardedRef,
+    ...props
+  }: Record<string, unknown> & {
+    forwardedRef: React.ForwardedRef<unknown>;
+  }) => {
     if (failure) throw failure;
     if (!Component) throw preload();
     const Resolved = Component as React.ElementType;
     return <Resolved {...props} ref={forwardedRef} />;
   };
 
-  const Field = React.forwardRef((props: any, ref) => (
+  const Field = React.forwardRef((props: Record<string, unknown>, ref) => (
     <Suspense
       fallback={
         <span aria-busy="true" data-pro-field-loading>

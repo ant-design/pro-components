@@ -12,10 +12,11 @@ type Props = Parameters<
       text: string[] | number[];
       format?: string;
       variant?: 'outlined' | 'borderless' | 'filled' | 'underlined';
-    } & ProFieldLightProps
+    } & ProFieldLightProps,
+    import('antd').TimeRangePickerProps
   >
 >[0] & {
-  finalFormat: string;
+  parseFormat: string | string[];
   format: string;
   open: boolean;
   setOpen: React.Dispatch<React.SetStateAction<boolean>>;
@@ -36,25 +37,28 @@ export function FieldTimeRangePickerLightEdit(
     variant,
     lightLabel,
     popoverOpen,
-    finalFormat,
+    parseFormat,
     open,
     setOpen,
     intl,
   } = props;
 
-  const dayValue = parseValueToDay(
-    fieldProps.value,
-    finalFormat,
-  ) as dayjs.Dayjs[];
+  const dayValue = parseValueToDay(fieldProps?.value, parseFormat) as [
+    dayjs.Dayjs,
+    dayjs.Dayjs,
+  ];
 
   const {
-    disabled,
+    disabled: disabledProp,
     placeholder = [
       intl.getMessage('tableForm.selectPlaceholder', '请选择'),
       intl.getMessage('tableForm.selectPlaceholder', '请选择'),
     ],
-  } = fieldProps;
+  } = fieldProps ?? {};
 
+  const disabled = Array.isArray(disabledProp)
+    ? disabledProp.every(Boolean)
+    : disabledProp;
   const handleLabelClick = () => {
     if (disabled) return;
     fieldProps?.onOpenChange?.(true);
@@ -79,7 +83,11 @@ export function FieldTimeRangePickerLightEdit(
         dayValue || open || popoverOpen ? (
           <TimePicker.RangePicker
             format={format}
-            ref={ref as React.Ref<any>}
+            ref={
+              ref as React.Ref<
+                React.ComponentRef<typeof import('antd').TimePicker.RangePicker>
+              >
+            }
             {...fieldProps}
             variant={variant ?? fieldProps?.variant}
             placeholder={placeholder}
@@ -99,7 +107,7 @@ export function FieldTimeRangePickerLightEdit(
   );
 
   if (formItemRender) {
-    return formItemRender(text, { mode, ...fieldProps }, dom);
+    return formItemRender(text, { ...fieldProps, mode }, dom);
   }
   return dom;
 }

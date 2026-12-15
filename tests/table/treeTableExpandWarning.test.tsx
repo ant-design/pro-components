@@ -11,12 +11,8 @@ import type { ProColumns } from '../../src';
  */
 describe('#9616 树表 expandedRowRender 空返回与警告', () => {
   it('树形数据 + expandedRowRender 触发 dev 警告', () => {
-    const errorSpy = vi
-      .spyOn(console, 'error')
-      .mockImplementation(() => {});
-    const warnSpy = vi
-      .spyOn(console, 'warn')
-      .mockImplementation(() => {});
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
 
     const data = [
       {
@@ -36,11 +32,9 @@ describe('#9616 树表 expandedRowRender 空返回与警告', () => {
         search={false}
         toolBarRender={false}
         pagination={false}
-        expandable={
-          {
-            expandedRowRender: () => <div>sub</div>,
-          } as any
-        }
+        expandable={{
+          expandedRowRender: () => <div>sub</div>,
+        }}
       />,
     );
 
@@ -58,14 +52,13 @@ describe('#9616 树表 expandedRowRender 空返回与警告', () => {
   });
 
   it('非树形数据 + expandedRowRender 不触发警告', () => {
-    const errorSpy = vi
-      .spyOn(console, 'error')
-      .mockImplementation(() => {});
-    const warnSpy = vi
-      .spyOn(console, 'warn')
-      .mockImplementation(() => {});
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
 
-    const data = [{ id: 1, name: 'row1' }, { id: 2, name: 'row2' }];
+    const data = [
+      { id: 1, name: 'row1' },
+      { id: 2, name: 'row2' },
+    ];
 
     const columns: ProColumns[] = [{ title: 'Name', dataIndex: 'name' }];
 
@@ -77,21 +70,15 @@ describe('#9616 树表 expandedRowRender 空返回与警告', () => {
         search={false}
         toolBarRender={false}
         pagination={false}
-        expandable={
-          {
-            expandedRowRender: () => <div>sub</div>,
-          } as any
-        }
+        expandable={{
+          expandedRowRender: () => <div>sub</div>,
+        }}
       />,
     );
 
     const warnCalled =
-      warnSpy.mock.calls.some((c) =>
-        String(c[0]).includes('不兼容'),
-      ) ||
-      errorSpy.mock.calls.some((c) =>
-        String(c[0]).includes('不兼容'),
-      );
+      warnSpy.mock.calls.some((c) => String(c[0]).includes('不兼容')) ||
+      errorSpy.mock.calls.some((c) => String(c[0]).includes('不兼容'));
     expect(warnCalled).toBe(false);
 
     errorSpy.mockRestore();

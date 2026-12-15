@@ -12,8 +12,18 @@ import ProField from '../Field';
 
 const FALLBACK_VALUE_TYPE_MAP: Record<string, ValueTypeRenderFallback> = {
   slider: {
-    render: (text, props) => <FieldSlider {...props} text={text} />,
-    formItemRender: (text, props) => <FieldSlider {...props} text={text} />,
+    render: (text, props) => (
+      <FieldSlider
+        {...props}
+        text={text as React.ComponentProps<typeof FieldSlider>['text']}
+      />
+    ),
+    formItemRender: (text, props) => (
+      <FieldSlider
+        {...props}
+        text={text as React.ComponentProps<typeof FieldSlider>['text']}
+      />
+    ),
   },
 };
 
@@ -33,7 +43,7 @@ export type ProFormSliderProps = ProFormFieldItemProps<
  *
  * @param
  */
-const ProFormSlider = React.forwardRef<any, ProFormSliderProps>(
+const ProFormSlider = React.forwardRef<unknown, ProFormSliderProps>(
   (
     {
       fieldProps,

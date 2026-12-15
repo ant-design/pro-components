@@ -7,13 +7,13 @@ import type { ProHelpDataSource } from './HelpProvide';
 import { ProHelpProvide } from './HelpProvide';
 import { RenderContentPanel } from './RenderContentPanel';
 
-export type ProHelpContentPanelProps = {
+export type ProHelpContentPanelProps<T = unknown> = {
   /**
    * 控制当前选中的帮助文档
    */
   selectedKey: React.Key;
   className?: string;
-  parentItem?: ProHelpDataSource<any>;
+  parentItem?: ProHelpDataSource<T>;
 
   onScroll?: (key?: string) => void;
 };
@@ -24,12 +24,12 @@ export type ProHelpContentPanelProps = {
  * @param ProHelpContentPanelProps
  * @returns
  */
-export const ProHelpContentPanel: React.FC<ProHelpContentPanelProps> = ({
+export const ProHelpContentPanel = <T,>({
   className,
   parentItem,
   selectedKey,
   onScroll,
-}) => {
+}: ProHelpContentPanelProps<T>) => {
   const { dataSource } = useContext(ProHelpProvide);
   const { hashId } = useContext(ProProvider);
   // 记录每个面板的滚动高度
@@ -100,7 +100,7 @@ export const ProHelpContentPanel: React.FC<ProHelpContentPanelProps> = ({
   const dataSourceMap = useMemo(() => {
     const map = new Map<
       React.Key,
-      ProHelpDataSource<any>['children'][number] & {
+      ProHelpDataSource<unknown>['children'][number] & {
         parentKey?: React.Key;
       }
     >();
@@ -112,7 +112,7 @@ export const ProHelpContentPanel: React.FC<ProHelpContentPanelProps> = ({
     return map;
   }, [dataSource]);
 
-  const renderItem = (item: ProHelpDataSource<any>['children'][number]) => {
+  const renderItem = (item: ProHelpDataSource<unknown>['children'][number]) => {
     if (item?.asyncLoad) {
       return (
         <div className={clsx(className, hashId)} id={item.title}>
@@ -152,7 +152,11 @@ export const ProHelpContentPanel: React.FC<ProHelpContentPanelProps> = ({
       >
         {parentItem.children?.map((item) => {
           return (
-            <React.Fragment key={item.key}>{renderItem(item)}</React.Fragment>
+            <React.Fragment key={item.key}>
+              {renderItem(
+                item as ProHelpDataSource<unknown>['children'][number],
+              )}
+            </React.Fragment>
           );
         })}
       </div>

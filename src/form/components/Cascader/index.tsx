@@ -23,14 +23,14 @@ const FALLBACK_VALUE_TYPE_MAP: Record<string, ValueTypeRenderFallback> = {
     render: (text, props) => (
       <FieldCascader
         {...props}
-        text={text}
+        text={text as React.ComponentProps<typeof FieldCascader>['text']}
         placeholder={props.placeholder as string}
       />
     ),
     formItemRender: (text, props) => (
       <FieldCascader
         {...props}
-        text={text}
+        text={text as React.ComponentProps<typeof FieldCascader>['text']}
         placeholder={props.placeholder as string}
       />
     ),
@@ -38,8 +38,8 @@ const FALLBACK_VALUE_TYPE_MAP: Record<string, ValueTypeRenderFallback> = {
 };
 
 const ProFormCascader: React.ForwardRefRenderFunction<
-  any,
-  ProFormFieldItemProps<CascaderProps<any>> & ProFormFieldRemoteProps
+  unknown,
+  ProFormFieldItemProps<CascaderProps> & ProFormFieldRemoteProps
 > = ({ fieldProps, request, params, proFieldProps, ...rest }, ref) => {
   const context = useContext(FieldContext);
   const proContext = useContext(ProProvider);

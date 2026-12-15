@@ -134,7 +134,7 @@ ModalForm combines Modal and ProForm to reduce tedious state management.
 | modalProps    | Modal's props, used in the same way as [antd](https://ant.design/components/modal/). Note: 'open' is not supported, please use the global open | `Omit<ModalProps, 'open'>`                                  | -       |
 | title         | The title of the popup box                                                                                                                     | `ModalProps['title']`                                       | -       |
 | width         | The width of the modal                                                                                                                         | `ModalProps['width']`                                       | -       |
-| onFinish      | Triggered when submitting data. If returns a truthy value, it will close the modal (and reset form if `destroyOnHidden` is enabled)            | `(values: any) => Promise<any>`                             | -       |
+| onFinish      | Triggered when submitting data. If returns a truthy value, it will close the modal (and reset form if `destroyOnHidden` is enabled)            | `(values: unknown) => Promise<unknown>`                             | -       |
 | submitTimeout | Disable timeout for the Cancel button when submitting data (ms)                                                                                | `number`                                                    | -       |
 | submitter     | Submit button configurations in the same way as [ProForm](https://procomponents.ant.design/components/form)                                    | [ProForm](https://procomponents.ant.design/components/form) | -       |
 
@@ -154,5 +154,5 @@ DrawerForm combines Drawer and ProForm to reduce tedious state management.
 | width         | Width of the drawer, deprecated, please use `size`                                                                                               | `DrawerProps['size']`            | -       |
 | resizable     | Whether to use antd native drag resize (ignored when `resize` is set)                                                                            | `DrawerProps['resizable']`       | -       |
 | resize        | Whether to allow drag resize. When set to `true`, default config will be used                                                                    | `CustomizeResizeType \| boolean` | `false` |
-| onFinish      | Triggered when submitting data. If returns a truthy value, it will close the drawer (and reset form if `destroyOnHidden` is enabled)             | `(values: any) => Promise<any>`  | -       |
+| onFinish      | Triggered when submitting data. If returns a truthy value, it will close the drawer (and reset form if `destroyOnHidden` is enabled)             | `(values: unknown) => Promise<unknown>`  | -       |
 | submitTimeout | Disable timeout for the Cancel button when submitting data (ms)                                                                                  | `number`                         | -       |

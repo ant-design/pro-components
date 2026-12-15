@@ -8,7 +8,9 @@ type StepsFormProps<T, ValueType> = ProFormPropsType<T, ValueType> &
   Pick<FormSchema, 'steps'> & {
     layoutType: 'StepsForm';
     forceUpdate: React.Dispatch<React.SetStateAction<[]>>;
-    SchemaForm: React.ComponentType<any>;
+    SchemaForm: React.ComponentType<
+      Extract<FormSchema<T, ValueType>, { layoutType: 'StepForm' }>
+    >;
   } & Pick<ProFormGridConfig, 'grid'>;
 
 const StepsForm = <T, ValueType>({
@@ -36,7 +38,10 @@ const StepsForm = <T, ValueType>({
     return steps?.map((step, index) => (
       <SchemaForm
         grid={grid}
-        {...(step as FormSchema<T, ValueType>)}
+        {...(step as Extract<
+          FormSchema<T, ValueType>,
+          { layoutType: 'StepForm' }
+        >)}
         key={index}
         layoutType="StepForm"
         columns={columns[index]}

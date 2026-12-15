@@ -92,13 +92,13 @@ Keep `zeroRuntime` disabled while extracting and use the same theme, tokens, `ha
 `valueTypeMap` registers read and edit renderers for ProField based components such as ProTable, ProDescriptions, and ProFormField.
 
 ```tsx | pure
-import { ProConfigProvider, ProTable } from '@ant-design/pro-components';
+import { ProConfigProvider, ProTable, type ProRenderFieldPropsType } from '@ant-design/pro-components';
 import { Input, Tag } from 'antd';
 
-const valueTypeMap = {
+const valueTypeMap: Record<string, ProRenderFieldPropsType> = {
   badgeText: {
     render: (text: unknown) => <Tag color="blue">{String(text ?? '')}</Tag>,
-    formItemRender: (_text: unknown, props: any) => (
+    formItemRender: (_text, props) => (
       <Input {...props.fieldProps} />
     ),
   },
@@ -106,14 +106,14 @@ const valueTypeMap = {
 
 export default () => (
   <ProConfigProvider valueTypeMap={valueTypeMap}>
-    <ProTable
-      columns={[{ dataIndex: 'status', valueType: 'badgeText' as any }]}
+    <ProTable<{ status: string }, Record<string, unknown>, 'badgeText'>
+      columns={[{ dataIndex: 'status', valueType: 'badgeText' }]}
     />
   </ProConfigProvider>
 );
 ```
 
-Custom strings are outside the built in `ProFieldValueType` union, so the example uses a local type assertion on the column.
+The third type parameter of ProTable adds the custom value type `badgeText` to the column definitions.
 
 ## API
 

@@ -1,9 +1,4 @@
-import {
-  fireEvent,
-  render,
-  screen,
-  waitFor,
-} from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import React from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { ProForm, ProFormDigit, ProFormText } from '../../src';
@@ -120,7 +115,7 @@ describe('#8044 ProFormDigit nil submit semantics', () => {
           name: (value: string) => ({ name: value }),
         },
       },
-    } as any;
+    };
     const values = { items: [null, { name: 'Ada' }] };
 
     expect(await transformKeySubmitValue(values, transforms, false)).toEqual({

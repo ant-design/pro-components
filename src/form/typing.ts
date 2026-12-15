@@ -1,15 +1,15 @@
-﻿import type { ColProps, FormItemProps, RowProps } from 'antd';
+import type { ColProps, FormItemProps, RowProps } from 'antd';
 import type React from 'react';
 import type {
   ProFieldProps,
+  ProFieldValueType,
   ProFormBaseGroupProps,
   ProSchema,
   SearchConvertKeyFn,
-  ProFieldValueType,
 } from '../utils/typing';
 import type { ProFormInstance } from './BaseForm/typing';
-import type { ProFormItemProps } from './components/FormItem/typing';
 import type { CaptFieldRef } from './components/Captcha/typing';
+import type { ProFormItemProps } from './components/FormItem/typing';
 
 /**
  * ProForm 栅格布局配置，用于 `ProForm` / `ModalForm` 等 layout 及 `ProForm.Group`、`ProFormList`
@@ -33,21 +33,27 @@ export interface ProFormGridConfig {
   rowProps?: RowProps;
 }
 
-export type ProFormItemCreateConfig = {
+export type ProFormItemCreateConfig<
+  Value = unknown,
+  DefaultProps = Record<string, unknown>,
+> = {
   /** 自定义类型 */
   valueType?: ProFieldValueType;
   /** 自定义 lightMode */
   customLightMode?: boolean;
   /** Light mode 自定义的 label 模式 */
-  lightFilterLabelFormatter?: (value: any) => string;
+  lightFilterLabelFormatter?: (value: Value) => string;
   /** 默认的props，如果用户设置会被覆盖 */
-  defaultProps?: Record<string, any>;
+  defaultProps?: DefaultProps;
   /** @name 不使用默认的宽度 */
   ignoreWidth?: boolean;
 } & ProFormItemProps;
 
 // 给控件扩展的通用的属性
-export type ExtendsProps = {
+export type ExtendsProps<
+  Params = Record<string, unknown>,
+  Values = Record<string, unknown>,
+> = {
   secondary?: boolean;
   allowClear?: boolean;
   bordered?: boolean;
@@ -57,9 +63,7 @@ export type ExtendsProps = {
    *
    * @name 网络请求用的输出，会触发reload
    */
-  params?:
-    | ((form: ProFormInstance) => Record<string, any>)
-    | Record<string, any>;
+  params?: ((form: ProFormInstance<Values>) => Params) | Params;
 
   /** @name 需要放在formItem 时使用 */
   ignoreFormItem?: boolean;
@@ -116,7 +120,7 @@ export type LightFilterFooterRender =
  * Pro 表单项公共属性：继承 `ProFormItemProps`（含 antd `Form.Item` 的 `layout` / `labelCol` / `wrapperCol`），
  * 字段级 `layout` 可覆盖上层 `ProForm` 的 `layout`
  */
-export type ProFormFieldItemProps<T = Record<string, any>, K = any> = {
+export type ProFormFieldItemProps<T = Record<string, unknown>, K = unknown> = {
   /**
    * @name 设置到控件上的属性
    *
@@ -183,6 +187,7 @@ export type ProFormFieldRemoteProps = Pick<
   'debounceTime' | 'request' | 'valueEnum' | 'params'
 >;
 
+export { PRO_FIELD_SCHEMA_LAYOUT_VALUE_TYPES } from '../utils/typing';
 export type {
   ProFieldBuiltinValueType,
   ProFieldSchemaLayoutValueType,
@@ -190,4 +195,3 @@ export type {
   ProFieldValueType,
   ProFieldValueTypeInput,
 } from '../utils/typing';
-export { PRO_FIELD_SCHEMA_LAYOUT_VALUE_TYPES } from '../utils/typing';

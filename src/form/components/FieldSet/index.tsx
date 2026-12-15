@@ -8,13 +8,15 @@ import { useGridHelpers } from '../../helpers';
 import type { ProFormItemProps } from '../FormItem';
 import { createProFormField } from '../FormItem/createProFormField';
 
-export type ProFormFieldSetProps<T = any> = {
+export type ProFormFieldSetProps<T = unknown> = {
   value?: T[];
   onChange?: (value: T[]) => void;
+  colProps?: import('antd').ColProps;
+  rowProps?: import('antd').RowProps;
   space?: SpaceProps | GroupProps;
   valuePropName?: string;
   type?: 'space' | 'group';
-  fieldProps?: any;
+  fieldProps?: { onChange?: (value: unknown) => void };
   convertValue?: ProFormItemProps['convertValue'];
   transform?: ProFormItemProps['transform'];
   children?:
@@ -27,8 +29,11 @@ const FieldSetType = {
   group: Space.Compact,
 };
 
-export function defaultGetValueFromEvent(valuePropName: string, ...args: any) {
-  const event = args[0];
+export function defaultGetValueFromEvent(
+  valuePropName: string,
+  ...args: unknown[]
+) {
+  const event = args[0] as { target?: Record<string, unknown> } | undefined;
   if (event && event.target && valuePropName in event.target) {
     return (event.target as HTMLInputElement & Record<string, unknown>)[
       valuePropName
@@ -56,20 +61,29 @@ const FieldSet: React.FC<ProFormFieldSetProps> = (props) => {
    * @param fileValue
    * @param index
    */
-  const fieldSetOnChange = useRefFunction((fileValue: any, index: number) => {
-    const newValues = [...value];
-    newValues[index] = defaultGetValueFromEvent(
-      valuePropName || 'value',
-      fileValue,
-    );
+  const fieldSetOnChange = useRefFunction(
+    (fileValue: unknown, index: number) => {
+      const newValues = [...value];
+      newValues[index] = defaultGetValueFromEvent(
+        valuePropName || 'value',
+        fileValue,
+      );
 
-    onChange?.(newValues);
-    fieldProps?.onChange?.(newValues);
-  });
+      onChange?.(newValues);
+      fieldProps?.onChange?.(newValues);
+    },
+  );
 
   let itemIndex = -1;
-  const list = toArray(runFunction(children, value, props)).map((item: any) => {
-    if (React.isValidElement(item)) {
+  const list = toArray(runFunction(children, value, props)).map((item) => {
+    if (
+      React.isValidElement<{
+        fieldProps?: object;
+        onChange?: (value: unknown) => void;
+        value?: unknown;
+        readonly?: boolean;
+      }>(item)
+    ) {
       itemIndex += 1;
       const index = itemIndex;
       const itemProps = item.props as { readonly?: boolean } | undefined;
@@ -80,11 +94,11 @@ const FieldSet: React.FC<ProFormFieldSetProps> = (props) => {
         ? {
             key: index,
             ignoreFormItem: true,
-            ...((item.props as any) || {}),
+            ...(item.props || {}),
             // 如果不是我们自定义的组件 fieldProps 无法识别
             fieldProps: {
-              ...(item?.props as any)?.fieldProps,
-              onChange: (...restParams: any) => {
+              ...item?.props?.fieldProps,
+              onChange: (...restParams: unknown[]) => {
                 fieldSetOnChange(restParams[0], index);
               },
             },
@@ -93,11 +107,11 @@ const FieldSet: React.FC<ProFormFieldSetProps> = (props) => {
           }
         : {
             key: index,
-            ...((item.props as any) || {}),
+            ...(item.props || {}),
             value: value?.[index],
-            onChange: (itemValue: any) => {
+            onChange: (itemValue: unknown) => {
               fieldSetOnChange(itemValue, index);
-              (item as any).props.onChange?.(itemValue);
+              item.props.onChange?.(itemValue);
             },
           };
       return React.cloneElement(item, forkProps);
@@ -147,8 +161,8 @@ const BaseProFormFieldSet: React.FC<
   );
 });
 
-const ProFormFieldSet = createProFormField<Omit<ProFormItemProps, 'children'>>?.(
-  BaseProFormFieldSet,
-);
+const ProFormFieldSet = createProFormField<
+  Omit<ProFormItemProps, 'children'>
+>?.(BaseProFormFieldSet);
 
 export default ProFormFieldSet as typeof BaseProFormFieldSet;

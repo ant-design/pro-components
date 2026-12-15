@@ -59,7 +59,8 @@ const FilterDropdown: React.FC<DropdownProps> = (props) => {
     () => ({
       container: {
         padding: 0,
-        ...((popoverProps?.styles as any)?.container || {}),
+        ...((popoverProps?.styles as { container?: React.CSSProperties })
+          ?.container || {}),
       },
       ...(popoverProps?.styles || {}),
     }),
