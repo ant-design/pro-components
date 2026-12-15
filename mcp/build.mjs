@@ -66,19 +66,24 @@ for (const locale of ['zh-CN', 'en-US']) {
           return `[${label}](demos/${id})`;
         },
       );
-    const doc = collect(raw.replace(/^---\n[\s\S]*?\n---\n/, ''))
+    // Layout and Table keep additional prose, inline code and demos in api.mdx.
+    const files = [file];
+    if (entry.isDirectory()) files.push(slug + '/api.mdx');
+    const doc = files
+      .map((path) => (path === file ? raw : read(root + path)))
+      .map((source) =>
+        collect(source.replace(/^---\n[\s\S]*?\n---\n/, '')).trim(),
+      )
+      .join('\n\n')
       .replace(/^\|.*$/gm, (row) =>
         row.replace(/ {2,}/g, ' ').replace(/-{4,}/g, '---'),
-      )
-      .trim();
-    // Layout and Table keep the full example gallery on a separate page.
-    if (entry.isDirectory()) collect(read(root + slug + '/api.mdx'));
+      );
     pages[locale].push({
       slug,
       names,
       fieldSections,
       title,
-      file: root + file,
+      file: files.map((path) => root + path).join(', '),
       doc,
       demos: [...demos],
     });

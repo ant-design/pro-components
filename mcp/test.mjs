@@ -43,6 +43,12 @@ test('query the packaged server over stdio', async (t) => {
     /fieldProps/,
   );
   for (const locale of ['zh-CN', 'en-US']) {
+    const table = await text('pro_doc', { component: 'ProTable', locale });
+    assert.match(
+      table,
+      /### (搜索表单自定义|Search Form Customization)[\s\S]*formItemRender: \(/,
+    );
+    assert.doesNotMatch(table, /^title: Demos/m);
     const list = await text('pro_list', { locale });
     for (const [component, heading] of [
       ['ProFormCheckbox.Group', 'ProFormCheckbox'],
