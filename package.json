@@ -166,7 +166,6 @@
     "@dnd-kit/utilities": "^3.2.2",
     "@rc-component/form": "^1.8.6",
     "@rc-component/resize-observer": "^1.1.2",
-    "@rc-component/table": "^1.12.0",
     "@rc-component/util": "^1.13.0",
     "clsx": "^2.1.1",
     "dayjs": "^1.11.23",

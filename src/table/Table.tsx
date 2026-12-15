@@ -1,4 +1,3 @@
-import { Summary } from '@rc-component/table';
 import { noteOnce } from '@rc-component/util';
 import type { TablePaginationConfig } from 'antd';
 import { ConfigProvider, Table } from 'antd';
@@ -820,6 +819,7 @@ const ProviderTableContainer = <
   );
 };
 
-ProviderTableContainer.Summary = Table.Summary as typeof Summary;
+const TableSummary: typeof Table.Summary = Table.Summary;
+ProviderTableContainer.Summary = TableSummary;
 
 export default ProviderTableContainer;
