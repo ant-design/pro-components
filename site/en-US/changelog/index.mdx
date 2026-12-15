@@ -6,10 +6,22 @@ outline: true
 
 # Changelog
 
-## Unreleased
+## [3.0.0] - 2026-12-15 {#v3-0-0}
+
+### Upgrading from 2.x
+
+- Use Node.js 22.12.0 or later, antd 6.x, and React and React DOM 18 or later.
+- Import components from `@ant-design/pro-components`. Remove direct dependencies on standalone component packages.
+- Follow the [migration guide](https://github.com/ant-design/pro-components/blob/master/site/en-US/docs/migration-guide.mdx) to replace older APIs such as ProTable's `columnsStateMap` with `columnsState` and ProCard's `TabPane` with `tabs.items`.
+
+### Changes since 3.1.16-2
 
 - ProForm
   - 🐞 `ProFormText`, `ProFormSelect` and `LightFilter.select` now respect `allowClear` on the corresponding antd `ConfigProvider` component. Field settings take precedence. [#8745](https://github.com/ant-design/pro-components/issues/8745)
+  - LightFilter now uses logical alignment for labels. [#9830](https://github.com/ant-design/pro-components/pull/9830)
+  - Cascader uses the native loading state in both regular and light edit modes. [#9834](https://github.com/ant-design/pro-components/pull/9834)
+- ProTable and ProLayout
+  - Split editable table logic into smaller modules, improved performance for 1,000 editable rows and 1,000 menu items, tightened TypeScript definitions and added a check for explicit `any` types. [#9831](https://github.com/ant-design/pro-components/pull/9831)
 
 ## [3.1.16-2] - 2026-12-12 {#v3-1-16-2}
 

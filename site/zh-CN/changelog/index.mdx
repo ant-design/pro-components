@@ -6,10 +6,22 @@ outline: true
 
 # Changelog
 
-## 未发布
+## [3.0.0] - 2026-12-15 {#v3-0-0}
+
+### 从 2.x 升级
+
+- 请使用 Node.js 22.12.0 或更高版本、antd 6.x，以及 18 或更高版本的 React 和 React DOM。
+- 统一从 `@ant-design/pro-components` 导入组件。使用独立子包的项目请先移除对子包的直接依赖。
+- 3.0 正式版包含以下 API 变更。请按[迁移指南](https://github.com/ant-design/pro-components/blob/master/site/zh-CN/docs/migration-guide.mdx)检查旧用法，例如将 ProTable 的 `columnsStateMap` 迁移至 `columnsState`，将 ProCard 的 `TabPane` 迁移至 `tabs.items`。
+
+### 自 3.1.16-2 以来的变化
 
 - ProForm
   - 🐞 `ProFormText`、`ProFormSelect` 和 `LightFilter.select` 现在会继承 antd `ConfigProvider` 对应的 `allowClear` 设置。字段级配置优先。 [#8745](https://github.com/ant-design/pro-components/issues/8745)
+  - LightFilter 使用逻辑方向对齐标签。 [#9830](https://github.com/ant-design/pro-components/pull/9830)
+  - Cascader 在普通编辑和轻量编辑模式下使用原生加载状态。 [#9834](https://github.com/ant-design/pro-components/pull/9834)
+- ProTable 与 ProLayout
+  - 拆分可编辑表格逻辑，优化千行数据编辑与千项菜单的性能，收紧 TypeScript 类型并增加显式 `any` 检查。 [#9831](https://github.com/ant-design/pro-components/pull/9831)
 
 ## [3.1.16-2] - 2026-12-12 {#v3-1-16-2}
 
