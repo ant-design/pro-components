@@ -14,13 +14,12 @@ import {
   verticalListSortingStrategy,
 } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import type {
-  GetComponentProps,
-  GetRowKey,
-  TableComponents,
-} from '@rc-component/table/es/interface';
+import type { TableProps } from 'antd';
 import React, { createContext, useContext, useMemo } from 'react';
 import { useRefFunction } from '../../utils';
+import type { GetRowKey } from '../../utils/antdTypes';
+
+type TableComponents<T> = NonNullable<TableProps<T>['components']>;
 
 const SortableItemContextValue = createContext<{
   handle: React.ReactNode;
@@ -149,7 +148,7 @@ export interface UseDragSortOptions<T> {
   ) => Promise<void> | void;
   dragSortKey?: string;
   components?: TableComponents<T>;
-  onRow?: GetComponentProps<T>;
+  onRow?: TableProps<T>['onRow'];
   rowKey: PropertyKey | GetRowKey<T>;
   DragHandle: React.FC<DragHandleProps<T>>;
 }
@@ -210,7 +209,11 @@ function findRecordIndex<T extends object>(
       );
 }
 
-export function useDragSort<T extends object>(props: UseDragSortOptions<T>) {
+export function useDragSort<T extends object>(props: UseDragSortOptions<T>): {
+  DndContext: (props: React.PropsWithChildren) => React.JSX.Element;
+  components: TableComponents<T>;
+  onRow: TableProps<T>['onRow'];
+} {
   const {
     dataSource = [],
     onDragSortEnd,
