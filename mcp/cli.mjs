@@ -82,14 +82,15 @@ pageTool(
   'pro_info',
   'Read API tables, optionally filtering by property name. Related components may share a page.',
   { prop: z.string().trim().min(1).optional() },
-  ({ doc, slug }, { prop, component }) => {
+  ({ doc, fieldSections }, { prop, component }) => {
     const sections = doc.split(/(?=^#{1,6} )/m);
+    const name = Object.keys(fieldSections).find(
+      (key) => key.toLowerCase() === component.toLowerCase(),
+    );
     const field =
-      slug === 'field-set' &&
+      name &&
       sections.find(
-        (section) =>
-          section.split('\n')[0].toLowerCase() ===
-          '### ' + component.toLowerCase(),
+        (section) => section.split('\n')[0] === '### ' + fieldSections[name],
       );
     // Field pages share an API table. Some individual fields only have prose.
     const scope = field

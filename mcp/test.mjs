@@ -43,6 +43,20 @@ test('query the packaged server over stdio', async (t) => {
     /fieldProps/,
   );
   for (const locale of ['zh-CN', 'en-US']) {
+    const list = await text('pro_list', { locale });
+    for (const [component, heading] of [
+      ['ProFormCheckbox.Group', 'ProFormCheckbox'],
+      ['ProFormTimePicker.RangePicker', 'ProFormTimePicker'],
+      ['ProFormDatePicker.Month', 'ProFormDatePicker'],
+      ['ProFormDateWeekRangePicker', 'ProFormDateRangePicker'],
+      ['ProFormColorPicker', 'ProFormColorPicker'],
+      ['ProFormText.Password', 'ProFormText.Password'],
+    ]) {
+      assert.ok(list.includes(component));
+      const info = await text('pro_info', { component, locale });
+      assert.ok(info.includes('### ' + heading + '\n'));
+      assert.doesNotMatch(info, /### ProFormCascader/);
+    }
     const shared = await text('pro_info', {
       component: 'ProFormCascader',
       locale,

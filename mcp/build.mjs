@@ -34,9 +34,22 @@ for (const locale of ['zh-CN', 'en-US']) {
     const raw = read(root + file);
     const title = raw.match(/^title: (.+)$/m)[1];
     const names = aliases[slug] ?? [title.split(' ')[0]];
+    const fieldSections = {};
     if (slug === 'field-set') {
-      for (const [, name] of raw.matchAll(/^### (ProForm[\w.]+)$/gm))
-        names.push(name);
+      for (const [, name] of raw.matchAll(/^### (ProForm[\w.]+)$/gm)) {
+        fieldSections[name] = name;
+      }
+      // Compound controls share their parent API unless they have a dedicated heading.
+      for (const [name] of raw.matchAll(/ProForm[A-Z]\w*(?:\.[A-Z]\w*)?/g)) {
+        const parent = name
+          .split('.')[0]
+          .replace(
+            /^ProFormDate(?:Week|Month|Quarter|Year)RangePicker$/,
+            'ProFormDateRangePicker',
+          );
+        if (fieldSections[parent]) fieldSections[name] ??= parent;
+      }
+      names.push(...Object.keys(fieldSections));
     }
 
     const demos = new Map();
@@ -63,6 +76,7 @@ for (const locale of ['zh-CN', 'en-US']) {
     pages[locale].push({
       slug,
       names,
+      fieldSections,
       title,
       file: root + file,
       doc,
