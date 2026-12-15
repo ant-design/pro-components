@@ -1,4 +1,4 @@
-﻿import { Input } from 'antd';
+﻿import { ConfigProvider, Input } from 'antd';
 import React from 'react';
 import type { IntlType } from '../../../provider';
 import type { ProFieldFC } from '../../types';
@@ -13,11 +13,12 @@ type FieldTextEditProps = Parameters<
 export function FieldTextEdit(props: FieldTextEditProps) {
   const { text, mode, formItemRender, fieldProps, inputRef, intl } = props;
   const placeholder = intl.getMessage('tableForm.inputPlaceholder', '请输入');
+  const { input } = React.useContext(ConfigProvider.ConfigContext);
   const dom = (
     <Input
       ref={inputRef}
       placeholder={placeholder}
-      allowClear
+      allowClear={input?.allowClear ?? true}
       {...fieldProps}
     />
   );
