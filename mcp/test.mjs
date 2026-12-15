@@ -49,6 +49,7 @@ test('query the packaged server over stdio', async (t) => {
       prop: 'width',
     });
     assert.match(shared, /\| width \|/);
+    assert.match(shared, /"xs".*"sm".*"md".*"lg".*"xl"/);
     assert.doesNotMatch(shared, /ProFormSelect/);
     const input = await text('pro_info', { component: 'ProFormText', locale });
     assert.match(input, /### ProFormText\n/);
