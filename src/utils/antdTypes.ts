@@ -1,6 +1,5 @@
 /** Types that antd uses internally but does not export from its package root. */
 import type { InternalNamePath, NamePath } from '@rc-component/form';
-import type { GetRowKey as RcGetRowKey } from '@rc-component/table';
 import type {
   BreadcrumbProps,
   Checkbox,
@@ -27,7 +26,7 @@ import type {
 
 export type { InternalNamePath, NamePath };
 export type AnyObject = object;
-export type GetRowKey<RecordType> = RcGetRowKey<RecordType>;
+export type { GetRowKey } from 'antd/lib/table/interface';
 export type TableRowSelection<RecordType> = NonNullable<
   TableProps<RecordType>['rowSelection']
 >;
