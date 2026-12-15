@@ -1,0 +1,78 @@
+import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+
+// Only the build reads repository files. Tool arguments never become file paths.
+const read = (path) =>
+  readFileSync(new URL('../' + path, import.meta.url), 'utf8').replaceAll(
+    '\r\n',
+    '\n',
+  );
+const { version } = JSON.parse(read('package.json'));
+const sources = {};
+const pages = {};
+const aliases = {
+  'schema-form': ['BetaSchemaForm', 'SchemaForm'],
+  'modal-form': ['ModalForm', 'DrawerForm'],
+  'query-filter': ['QueryFilter', 'LightFilter'],
+  'login-form': ['LoginForm', 'LoginFormPage'],
+  group: ['ProFormList', 'ProFormFieldSet'],
+  layout: ['ProLayout', 'SettingDrawer'],
+};
+
+for (const locale of ['zh-CN', 'en-US']) {
+  const root = `site/${locale}/components/`;
+  pages[locale] = [];
+  for (const entry of readdirSync(new URL('../' + root, import.meta.url), {
+    withFileTypes: true,
+  })) {
+    if (
+      entry.name === 'index.mdx' ||
+      (!entry.isDirectory() && !entry.name.endsWith('.mdx'))
+    )
+      continue;
+    const slug = entry.name.replace(/\.mdx$/, '');
+    const file = entry.isDirectory() ? slug + '/index.mdx' : entry.name;
+    const raw = read(root + file);
+    const title = raw.match(/^title: (.+)$/m)[1];
+    const names = aliases[slug] ?? [title.split(' ')[0]];
+    if (slug === 'field-set') {
+      for (const [, name] of raw.matchAll(/^### (ProForm[\w.]+)$/gm))
+        names.push(name);
+    }
+
+    const demos = new Map();
+    const collect = (markdown) =>
+      markdown.replace(
+        /^```tsx file="<root>\/demos\/([\w./-]+\.tsx)"(.*)\n```/gm,
+        (_, id, meta) => {
+          if (id.startsWith('/') || id.split('/').includes('..')) {
+            throw new Error('Invalid demo path: ' + id);
+          }
+          const label = meta.match(/title="([^"]+)"/)?.[1] ?? id;
+          demos.set(id, label);
+          sources[id] ??= read('demos/' + id);
+          return `[${label}](demos/${id})`;
+        },
+      );
+    const doc = collect(raw.replace(/^---\n[\s\S]*?\n---\n/, ''))
+      .replace(/^\|.*$/gm, (row) =>
+        row.replace(/ {2,}/g, ' ').replace(/-{4,}/g, '---'),
+      )
+      .trim();
+    // Layout and Table keep the full example gallery on a separate page.
+    if (entry.isDirectory()) collect(read(root + slug + '/api.mdx'));
+    pages[locale].push({
+      slug,
+      names,
+      title,
+      file: root + file,
+      doc,
+      demos: [...demos],
+    });
+  }
+}
+
+mkdirSync(new URL('./dist/', import.meta.url), { recursive: true });
+writeFileSync(
+  new URL('./dist/catalog.json', import.meta.url),
+  JSON.stringify({ version, pages, sources }),
+);

@@ -40,6 +40,8 @@ To install `@ant-design/pro-components`, run the following command:
 $ pnpm install @ant-design/pro-components
 ```
 
+Use the [Pro Components MCP server](./mcp/README.md) to look up component APIs, documentation and example source code offline in your AI editor.
+
 <br/>
 
 ## ✨ Features

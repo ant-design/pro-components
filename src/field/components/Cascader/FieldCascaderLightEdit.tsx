@@ -1,4 +1,3 @@
-import { LoadingOutlined } from '@ant-design/icons';
 import type { CascaderProps, GetRef } from 'antd';
 import { Cascader } from 'antd';
 import { clsx } from 'clsx';
@@ -43,7 +42,7 @@ export function FieldCascaderLightEdit(props: Props) {
     <Cascader
       ref={cascaderRef}
       open={open}
-      suffix={loading ? <LoadingOutlined /> : undefined}
+      loading={loading}
       placeholder={
         placeholder || intl.getMessage('tableForm.selectPlaceholder', '请选择')
       }
