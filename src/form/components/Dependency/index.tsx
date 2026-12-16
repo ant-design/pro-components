@@ -1,7 +1,8 @@
-import { get, mergeWith, set } from '@rc-component/util';
+import { get, set } from '@rc-component/util';
 import type { FormItemProps } from 'antd';
 import { Form } from 'antd';
 import type { NamePath } from 'antd/lib/form/interface';
+import { merge } from 'es-toolkit/object';
 import React, { useContext, useMemo } from 'react';
 import { isDeepEqualReact, ProFormContext } from '../../../utils';
 import type { ProFormInstance } from '../../BaseForm/typing';
@@ -84,9 +85,7 @@ const ProFormDependency = <T = Record<string, unknown>,>({
           let value = context.getFieldFormatValueObject?.(itemName);
           if (value && Object.keys(value).length) {
             // transform 会生成多余的value，这里需要注入一下
-            values = mergeWith([values, value], {
-              prepareArray: (current) => (Array.isArray(current) ? current : []),
-            });
+            values = merge(merge({}, values), value);
             if (get(value, itemName)) {
               values = set(values, [originName].flat(1), get(value, itemName));
             }

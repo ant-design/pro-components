@@ -26,6 +26,49 @@ describe('ProFormDependency deep paths (#9119)', () => {
     expect(fn).toHaveBeenLastCalledWith({ users });
   });
 
+  it('keeps earlier list items when a transform fills sparse slots with undefined', () => {
+    const fn = vi.fn();
+    const { getByLabelText } = render(
+      <ProForm initialValues={{ users: [{ first: 'A' }] }} submitter={false}>
+        <ProFormText name="other" transform={(value) => value} />
+        <ProFormText name={['users', 0, 'first']} />
+        <ProFormText name={['users', 1, 'last']} label="Last" />
+        <ProFormDependency name={[['users', 0, 'first'], ['users', 1, 'last']]}>
+          {(values) => {
+            fn(values);
+            return null;
+          }}
+        </ProFormDependency>
+      </ProForm>,
+    );
+    fireEvent.change(getByLabelText('Last'), { target: { value: 'B' } });
+    expect(fn).toHaveBeenLastCalledWith({
+      users: [{ first: 'A' }, { last: 'B' }],
+    });
+  });
+
+  it('keeps a shared key when a later transform returns undefined for it', () => {
+    const fn = vi.fn();
+    const { getByLabelText } = render(
+      <ProForm initialValues={{ first: 'A' }} submitter={false}>
+        <ProFormText name="first" transform={() => ({ shared: 'kept' })} />
+        <ProFormText
+          name="second"
+          label="Second"
+          transform={() => ({ shared: undefined })}
+        />
+        <ProFormDependency name={['first', 'second']}>
+          {(values) => {
+            fn(values);
+            return null;
+          }}
+        </ProFormDependency>
+      </ProForm>,
+    );
+    fireEvent.change(getByLabelText('Second'), { target: { value: 'B' } });
+    expect(fn).toHaveBeenLastCalledWith({ shared: 'kept' });
+  });
+
   it('multiple deps sharing namePath[1] output all values (initial)', async () => {
     const fn = vi.fn();
     render(

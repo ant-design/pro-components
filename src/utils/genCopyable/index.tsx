@@ -1,6 +1,5 @@
 import type { TooltipProps } from 'antd';
 import { Typography } from 'antd';
-import { isPlainObject } from 'es-toolkit/predicate';
 import React from 'react';
 
 export type ProEllipsisTooltip = {
@@ -70,7 +69,7 @@ export const canUseNativeEllipsis = (item: CopyableConfig): boolean =>
   item?.ellipsis === true && !item?.copyable;
 
 const getEllipsis = (item: CopyableConfig): ProEllipsisTooltip | boolean => {
-  if (isPlainObject(item.ellipsis) && item.ellipsis.showTitle === false) {
+  if (typeof item.ellipsis === 'object' && item.ellipsis?.showTitle === false) {
     return false;
   }
   return item.ellipsis ?? false;
@@ -95,10 +94,11 @@ const genEllipsis = (
   if (!ellipsis) {
     return false;
   }
-  const tooltip = isPlainObject(ellipsis) ? ellipsis.tooltip : undefined;
+  const tooltip = typeof ellipsis === 'object' ? ellipsis.tooltip : undefined;
   if (tooltip === false) {
     return { tooltip: false };
   }
+  const hasTooltipProps = typeof tooltip === 'object' && tooltip !== null;
   /** 有些 valueType 需要设置copy的为string */
   const needTranText = isNeedTranText(item);
 
@@ -108,7 +108,7 @@ const genEllipsis = (
   // 支持一下 tooltip 的关闭，合并 ellipsis.tooltip 自定义属性（placement 等）
   if ((needTranText || isRenderTextReturningJsx) && item?.tooltip !== false) {
     const tooltipTitle = <div className="pro-table-tooltip-text">{dom}</div>;
-    if (isPlainObject(tooltip)) {
+    if (hasTooltipProps) {
       return {
         tooltip: {
           title: tooltipTitle,
@@ -126,7 +126,7 @@ const genEllipsis = (
   }
 
   // 如果 ellipsis 是对象且包含 tooltip 属性,合并 tooltip 的属性
-  if (isPlainObject(tooltip)) {
+  if (hasTooltipProps) {
     return {
       tooltip: {
         title: text,
