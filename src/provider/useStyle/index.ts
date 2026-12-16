@@ -1,6 +1,6 @@
 import type { CSSInterpolation, CSSObject } from '@ant-design/cssinjs';
 import { StyleContext, useStyleRegister } from '@ant-design/cssinjs';
-import { FastColor } from '@ant-design/fast-color';
+import { TinyColor } from '@ctrl/tinycolor';
 import type { GlobalToken } from 'antd';
 import { ConfigProvider as AntdConfigProvider, theme as antdTheme } from 'antd';
 import type React from 'react';
@@ -36,10 +36,8 @@ export { setAlpha } from '../utils/setAlpha';
  * @returns hexColor {string}
  */
 export const lighten = (baseColor: string, brightness: number) => {
-  // FastColor.lighten 使用 HSV 饱和度，这里保留 HSL 饱和度并输出六位 HEX。
-  const { h, s, l } = new FastColor(baseColor).toHsl();
-  const lightness = Math.min(1, Math.max(0, l + brightness / 100));
-  return new FastColor({ h, s, l: lightness }).toHexString();
+  const instance = new TinyColor(baseColor);
+  return instance.lighten(brightness).toHexString();
 };
 
 export type GenerateStyle<
