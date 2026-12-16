@@ -3,8 +3,8 @@ import dayjs from 'dayjs';
 import advancedFormat from 'dayjs/plugin/advancedFormat';
 import isoWeek from 'dayjs/plugin/isoWeek';
 import quarterOfYear from 'dayjs/plugin/quarterOfYear';
+import { isNil } from 'es-toolkit/predicate';
 import type { InternalNamePath, NamePath } from '../antdTypes';
-import { isNil } from '../isNil';
 import { normalizeSerializedDayjsLike } from '../parseValueToMoment';
 import type { ProFieldValueType } from '../typing';
 

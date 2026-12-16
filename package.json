@@ -169,7 +169,7 @@
     "@rc-component/util": "^1.13.0",
     "clsx": "^2.1.1",
     "dayjs": "^1.11.23",
-    "es-toolkit": "^1.52.0",
+    "es-toolkit": "^1.54.0",
     "path-to-regexp": "^8.4.2",
     "safe-stable-stringify": "^2.5.0",
     "swr": "^2.5.1"

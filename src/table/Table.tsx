@@ -10,8 +10,7 @@ import type {
   TableCurrentDataSource,
 } from 'antd/lib/table/interface';
 import { clsx } from 'clsx';
-import isEmpty from 'es-toolkit/compat/isEmpty';
-import isEqual from 'es-toolkit/compat/isEqual';
+import { isEmptyObject, isEqual } from 'es-toolkit/predicate';
 import React, {
   useCallback,
   useContext,
@@ -204,7 +203,7 @@ const ProTable = <T extends object, U extends ParamsType, ValueType>(
     // request 存在且params不为空，且已经请求过数据才需要设置。
     if (
       props.request &&
-      !isEmpty(params) &&
+      !isEmptyObject(params) &&
       action.dataSource &&
       !isEqual(action.dataSource, defaultData) &&
       action?.pageInfo?.current !== 1

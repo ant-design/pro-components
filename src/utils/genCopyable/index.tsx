@@ -1,6 +1,5 @@
 import type { TooltipProps } from 'antd';
 import { Typography } from 'antd';
-import isObject from 'es-toolkit/compat/isObject';
 import React from 'react';
 
 export type ProEllipsisTooltip = {
@@ -95,9 +94,11 @@ const genEllipsis = (
   if (!ellipsis) {
     return false;
   }
-  if (isObject(ellipsis) && ellipsis.tooltip === false) {
+  const tooltip = typeof ellipsis === 'object' ? ellipsis.tooltip : undefined;
+  if (tooltip === false) {
     return { tooltip: false };
   }
+  const hasTooltipProps = typeof tooltip === 'object' && tooltip !== null;
   /** 有些 valueType 需要设置copy的为string */
   const needTranText = isNeedTranText(item);
 
@@ -107,11 +108,11 @@ const genEllipsis = (
   // 支持一下 tooltip 的关闭，合并 ellipsis.tooltip 自定义属性（placement 等）
   if ((needTranText || isRenderTextReturningJsx) && item?.tooltip !== false) {
     const tooltipTitle = <div className="pro-table-tooltip-text">{dom}</div>;
-    if (isObject(ellipsis) && isObject(ellipsis.tooltip)) {
+    if (hasTooltipProps) {
       return {
         tooltip: {
           title: tooltipTitle,
-          ...ellipsis.tooltip,
+          ...tooltip,
         },
       };
     }
@@ -125,11 +126,11 @@ const genEllipsis = (
   }
 
   // 如果 ellipsis 是对象且包含 tooltip 属性,合并 tooltip 的属性
-  if (isObject(ellipsis) && isObject(ellipsis.tooltip)) {
+  if (hasTooltipProps) {
     return {
       tooltip: {
         title: text,
-        ...ellipsis.tooltip,
+        ...tooltip,
       },
     };
   }
