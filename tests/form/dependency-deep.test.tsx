@@ -8,6 +8,24 @@ import React from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
 describe('ProFormDependency deep paths (#9119)', () => {
+  it('keeps sibling dependencies in the same list item', () => {
+    const fn = vi.fn();
+    const users = [{ first: 'A', last: 'B' }];
+    render(
+      <ProForm initialValues={{ users }} submitter={false}>
+        <ProFormText name={['users', 0, 'first']} />
+        <ProFormText name={['users', 0, 'last']} />
+        <ProFormDependency name={[['users', 0, 'first'], ['users', 0, 'last']]}>
+          {(values) => {
+            fn(values);
+            return null;
+          }}
+        </ProFormDependency>
+      </ProForm>,
+    );
+    expect(fn).toHaveBeenLastCalledWith({ users });
+  });
+
   it('multiple deps sharing namePath[1] output all values (initial)', async () => {
     const fn = vi.fn();
     render(

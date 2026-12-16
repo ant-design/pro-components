@@ -1,4 +1,5 @@
 ﻿import React, { useMemo } from 'react';
+import { parsePercent } from '../../internal/parsePercent';
 import { useFieldIntl as useIntl } from '../../internal/useFieldIntl';
 import {
   isProFieldEditOrUpdateMode,
@@ -8,7 +9,6 @@ import type { ProFieldFC } from '../../types';
 import { FieldPercentEdit } from './FieldPercentEdit';
 import { FieldPercentRead } from './FieldPercentRead';
 import type { PercentPropInt } from './types';
-import { toNumber } from './util';
 
 export type { PercentPropInt };
 
@@ -31,13 +31,7 @@ const FieldPercent: ProFieldFC<
   const intl = useIntl();
   const placeholderValue =
     placeholder || intl.getMessage('tableForm.inputPlaceholder', '请输入');
-  const realValue = useMemo(
-    () =>
-      typeof text === 'string' && (text as string).includes('%')
-        ? toNumber((text as string).replace('%', ''))
-        : toNumber(text),
-    [text],
-  );
+  const realValue = useMemo(() => parsePercent(text), [text]);
   const showSymbol = useMemo(() => {
     if (typeof propsShowSymbol === 'function') {
       return propsShowSymbol?.(text as string | number);

@@ -1,4 +1,5 @@
 import { get } from '@rc-component/util';
+import { isNil } from 'es-toolkit/predicate';
 import React from 'react';
 import { isMergeCell } from '.';
 import type { ProFieldEmptyText } from '../../field';
@@ -8,7 +9,7 @@ import type {
   ProTableEditableFnType,
   UseEditableUtilType,
 } from '../../utils';
-import { LabelIconTip, genCopyable, isNil } from '../../utils';
+import { LabelIconTip, genCopyable } from '../../utils';
 import type { AnyObject } from '../../utils/antdTypes';
 import type { ContainerType } from '../Store/Provide';
 import type { ActionType, ProColumns } from '../typing';

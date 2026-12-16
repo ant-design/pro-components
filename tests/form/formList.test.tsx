@@ -20,7 +20,6 @@ import {
 } from '@testing-library/react';
 import { Button, Form } from 'antd';
 import dayjs from 'dayjs';
-import pick from 'es-toolkit/compat/pick';
 import React, { act } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { NamePath } from '../../src/utils/antdTypes';
@@ -871,23 +870,11 @@ describe('ProForm List', () => {
       </ProForm>,
     );
 
-    const namePaths2PropertyPaths = (name: NamePath[]) => {
-      return name.map((item) => (Array.isArray(item) ? item.join('.') : item));
-    };
-
     expect(container.querySelector('code.case1')).toContainHTML(
-      JSON.stringify(
-        pick(initialValues, namePaths2PropertyPaths(depName1)),
-        null,
-        2,
-      ),
+      JSON.stringify(initialValues, null, 2),
     );
     expect(container.querySelector('code.case2')).toContainHTML(
-      JSON.stringify(
-        pick(initialValues, namePaths2PropertyPaths(depName2)),
-        null,
-        2,
-      ),
+      JSON.stringify({ a: 1, b: 2, c: { a: 3 } }, null, 2),
     );
     expect(container.querySelector('code.case3')).toContainHTML(
       JSON.stringify(

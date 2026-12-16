@@ -6,7 +6,7 @@ import {
   InlineErrorFormItem,
   isDeepEqualReact,
   isDropdownValueType,
-  isNil,
+  isNil as exportedIsNil,
   isUrl,
   LabelIconTip,
   lighten,
@@ -24,6 +24,7 @@ import { cleanup, fireEvent, render, waitFor } from '@testing-library/react';
 import { Form, Input, InputNumber } from 'antd';
 import type { Dayjs } from 'dayjs';
 import dayjs from 'dayjs';
+import { isNil } from 'es-toolkit/predicate';
 import React, { act, useEffect, useState } from 'react';
 import {
   afterAll,
@@ -1040,7 +1041,8 @@ describe('utils', () => {
     expect(html.file).toBe(undefined);
   });
 
-  it('📅 isNil', async () => {
+  it('re-exports isNil from es-toolkit', () => {
+    expect(exportedIsNil).toBe(isNil);
     expect(isNil(null)).toBe(true);
     expect(isNil(undefined)).toBe(true);
     expect(isNil(0)).toBe(false);

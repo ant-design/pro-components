@@ -1,6 +1,5 @@
-import { useControlledState } from '@rc-component/util';
+import { merge, useControlledState } from '@rc-component/util';
 import type { TableColumnType } from 'antd';
-import merge from 'es-toolkit/compat/merge';
 import { createContext, useEffect, useMemo, useRef, useState } from 'react';
 import type { DensitySize } from '../components/ToolBar/DensityIcon';
 import type { ProTableProps } from '../index';
@@ -97,7 +96,6 @@ function useContainer(props: UseContainerProps = {}) {
           if (props?.columnsState?.defaultValue) {
             // 实际生产中，defaultValue往往作为系统方默认配置，则优先级不应高于用户配置的storageValue
             return merge(
-              {},
               props?.columnsState?.defaultValue,
               JSON.parse(storageValue),
             );
@@ -174,7 +172,7 @@ function useContainer(props: UseContainerProps = {}) {
       }
       if (defaultValue) {
         // defaultValue 作为系统方默认配置，优先级低于用户在 storage 中的修改
-        setColumnsMap(merge({}, defaultValue, JSON.parse(storageValue)));
+        setColumnsMap(merge(defaultValue, JSON.parse(storageValue)));
       } else {
         setColumnsMap(JSON.parse(storageValue));
       }

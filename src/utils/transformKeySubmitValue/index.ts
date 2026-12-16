@@ -1,8 +1,8 @@
 import { get } from '@rc-component/util';
-import cloneDeep from 'es-toolkit/compat/cloneDeep';
 import set from 'es-toolkit/compat/set';
+import { cloneDeep } from 'es-toolkit/object';
+import { isNil } from 'es-toolkit/predicate';
 import React from 'react';
-import { isNil } from '../isNil';
 import type { SearchTransformKeyFn } from '../typing';
 
 export interface DataFormatMapType {
