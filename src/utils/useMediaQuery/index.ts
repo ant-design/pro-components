@@ -22,18 +22,6 @@ type MediaQueryEnumShape = {
 
 export type MediaQueryKey = keyof MediaQueryEnumShape;
 
-/**
- * 按断点优先级从大到小排列，方便 useBreakpoint / getScreenClassName 用同一份顺序匹配。
- */
-const BREAKPOINT_PRIORITY: MediaQueryKey[] = [
-  'xxl',
-  'xl',
-  'lg',
-  'md',
-  'sm',
-  'xs',
-];
-
 let cachedMediaQueryEnum: MediaQueryEnumShape | undefined;
 
 /**
@@ -105,18 +93,6 @@ export const MediaQueryEnum: MediaQueryEnumShape = new Proxy(
     },
   },
 );
-
-/**
- * 同步读取当前屏幕命中的最大断点。SSR 下返回 undefined（无 window）。
- * 仅用于类组件 / 非 React 环境的一次性查询；React 函数组件请使用 `useBreakpoint`。
- */
-export const getScreenClassName = (): MediaQueryKey | undefined => {
-  if (typeof window === 'undefined') return undefined;
-  const enumValue = getMediaQueryEnum();
-  return BREAKPOINT_PRIORITY.find((key) =>
-    window.matchMedia(enumValue[key].matchMedia).matches,
-  );
-};
 
 /**
  * 订阅当前屏幕的断点。返回 'xs' | 'sm' | 'md' | 'lg' | 'xl' | 'xxl'，
