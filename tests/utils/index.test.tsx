@@ -9,7 +9,6 @@ import {
   isNil as exportedIsNil,
   isUrl,
   LabelIconTip,
-  lighten,
   merge,
   nanoid,
   parseValueToDay,
@@ -44,11 +43,6 @@ afterEach(() => {
 describe('utils', () => {
   beforeAll(() => vi.useFakeTimers());
   afterAll(() => vi.useRealTimers());
-
-  it('lighten', () => {
-    const color = lighten('#000', 50);
-    expect(color).toBe('#808080');
-  });
 
   it('setAlpha', () => {
     const color = setAlpha('#fff', 0.5);

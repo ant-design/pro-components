@@ -1,6 +1,7 @@
 import { Badge, Space } from 'antd';
 import type { CSSProperties, ReactNode } from 'react';
 import React from 'react';
+import { ProFieldBadgeColor } from '../components/ProFieldBadgeColor';
 import type {
   ProSchemaValueEnumMap,
   ProSchemaValueEnumObj,
@@ -29,10 +30,7 @@ type StatusProps = {
   children?: React.ReactNode;
 };
 
-export const ProFieldBadgeColor: React.FC<StatusProps & { color: string }> = ({
-  color,
-  children,
-}) => <Badge color={color} text={children} />;
+export { ProFieldBadgeColor };
 
 export const objectToMap = (
   value: ProSchemaValueEnumMap | ProSchemaValueEnumObj | undefined,
