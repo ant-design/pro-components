@@ -35,9 +35,6 @@ export const StatusComponents: {
 
 export type ProFieldStatusType = keyof typeof StatusComponents;
 
-export const ProFieldBadgeColor: React.FC<StatusProps & { color: string }> = ({
-  color,
-  children,
-}) => <Badge color={color} text={children} />;
+export { ProFieldBadgeColor } from '../../../utils/components/ProFieldBadgeColor';
 
 export default StatusComponents;

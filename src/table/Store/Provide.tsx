@@ -1,11 +1,11 @@
 import { merge, useControlledState } from '@rc-component/util';
 import type { TableColumnType } from 'antd';
 import { createContext, useEffect, useMemo, useRef, useState } from 'react';
+import { useRefFunction } from '../../utils';
 import type { DensitySize } from '../components/ToolBar/DensityIcon';
 import type { ProTableProps } from '../index';
 import type { ActionType } from '../typing';
 import { genColumnKey } from '../utils';
-import { useRefFunction } from '../../utils';
 
 export type ColumnsState = {
   show?: boolean;
@@ -297,11 +297,4 @@ const TableProvider: React.FC<{
   );
 };
 
-/**
- * @deprecated 使用 `TableProvider` 替代。`Container` 命名过于通用，与
- * antd Card.Container / 各种 IoC Container 重名严重，已重命名为 `TableProvider`。
- * 本别名仅用于向后兼容，将在后续主版本中移除。
- */
-const Container = TableProvider;
-
-export { Container, TableContext, TableProvider };
+export { TableContext, TableProvider };
