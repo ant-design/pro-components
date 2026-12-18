@@ -475,15 +475,4 @@ const PageContainer: React.FC<PageContainerProps> = (props) => {
   );
 };
 
-const ProPageHeader = (
-  props: PageContainerProps & { prefixedClassName: string },
-) => {
-  const value = useContext(RouteContext);
-  return memoRenderPageHeader({
-    ...props,
-    hashId: '',
-    value,
-  });
-};
-
-export { PageContainer, ProBreadcrumb, ProPageHeader };
+export { PageContainer, ProBreadcrumb };

@@ -56,12 +56,12 @@ Form 侧：`src/form/typing.ts` 从 `utils/typing` re-export valueType 相关符
 
 `field` 聚合入口导出的其他 `FieldXxx` 也经过同一加载器，避免静态 re-export 把按需 chunk 重新并入首屏；内部 `ProFormXxx` 直接导入字段实现，保持表单控件首次渲染同步。
 
-可在表单显示前或 SSR 渲染前预加载所需类型，以避免占位：
+如果 SSR 或测试需要同步首屏渲染，可在渲染前预加载全部按需字段：
 
 ```tsx
-import { preloadProFieldValueType } from '@ant-design/pro-components';
+import { preloadAllProFieldValueTypes } from '@ant-design/pro-components';
 
-await preloadProFieldValueType('money');
+await preloadAllProFieldValueTypes();
 ```
 
 只需要部分字段时，也可使用公开的 `createProField` 与选定字段组合：

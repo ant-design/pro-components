@@ -65,23 +65,6 @@ export const resetComponent = (token: ProAliasToken): CSSObject => ({
   },
 });
 
-export const operationUnit = (token: ProAliasToken): CSSObject => ({
-  // FIXME: This use link but is a operation unit. Seems should be a colorPrimary.
-  // And Typography use this to generate link style which should not do this.
-  color: token.colorLink,
-  outline: 'none',
-  cursor: 'pointer',
-  transition: `color ${token.motionDurationSlow}`,
-
-  '&:focus, &:hover': {
-    color: token.colorLinkHover,
-  },
-
-  '&:active': {
-    color: token.colorLinkActive,
-  },
-});
-
 const hashString = (input: string): string => {
   let hash = 5381;
   for (let i = 0; i < input.length; i += 1) {

@@ -1,10 +1,4 @@
-import {
-  lighten,
-  operationUnit,
-  resetComponent,
-  setAlpha,
-  useStyle,
-} from '../provider';
+import { lighten, resetComponent, setAlpha, useStyle } from '../provider';
 
 import { autoFocusToFirstChild } from './autoFocusToFirstChild';
 import { DropdownFooter } from './components/DropdownFooter';
@@ -128,7 +122,6 @@ export {
   omitBoolean,
   omitUndefined,
   omitUndefinedAndEmptyArr,
-  operationUnit,
   parseValueToDay,
   omitProFormItemProps,
   pickProFormItemProps,

@@ -9,11 +9,7 @@ import { GridContent } from './components/GridContent';
 import type { HeaderViewProps as HeaderProps } from './components/Header';
 import { DefaultHeader } from './components/Header';
 import type { PageContainerProps } from './components/PageContainer';
-import {
-  PageContainer,
-  ProBreadcrumb,
-  ProPageHeader,
-} from './components/PageContainer';
+import { PageContainer, ProBreadcrumb } from './components/PageContainer';
 import type { PageHeaderProps } from './components/PageHeader';
 import { PageHeader } from './components/PageHeader';
 import { PageLoading } from './components/PageLoading';
@@ -47,7 +43,6 @@ export {
   PageLoading,
   ProBreadcrumb,
   ProLayout,
-  ProPageHeader,
   RouteContext,
   SettingDrawer,
   TopNavHeader,

@@ -6,8 +6,6 @@ import type { IntlType } from '../../../provider';
 import SearchSelect from './SearchSelect';
 import type { IndexedOption, SelectFieldProps } from './types';
 
-export type { FieldSelectFullProps } from './types';
-
 export type FieldSelectSearchEditProps = SelectFieldProps & {
   intl: IntlType;
   loading: boolean;

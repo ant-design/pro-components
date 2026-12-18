@@ -1,4 +1,4 @@
-export { ProField, defaultRenderText } from './AllProField';
+export { ProField } from './AllProField';
 export { default as FieldIndexColumn } from './components/IndexColumn';
 export type {
   FieldMoneyProps,
@@ -37,7 +37,6 @@ export {
   FieldTimeRangePicker,
   FieldTreeSelect,
   preloadAllProFieldValueTypes,
-  preloadProFieldValueType,
 } from './FieldLoaders';
 export { proFieldParsingValueEnumToArray } from './internal/valueEnumToArray';
 export { createProField } from './ProFieldCore';
