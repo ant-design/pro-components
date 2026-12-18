@@ -24,6 +24,18 @@ const defaultCache: RequestCache = new Map();
 const RequestCacheContext = createContext<RequestCache>(defaultCache);
 const serialize = configure({ bigint: true, circularValue: '[Circular]' });
 
+export const RequestCacheProvider: React.FC<{
+  children: React.ReactNode;
+}> = ({ children }) => {
+  const [cache] = useState<RequestCache>(() => new Map());
+  useEffect(() => () => cache.clear(), [cache]);
+  return (
+    <RequestCacheContext.Provider value={cache}>
+      {children}
+    </RequestCacheContext.Provider>
+  );
+};
+
 export type RequestDataOptions<T> = {
   key: unknown[] | null;
   fetcher: () => Promise<T | undefined>;
