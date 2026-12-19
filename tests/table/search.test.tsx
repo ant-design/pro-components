@@ -40,6 +40,45 @@ describe('BasicTable Search', () => {
     return style;
   };
 
+  it('honors formItemProps labels and tooltips in search without changing column titles', () => {
+    const { getByLabelText, getByRole } = render(
+      <ProTable
+        rowKey="id"
+        search={{ defaultCollapsed: false }}
+        columns={[
+          {
+            title: 'Last location',
+            dataIndex: 'lastLocation',
+            formItemProps: {
+              label: 'Last active',
+              tooltip: {
+                title: 'Time of last activity',
+                icon: <span aria-label="Activity help" />,
+              },
+            },
+          },
+          {
+            title: 'Device ID',
+            dataIndex: 'device',
+            formItemProps: () => ({ label: 'Find device' }),
+          },
+          { title: 'Owner', dataIndex: 'owner' },
+        ]}
+      />,
+    );
+
+    expect(getByLabelText('Last active')).toBeInTheDocument();
+    expect(getByLabelText('Activity help')).toBeInTheDocument();
+    expect(getByLabelText('Find device')).toBeInTheDocument();
+    expect(getByLabelText('Owner')).toBeInTheDocument();
+    expect(
+      getByRole('columnheader', { name: 'Last location' }),
+    ).toBeInTheDocument();
+    expect(
+      getByRole('columnheader', { name: 'Device ID' }),
+    ).toBeInTheDocument();
+  });
+
   it('🎏 submit test', async () => {
     const fn = vi.fn();
     const paramsFn = vi.fn();

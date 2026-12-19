@@ -20,10 +20,10 @@ import type {
   ProFormFieldItemProps,
   ProFormItemCreateConfig,
 } from '../../typing';
-import type { ProFormItemProps } from './typing';
 import ProFormItem from './index';
 import { createProFormFieldLazyBoundary } from './proFormFieldLazyBoundary';
 import type { ProFormFieldLightPopoverRenderProps } from './proFormFieldLightTypes';
+import type { ProFormItemProps } from './typing';
 
 const StandaloneLightPopoverBoundary =
   createProFormFieldLazyBoundary<ProFormFieldLightPopoverRenderProps>(() =>
@@ -80,8 +80,8 @@ export function useProFormFieldShell<
     ...defaultFormItemProps
   } = { ...props?.fieldConfig, ...config } as ProFormItemCreateConfig;
   const {
-    label,
-    tooltip,
+    label: defaultLabel,
+    tooltip: defaultTooltip,
     placeholder,
     width,
     bordered,
@@ -119,6 +119,10 @@ export function useProFormFieldShell<
       fieldProps: getFieldProps?.(),
     };
   }, [getFieldProps, getFormItemProps, rest.dependenciesValues, onlyChange]);
+
+  // SchemaForm uses the column title as a fallback for the form label.
+  const { label = defaultLabel, tooltip = defaultTooltip }: FormItemProps =
+    changedProps.formItemProps ?? {};
 
   const fieldProps: Record<string, unknown> & {
     onChange?(...args: unknown[]): void;
