@@ -121,8 +121,8 @@ export function useProFormFieldShell<
   }, [getFieldProps, getFormItemProps, rest.dependenciesValues, onlyChange]);
 
   // SchemaForm uses the column title as a fallback for the form label.
-  const { label = defaultLabel, tooltip = defaultTooltip }: FormItemProps =
-    changedProps.formItemProps ?? {};
+  const formItemOverrides: FormItemProps = changedProps.formItemProps ?? {};
+  const { label = defaultLabel, tooltip = defaultTooltip } = formItemOverrides;
 
   const fieldProps: Record<string, unknown> & {
     onChange?(...args: unknown[]): void;
@@ -245,9 +245,14 @@ export function useProFormFieldShell<
       proFieldKey: proFieldKey,
       cacheForSwr,
       ...proFieldProps,
+      // Light dropdowns show the field label instead of the Form.Item label.
+      ...(proFieldProps?.light && formItemOverrides.label !== undefined
+        ? { label: formItemOverrides.label }
+        : {}),
     });
   }, [
     contextValue.proFieldProps,
+    formItemOverrides.label,
     rest?.mode,
     rest.params,
     readonly,

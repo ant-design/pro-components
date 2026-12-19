@@ -79,6 +79,31 @@ describe('BasicTable Search', () => {
     ).toBeInTheDocument();
   });
 
+  it('uses the form label on light select triggers and falls back to the title', async () => {
+    const { container } = render(
+      <ProTable
+        rowKey="id"
+        search={{ filterType: 'light' }}
+        columns={[
+          {
+            title: 'Device ID',
+            dataIndex: 'device',
+            valueType: 'select',
+            formItemProps: () => ({ label: 'Find device' }),
+          },
+          { title: 'Owner', dataIndex: 'owner', valueType: 'select' },
+        ]}
+      />,
+    );
+
+    await waitFor(() => {
+      const filters = container.querySelector('.ant-pro-form-light-filter');
+      expect(filters).toHaveTextContent('Find device');
+      expect(filters).toHaveTextContent('Owner');
+      expect(filters).not.toHaveTextContent('Device ID');
+    });
+  });
+
   it('🎏 submit test', async () => {
     const fn = vi.fn();
     const paramsFn = vi.fn();
