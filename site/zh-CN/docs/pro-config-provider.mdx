@@ -115,6 +115,27 @@ export default () => (
 
 通过 ProTable 的第三个泛型参数声明自定义列类型 `badgeText`。
 
+## 按需加载单个语言包
+
+默认入口会根据外层 antd `locale` 自动选择 `zh-CN`、`zh-TW`、`en-US`、`en-GB`、`it-IT`、`ko-KR` 和 `ru-RU` 的完整 ProComponents 文案，不会打包其他完整语言包。
+
+使用其他语言时，从 locale 入口只引入对应的 intl 实例，并通过 `intl` 传入。具名引入可以被 tree shaking，未引入的语言不会进入应用产物：
+
+```tsx | pure
+import { ProConfigProvider } from '@ant-design/pro-components';
+import { frFRIntl } from '@ant-design/pro-components/locale';
+import { ConfigProvider } from 'antd';
+import frFR from 'antd/locale/fr_FR';
+
+export default () => (
+  <ConfigProvider locale={frFR}>
+    <ProConfigProvider intl={frFRIntl}>{/* application */}</ProConfigProvider>
+  </ConfigProvider>
+);
+```
+
+未显式传入 `intl` 时，字段占位文案、开关文案和货币符号仍会通过精简的字段文案快照跟随 antd `locale`。其他 ProComponents 文案会回退为中文，直到传入对应的 intl 实例。
+
 ## API
 
 | 参数             | 说明                                                              | 类型                                      | 默认值                              |
@@ -125,7 +146,7 @@ export default () => (
 | `dark`           | 在当前 antd 主题算法上启用或关闭深色算法                          | `boolean`                                 | 继承外层配置                        |
 | `hashed`         | 是否为 ProComponents 样式生成 hash 类名                           | `boolean`                                 | 生产环境为 `true`                   |
 | `prefixCls`      | ProComponents CSS 类名前缀                                        | `string`                                  | 基于 antd `prefixCls` 生成          |
-| `intl`           | 显式设置 ProComponents 文案；通常可由外层 antd `locale` 自动推导  | `IntlType`                                | 根据 antd locale 推导，最后回退中文 |
+| `intl`           | 显式设置 ProComponents 文案；上方列出的常用语言可由外层 antd `locale` 自动推导  | `IntlType`                                | 根据 antd locale 推导，最后回退中文 |
 | `autoClearCache` | 使用独立 SWR 缓存，并在 Provider 卸载时清空                       | `boolean`                                 | `false`                             |
 | `needDeps`       | ProComponents 内部用于避免重复 Provider 的依赖标记                | `boolean`                                 | `false`                             |
 

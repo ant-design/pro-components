@@ -37,7 +37,6 @@ import { defaultSettings } from './defaultSettings';
 import type { GetPageTitleProps } from './getPageTitle';
 import { getPageTitleInfo } from './getPageTitle';
 import type { LocaleType } from './locales';
-import { gLocaleObject } from './locales';
 import { useStyle } from './style';
 import type {
   MenuDataItem,
@@ -127,12 +126,12 @@ export type ProLayoutProps = GlobalTypes & {
 
   /**
    * @name 当前未生效：运行时不会读取这个属性。传入 formatMessage 时，菜单和标题优先使用该函数；
-   * 未传入时，内置消息表按 localStorage.umi_locale → window.g_locale → navigator.language 的顺序自动探测，
-   * 与 LocaleType 的取值完全匹配才生效；未注册的语言（如 ar）只是让内置消息表回退到 zh-CN，
-   * 表中没有对应消息的文本仍使用自身的默认值（如路由的 name）
+   * 未传入时，菜单和标题使用自身的默认值（如路由的 name）。SettingDrawer 的内置消息表
+   * 按 localStorage.umi_locale → window.g_locale → navigator.language 的顺序自动探测，
+   * 与 LocaleType 的取值完全匹配才生效，未匹配时回退到 zh-CN。
    *
-   * @example 内置消息表使用中文 localStorage.setItem('umi_locale', 'zh-CN')
-   * @example 内置消息表使用英文 localStorage.setItem('umi_locale', 'en-US')
+   * @example SettingDrawer 使用中文 localStorage.setItem('umi_locale', 'zh-CN')
+   * @example SettingDrawer 使用英文 localStorage.setItem('umi_locale', 'en-US')
    */
   locale?: LocaleType;
 
@@ -473,8 +472,9 @@ const BaseProLayout: React.FC<ProLayoutProps> = (props) => {
 
   /**
    * 处理国际化相关 formatMessage
-   * 如果有用户配置的以用户为主
-   * 如果没有用自己实现的
+   * 如果有用户配置的以用户为主。没有时使用调用方给出的默认值，
+   * 不在这里引入 SettingDrawer 的语言资源，未使用 SettingDrawer 的
+   * 应用因此不会打包这些文案。
    */
   const formatMessage = useCallback(
     ({
@@ -492,8 +492,8 @@ const BaseProLayout: React.FC<ProLayoutProps> = (props) => {
           ...restParams,
         });
       }
-      const locales = gLocaleObject();
-      return locales[id] ? locales[id] : (defaultMessage as string);
+      void id;
+      return defaultMessage as string;
     },
     [propsFormatMessage],
   );
