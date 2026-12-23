@@ -11,6 +11,16 @@ const csCZ: ProLocale = {
       confirm: 'Potvrdit',
       itemUnit: 'Položky',
     },
+    compactFilter: {
+      placeholder: 'Kliknutím sem přidejte podmínky filtru',
+      add: 'Přidat filtr',
+      expandAll: 'Zobrazit vše',
+      noMore: 'Žádné další podmínky filtru',
+      confirm: 'Potvrdit',
+      cancel: 'Zrušit',
+      selectAll: 'Vybrat vše',
+      clear: 'Vymazat',
+    },
   },
   field: {
     colorPicker: {

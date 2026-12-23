@@ -11,6 +11,16 @@ const urPK: ProLocale = {
       confirm: 'تصدیق کریں',
       itemUnit: 'اشیاء',
     },
+    compactFilter: {
+      placeholder: 'فلٹر شرائط شامل کرنے کے لیے یہاں کلک کریں',
+      add: 'فلٹر شامل کریں',
+      expandAll: 'سب دیکھیں',
+      noMore: 'مزید فلٹر شرائط نہیں ہیں',
+      confirm: 'تصدیق',
+      cancel: 'منسوخ',
+      selectAll: 'سب منتخب کریں',
+      clear: 'صاف کریں',
+    },
   },
   field: {
     colorPicker: {

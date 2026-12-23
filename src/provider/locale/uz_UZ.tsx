@@ -11,6 +11,16 @@ const uzUZ: ProLocale = {
       confirm: 'OK',
       itemUnit: 'Pozitsiyalar',
     },
+    compactFilter: {
+      placeholder: 'Filtr shartlarini qoʻshish uchun shu yerni bosing',
+      add: 'Filtr qoʻshish',
+      expandAll: 'Barchasini koʻrish',
+      noMore: 'Boshqa filtr shartlari yoʻq',
+      confirm: 'Tasdiqlash',
+      cancel: 'Bekor qilish',
+      selectAll: 'Barchasini tanlash',
+      clear: 'Tozalash',
+    },
   },
   field: {
     colorPicker: {

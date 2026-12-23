@@ -11,6 +11,16 @@ const nlNL: ProLocale = {
       confirm: 'Bevestigen',
       itemUnit: 'item',
     },
+    compactFilter: {
+      placeholder: 'Klik hier om filtervoorwaarden toe te voegen',
+      add: 'Filter toevoegen',
+      expandAll: 'Alles weergeven',
+      noMore: 'Geen verdere filtervoorwaarden',
+      confirm: 'OK',
+      cancel: 'Annuleren',
+      selectAll: 'Alles selecteren',
+      clear: 'Wissen',
+    },
   },
   field: {
     colorPicker: {

@@ -232,7 +232,11 @@ export type BaseFormProps<
   groupProps?: ProFormGroupProps;
   /** Form 组件的类型，内部使用 */
   formComponentType?:
-    'DrawerForm' | 'ModalForm' | 'QueryFilter' | 'LightFilter';
+    | 'DrawerForm'
+    | 'ModalForm'
+    | 'QueryFilter'
+    | 'LightFilter'
+    | 'CompactFilter';
   /**
    * 非当前分步的字段跳过 rules 校验（#9101），内部由 StepsForm 注入
    */
@@ -266,17 +270,24 @@ function buildFormatValues<T>(
     values: unknown,
     paramsOmitNil: boolean,
     parentKey?: NamePath,
+    transformNil?: boolean,
   ) => unknown,
   omitNil: boolean,
 ) {
   return {
-    getFieldsFormatValue: (allData?: true, omitNilParam?: boolean) => {
+    getFieldsFormatValue: (
+      allData?: true,
+      omitNilParam?: boolean,
+      transformNil?: boolean,
+    ) => {
       const instance = getFormInstance();
       if (!instance) return {};
       const values = instance.getFieldsValue(allData!);
       return transformKey(
         values,
         omitNilParam !== undefined ? omitNilParam : omitNil,
+        undefined,
+        transformNil,
       );
     },
 
@@ -310,6 +321,7 @@ function buildFormatValues<T>(
     getFieldFormatValueObject: (
       paramsNameList?: NamePath,
       omitNilParam?: boolean,
+      transformNil?: boolean,
     ) => {
       const instance = getFormInstance();
       if (!instance) return {};
@@ -325,6 +337,7 @@ function buildFormatValues<T>(
         obj,
         omitNilParam !== undefined ? omitNilParam : omitNil,
         newNameList,
+        transformNil,
       );
     },
 
@@ -472,10 +485,12 @@ function BaseFormComponents<
       />
     );
 
-  // QueryFilter/LightFilter 的 contentRender 会对 items 做 flatMap 布局计算，
+  // QueryFilter/LightFilter/CompactFilter 的 contentRender 会对 items 做布局计算，
   // 需要保持数组形态；其他表单仍由 BaseForm 提供 grid Row 容器。
   const isFilterForm =
-    formComponentType === 'QueryFilter' || formComponentType === 'LightFilter';
+    formComponentType === 'QueryFilter' ||
+    formComponentType === 'LightFilter' ||
+    formComponentType === 'CompactFilter';
   const wrapItems =
     grid && !isFilterForm ? <RowWrapper>{items}</RowWrapper> : items;
   const content = contentRender
@@ -646,7 +661,7 @@ export function BaseForm<
   const { wrapSSR, hashId } = useStyle('ProForm', (token) => {
     return {
       [`.${prefixCls}`]: {
-        [`> div:not(${token.proComponentsCls}-form-light-filter)`]: {
+        [`> div:not(${token.proComponentsCls}-form-light-filter):not(${token.proComponentsCls}-form-compact-filter)`]: {
           '.pro-field': {
             maxWidth: '100%',
             '@media screen and (max-width: 575px)': {

@@ -37,7 +37,30 @@ Use `onValuesChange(changedValues, allValues)` to observe form value changes; `o
 | `StepsForm`\|`StepForm` | Step form. There are two modes: one uses `steps` and `columns` to generate, the other is implemented by nesting `layoutType=StepForm` within `layoutType=StepsForm` |
 | `LightFilter`           | Light filter, supports all configurations of [`LightFilter`](/components/query-filter)                                                                              |
 | `QueryFilter`           | Query form, supports all configurations of [`QueryFilter`](/components/query-filter)                                                                                |
+| `CompactFilter`         | Compact filter, supports all configurations of [`CompactFilter`](/components/query-filter); conditions are tags in one input box, manual submit |
 | `Embed`                 | Embedded mode, only generates form items, does not generate Form. Can be mixed                                                                                      |
+
+Minimal `layoutType: 'CompactFilter'` example (CompactFilter props such as `defaultActiveFields` / `overflow` pass through directly):
+
+```tsx | pure
+<BetaSchemaForm
+  layoutType="CompactFilter"
+  defaultActiveFields={['status']}
+  overflow="wrap"
+  columns={[
+    { title: 'Keyword', dataIndex: 'keyword', valueType: 'text' },
+    {
+      title: 'Status',
+      dataIndex: 'status',
+      valueType: 'select',
+      valueEnum: { open: 'Open', closed: 'Closed' },
+    },
+    { title: 'Created at', dataIndex: 'createdAt', valueType: 'dateRange' },
+  ]}
+  onFinish={async (values) => console.log(values)}
+/>
+```
+
 
 ## Schema Definition
 

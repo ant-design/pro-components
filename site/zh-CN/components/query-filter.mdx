@@ -1,12 +1,12 @@
 ---
-title: Query/LightFilter 筛选表单
+title: Query/Light/CompactFilter 筛选表单
 order: 1
 ---
 
 
-# QueryFilter / LightFilter 筛选表单
+# QueryFilter / LightFilter / CompactFilter 筛选表单
 
-有些**时候**表单要与别的组件组合使用，常见的有 Table ，List 等，这时候就需要一些特殊形态的表单。QueryFilter 和 LightFilter 解决了配合组件使用的问题，避免了复杂的样式设置。ProTable 中默认 支持了 QueryFilter 和 LightFilter 作为自己的筛选表单。
+有些**时候**表单要与别的组件组合使用，常见的有 Table ，List 等，这时候就需要一些特殊形态的表单。QueryFilter、LightFilter 和 CompactFilter 解决了配合组件使用的问题，避免了复杂的样式设置。ProTable 中默认支持了 QueryFilter、LightFilter 和 CompactFilter 作为自己的筛选表单，其中 CompactFilter 是比 LightFilter 更轻量的形态：所有条件收进一个输入框，以标签形式动态添加。
 
 ## 查询筛选
 
@@ -165,6 +165,24 @@ order: 1
 ```tsx file="<root>/demos/form/query-filter/light-filter-placement.tsx" title="轻量筛选-弹出框对齐方式" preview
 ```
 
+## 紧凑筛选
+
+CompactFilter 把所有筛选条件收进一个单行输入框（交互参考 DevUI CategorySearch，框体基于 antd `Input.Search`）：已选条件标签在框内横向滚动，框尾是「点击此处添加筛选条件」添加区，框内右侧是清除按钮（`allowClear` 形态，条件溢出时其旁出现「查看全部」列表图标；无搜索条件时清除与查看全部图标都隐藏），框体右侧是搜索按钮（`enterButton`）。`size`、`variant`、`status`、`disabled` 等透传 antd Input。已选条件以「字段名: 值」标签展示（多选值用 ` | ` 连接、范围用 ` - ` 连接），点标签编辑、点 × 移除；点添加区弹出字段列表，选字段后框内立即插入空标签、面板原地切换为选值界面——单选点选立即回填，多选与范围在面板中确定/取消，文本标签原地编辑回车提交，添加区也可直接打字回车作为关键字。标签溢出时默认单行横向滚动（自动滚到尾部保证最后一个标签完整可见，鼠标 hover 时框体底部内侧出现 overlay 细滚动条可拖拉（不改变组件高度），「查看全部」浮层平铺全部标签；全部字段都已选择时点添加区会提示没有更多筛选条件），`overflow="wrap"` 时换行展示。
+
+`defaultActiveFields` 指定默认展示为标签的字段（仅初始生效，空数组等同未配置；嵌套 name 用点路径，如 `'user.name'`）；未配置时，初始值（`initialValues` / `syncToUrl` / `request` 回填）中有值的字段默认展示为标签，其余字段通过框尾添加区添加。外部通过 `formRef.setFieldsValue` / `resetFields` 改值、或 `initialValues` 异步后到时，标签会随 form store 同步增删。
+
+CompactFilter 为手动提交：增删或编辑标签不会自动触发 `onFinish`（但会触发 `onValuesChange(changedValues, allValues)`，值为 transform/dateFormatter 后的口径；面板取消回滚也会发出纠正通知），点击右侧搜索按钮（或在添加区空回车）才提交；清除按钮清除所有条件（包括初始条件）并立即以空条件通知 `onReset`（`syncToUrl` 参数一并清理）。
+
+```tsx file="<root>/demos/form/query-filter/compact-filter.tsx" title="紧凑筛选 — 标签式条件" preview
+```
+
+除了独立使用，CompactFilter 还可以通过 `BetaSchemaForm` 的 `layoutType="CompactFilter"` 以 Schema 生成，或在 ProTable 中通过 `search={{ filterType: 'compact' }}` 启用（`columns`、`request`、`params` 不变，筛选框平铺进工具栏）。
+
+下面是 ProTable 中的完整交互例子：点击框尾添加区添加关键词、渠道（多选）、金额范围、下单时间等条件，点击标签可编辑、点标签上的 × 移除，条件变更后点击右侧搜索按钮表格才按条件过滤，点清除按钮清除所有条件并立即以空条件重新查询。
+
+```tsx file="<root>/demos/form/query-filter/compact-filter-table.tsx" title="紧凑筛选 — ProTable 交互例子" preview
+```
+
 ## API
 
 ### QueryFilter
@@ -230,3 +248,35 @@ LightFilter 除了继承 ProForm 的 API 以外还支持下面的属性。
 | footerRender  | 底部内容，当不需要默认底部按钮时，可以设为 `false`             | `((onConfirm?: (e?: React.MouseEvent) => void, onClear?: (e?: React.MouseEvent) => void) => JSX.Element \| false) \| false` | -                          |
 | popoverProps  | 透传给内部 Popover 的属性（折叠态弹层），可用 `classNames` 等  | `Omit<PopoverProps, 'children' \| 'content' \| 'trigger' \| 'open' \| 'onOpenChange' \| 'placement'>`                       | -                          |
 | placement     | 选择框弹出的位置，透传给 Popover，未设置时使用 Popover 默认值  | `TooltipPlacement`                                                                                                          | -                          |
+
+### CompactFilter
+
+CompactFilter 除了继承 ProForm 的 API 以外还支持下面的属性。其余 props 与 QueryFilter / LightFilter 同构（`initialValues`、`onFinish`、`onValuesChange`、`formRef`、`submitter` 等），字段助手与 LightFilter 对齐，共 25 个：`input`、`password`、`text`、`textArea`、`select`、`searchSelect`、`treeSelect`、`cascader`、`digit`、`digitRange`、`slider`、`date`、`dateTime`、`time`、`timeRange`、`dateRange`、`dateTimeRange`、`weekRange`、`monthRange`、`quarterRange`、`yearRange`、`timePickerRange`、`checkboxGroup`、`fieldSet`、`switch`，用法如 `<CompactFilter.select name label valueEnum />`。
+
+CompactFilter 为手动提交：标签的增删与编辑不会自动触发 `onFinish`；点击右侧搜索按钮（或在添加区空回车）才提交；清除按钮清除所有条件并立即以空条件通知 `onReset`（ProTable 场景立即重新查询）。搜索按钮为 antd `Input.Search` 自带 `enterButton` 形态（自带搜索 icon，不自定义）。`submitter={false}` 或 `submitter.render={false}` 时隐藏搜索按钮与清除按钮（回车仍可提交，除非 `isKeyPressSubmit={false}`），`submitter.submitButtonProps/resetButtonProps` 为 `false` 时分别隐藏（隐藏搜索按钮时清除按钮仍清除全部条件），顶层 `loading`（boolean 或 `{ delay }`）与 `submitButtonProps.loading` 会反映到搜索按钮；自定义 `submitter.render` 的结果仍渲染在框外，其重置按钮恢复初始条件。`readonly` 时标签不可编辑/删除、添加区不可输入。`autoFocusFirstInput` 默认 `false`，开启时只聚焦添加区，不聚焦隐藏字段。
+
+| 参数                | 说明                                                                 | 类型                                                                                                                        | 默认值           |
+| ------------------- | -------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- | ---------------- |
+| defaultActiveFields | 默认展示为标签的字段 name 列表（仅初始生效，空数组等同未配置，嵌套 name 用点路径）；未配置时初始值中有值的字段默认展示，其余通过框尾添加区动态添加 | `string[]`                                                                                                                  | -                |
+| overflow            | 标签溢出时的展示方式，`scroll` 单行横向滚动，`wrap` 换行展示         | `'scroll' \| 'wrap'`                                                                                                       | `'scroll'`       |
+| placeholder         | 框尾添加区的占位文案                                                 | `string`                                                                                                                    | `'点击此处添加筛选条件'`（locale） |
+| variant             | 输入框样式变体，透传 antd Input 的 variant，未配置跟随 antd Input 默认 | `'outlined' \| 'filled' \| 'borderless' \| 'underlined'`                                                                                    | -                |
+| status              | 校验状态，透传 antd Input 的 status                                  | `'error' \| 'warning'`                                                                                                       | -                |
+| ignoreRules         | 是否忽略表单项的 rules（独立使用默认 `false`；ProTable `filterType: 'compact'` 时默认 `true`） | `boolean`                                                                                                                   | `false`          |
+| searchText          | 右侧搜索按钮的 aria-label/title，同时作为自定义 `submitter.render` 提交按钮文本 | `string`                                                                                                                    | `'查询'`（locale） |
+| resetText           | 清除按钮的 aria-label/title；自定义 `submitter.render` 时同时用作重置按钮文本（重置恢复初始，与清除语义不同） | `string`                                                                                                                    | `'清除'`（locale；重置按钮默认 `'重置'`） |
+| tagMaxWidth         | 单个标签的最大宽度，超宽截断省略，关闭图标保留                       | `number`                                                                                                                    | `320`            |
+| placement           | 字段选值面板的弹出位置，透传给 Popover                               | `TooltipPlacement`                                                                                                          | `'bottomLeft'`   |
+| popoverProps        | 透传给内部 Popover 的属性，可用 `classNames` 等                      | `Omit<PopoverProps, 'children' \| 'content' \| 'trigger' \| 'open' \| 'onOpenChange' \| 'placement'>`                       | -                |
+| onClear             | 清除所有条件（包括初始条件）时触发，先于 `onReset({})`；与 submitter 重置恢复初始条件语义不同                 | `() => void`                                                                                                                                 | -                |
+| tagRender           | 自定义标签渲染，返回 `false` 时使用默认标签；disabled/readonly 时 `closable` 为 `false` | `(props: { name: string; label: ReactNode; value: unknown; valueText: string; closable: boolean; onClose: () => void }) => ReactNode \| false` | -                |
+| loading             | 搜索按钮 loading 状态                                                | `boolean \| { delay?: number }`                                                                                            | -                |
+
+#### CompactFilter 注意事项
+
+- 字段的异步 `request` 选项不在静态选项清单内：无静态 `options`/`valueEnum` 的单选/多选字段降级为通用控件面板（在面板内用原控件选值，确定/取消）；`options` 分组或 `fieldProps.fieldNames` 自定义键名时同样回退通用面板。选项 `disabled` 在单选/多选面板中不可选；字段 `fieldProps.disabled` 时该字段不可添加、已有标签不可编辑/删除。
+- 字段的 `secondary` 属性在 CompactFilter 中忽略（所有字段都在添加列表中动态添加，不做收起区分）。
+- 添加区直接打字回车时，关键字落到第一个未激活的文本字段（无未激活时落到第一个文本字段并覆盖）；没有文本字段时关键字不落为条件，但回车/点搜索仍会执行查询。
+- `defaultActiveFields` 仅决定初始标签，空数组等同未配置；之后标签增删由用户操作与外部值同步决定。嵌套 name 字段用点路径，如 `name={['user','name']}` 对应 `defaultActiveFields={['user.name']}`。
+- 未设置 `name` 的子元素与 `ProFormDependency` 无法作为筛选字段收集（开发期 console 警告），请直接声明字段；`ProForm.Group` 与 Fragment 包裹的字段会被展开收集。
+- password 字段（`CompactFilter.password` 或 `valueType: 'password'`）的标签文案脱敏显示。

@@ -1,5 +1,10 @@
 import { ProForm } from './ProForm';
 
+export { CompactFilter } from './CompactFilter';
+export type {
+  BaseCompactFilterProps,
+  CompactFilterProps,
+} from './CompactFilter';
 export { DrawerForm } from './DrawerForm';
 export type { DrawerFormProps } from './DrawerForm';
 export { default as LightFilter } from './LightFilter';

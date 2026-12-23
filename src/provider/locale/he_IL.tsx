@@ -11,6 +11,16 @@ const heIL: ProLocale = {
       confirm: 'אישור',
       itemUnit: 'פריטים',
     },
+    compactFilter: {
+      placeholder: 'לחץ כאן כדי להוסיף תנאי סינון',
+      add: 'הוסף מסנן',
+      expandAll: 'הצג הכל',
+      noMore: 'אין תנאי סינון נוספים',
+      confirm: 'אישור',
+      cancel: 'ביטול',
+      selectAll: 'בחר הכל',
+      clear: 'נקה',
+    },
   },
   field: {
     colorPicker: {

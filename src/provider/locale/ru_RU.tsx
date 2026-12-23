@@ -11,6 +11,16 @@ const ruRU: ProLocale = {
       confirm: 'ОК',
       itemUnit: 'Позиции',
     },
+    compactFilter: {
+      placeholder: 'Нажмите здесь, чтобы добавить условия фильтра',
+      add: 'Добавить фильтр',
+      expandAll: 'Показать все',
+      noMore: 'Больше нет условий фильтрации',
+      confirm: 'ОК',
+      cancel: 'Отмена',
+      selectAll: 'Выбрать все',
+      clear: 'Очистить',
+    },
   },
   field: {
     colorPicker: {

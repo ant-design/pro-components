@@ -32,7 +32,12 @@ export type FieldContextProps = {
   ) => void;
   /** Form 组件的类型 */
   formComponentType?:
-    'DrawerForm' | 'ModalForm' | 'QueryFilter' | 'LightFilter' | (string & {});
+    | 'DrawerForm'
+    | 'ModalForm'
+    | 'QueryFilter'
+    | 'LightFilter'
+    | 'CompactFilter'
+    | (string & {});
   /** 获取表单实例计数器 */
   formKey?: string;
 

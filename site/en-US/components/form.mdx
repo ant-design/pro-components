@@ -81,6 +81,7 @@ ProForm is a degradable encapsulation based on antd Form, fully aligned with ant
 | [ModalForm\|DrawerForm](/components/modal-form) | Added `trigger` on the basis of ProForm, no need to maintain `open` status.                                           |
 | [QueryFilter](/components/query-filter)         | Generally used as a filter form, needs to be used with other data display components.                                 |
 | [LightFilter](/components/query-filter)         | Generally used as an inline built-in filter, such as card action bar and table action bar.                            |
+| [CompactFilter](/components/query-filter)       | Lighter than LightFilter: all conditions live in a single input box as dynamically added tags, manual submit.          |
 | [StepsForm](/components/steps-form)             | Step form, needs to be used with StepForm configuration.                                                              |
 
 ## Data conversion
@@ -380,7 +381,7 @@ ProForm is a repackaging of antd Form, if you want to customize form elements, P
 | grid                                            | Enable grid mode, default width percentage, use `colProps` to control width [view example](/components/form#grid-layout)                                     | `boolean`                                                                                                                                                                                                                     | `false`         |
 | rowProps                                        | Passed to `Row` when `grid` mode is enabled, only valid in `ProFormGroup`, `ProFormList`, `ProFormFieldSet`                                                  | [RowProps](https://ant.design/components/grid/#Row)                                                                                                                                                                           | `{ gutter: 8 }` |
 | colProps                                        | Passed to `Col` when `grid` mode is enabled, only valid in `ProFormGroup`, `ProFormList`, `ProFormFieldSet`                                                  | [ColProps](https://ant.design/components/grid/#Col)                                                                                                                                                                           | `{ xs: 24 }`    |
-| [(...)](https://ant.design/components/form-cn/) | Note that `LightFilter` and `QueryFilter` only support other antd `Form` component parameters except `wrapperCol` \| `labelCol` \| `layout`                  | -                                                                                                                                                                                                                             | -               |
+| [(...)](https://ant.design/components/form-cn/) | Note that `LightFilter`, `QueryFilter` and `CompactFilter` only support other antd `Form` component parameters except `wrapperCol` \| `labelCol` \| `layout`                  | -                                                                                                                                                                                                                             | -               |
 
 ### ProFormInstance
 

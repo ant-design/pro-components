@@ -11,6 +11,16 @@ const esES: ProLocale = {
       confirm: 'Confirmar',
       itemUnit: 'artículos',
     },
+    compactFilter: {
+      placeholder: 'Haz clic aquí para añadir condiciones de filtro',
+      add: 'Añadir filtro',
+      expandAll: 'Ver todo',
+      noMore: 'No hay más condiciones de filtro',
+      confirm: 'Confirmar',
+      cancel: 'Cancelar',
+      selectAll: 'Seleccionar todo',
+      clear: 'Borrar',
+    },
   },
   field: {
     colorPicker: {

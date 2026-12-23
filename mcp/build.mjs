@@ -12,7 +12,7 @@ const pages = {};
 const aliases = {
   'schema-form': ['BetaSchemaForm', 'SchemaForm'],
   'modal-form': ['ModalForm', 'DrawerForm'],
-  'query-filter': ['QueryFilter', 'LightFilter'],
+  'query-filter': ['QueryFilter', 'LightFilter', 'CompactFilter'],
   'login-form': ['LoginForm', 'LoginFormPage'],
   group: ['ProFormList', 'ProFormFieldSet'],
   layout: ['ProLayout', 'SettingDrawer'],

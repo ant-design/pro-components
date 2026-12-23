@@ -2,9 +2,10 @@ import { omit } from '@rc-component/util';
 import type { FormItemProps } from 'antd';
 import { ConfigProvider, Table } from 'antd';
 import { clsx } from 'clsx';
-import React, { useContext, useMemo } from 'react';
+import React, { useContext, useMemo, useRef } from 'react';
 import ProCard from '../../../card';
 import type {
+  BaseCompactFilterProps,
   BaseQueryFilterProps,
   ProFormInstance,
   ProFormProps,
@@ -20,24 +21,28 @@ function toLowerLine(str: string) {
   return result.startsWith('-') ? result.slice(1) : result;
 }
 
-export type SearchConfig = BaseQueryFilterProps & {
-  filterType?: 'query' | 'light';
-};
+export type SearchConfig = BaseQueryFilterProps &
+  BaseCompactFilterProps & {
+    filterType?: 'query' | 'light' | 'compact';
+  };
 
 /**
  * 获取当前选择的 Form Layout 配置
  *
  * @param isForm
  * @param searchConfig
- * @returns LightFilter | QueryFilter | ProForm
+ * @returns LightFilter | CompactFilter | QueryFilter | ProForm
  */
 const getFormCompetent = (
   isForm: boolean,
   searchConfig?: SearchConfig | false,
-): 'Form' | 'LightFilter' | 'QueryFilter' => {
+): 'Form' | 'LightFilter' | 'CompactFilter' | 'QueryFilter' => {
   if (!isForm && searchConfig !== false) {
     if (searchConfig?.filterType === 'light') {
       return 'LightFilter';
+    }
+    if (searchConfig?.filterType === 'compact') {
+      return 'CompactFilter';
     }
     return 'QueryFilter';
   }
@@ -54,7 +59,48 @@ const getFromProps = (
   isForm: boolean,
   searchConfig: SearchConfig | false | undefined,
   name: string,
-) => {
+): Record<string, unknown> => {
+  // SearchConfig 为 BaseQueryFilterProps & BaseCompactFilterProps 交集
+  // （最小改动，判别联合改动面过大暂保留），运行时按分支 omit 掉
+  // 不属于当前筛选形态的专属 props，避免透传到 antd Form 产生未知 prop。
+  const compactOnlyProps = [
+    'defaultActiveFields',
+    'overflow',
+    'placeholder',
+    'status',
+    'tagMaxWidth',
+    'tagRender',
+  ] as const;
+  const lightOnlyProps = [
+    'collapse',
+    'collapseLabel',
+    'footerRender',
+    'placement',
+    'popoverProps',
+    'variant',
+  ] as const;
+  const queryOnlyProps = [
+    'labelWidth',
+    'defaultCollapsed',
+    'defaultColsNumber',
+    'defaultFormItemsNumber',
+    'span',
+    'split',
+    'searchGutter',
+    'showHiddenNum',
+    'submitterColSpanProps',
+    'containerStyle',
+    'collapsed',
+    'onCollapse',
+    'collapseRender',
+    'hiddenNum',
+    'layout',
+    'optionRender',
+    // 注意：'form' 不在此列。search.form 是调用方传入的外部表单实例，
+    // LightFilter/CompactFilter/QueryFilter 都应透传（此前 LightFilter
+    // 分支误删，导致外部实例控制不到实际搜索表单）。
+  ] as const;
+
   if (!isForm && name === 'LightFilter') {
     // 传给轻量筛选表单的配置
     // 搜索筛选场景不应校验 columns 的 formItemProps.rules：
@@ -64,8 +110,34 @@ const getFromProps = (
       {
         ignoreRules: true,
         ...searchConfig,
-      },
-      ['labelWidth', 'defaultCollapsed', 'filterType'],
+      } as Record<string, unknown>,
+      [
+        ...queryOnlyProps,
+        ...compactOnlyProps,
+        'onClear',
+        'searchText',
+        'resetText',
+        'filterType',
+      ],
+    );
+  }
+
+  if (!isForm && name === 'CompactFilter') {
+    // 传给紧凑筛选表单的配置：与 LightFilter 一样默认忽略 rules，
+    // 并丢弃 QueryFilter/LightFilter 专属的栅格/折叠配置。
+    // placement/popoverProps/variant/searchText/resetText 为 compact 有效 props，保留。
+    return omit(
+      {
+        ignoreRules: true,
+        ...searchConfig,
+      } as Record<string, unknown>,
+      [
+        ...queryOnlyProps,
+        'collapse',
+        'collapseLabel',
+        'footerRender',
+        'filterType',
+      ],
     );
   }
 
@@ -76,34 +148,35 @@ const getFromProps = (
         labelWidth: searchConfig ? searchConfig?.labelWidth : undefined,
         defaultCollapsed: true,
         ...searchConfig,
-      },
-      ['filterType'],
+      } as Record<string, unknown>,
+      [...compactOnlyProps, ...lightOnlyProps, 'onClear', 'filterType'],
     );
   }
   return {};
 };
 
-/**
- * 从formConfig中获取传给相应表单的配置
- *
- * @param isForm
- * @param formConfig
- */
 const getFormConfigs = (
   isForm: boolean,
   formConfig: Omit<ProFormProps, 'form'> & { ignoreRules?: boolean },
+  searchConfig?: SearchConfig | false,
 ) => {
   if (isForm) {
     // 传给Form的配置
     return omit(formConfig, ['ignoreRules']);
   }
-  // 传给Filter的配置
-  return { ignoreRules: true, ...formConfig };
+  // 传给Filter的配置。ignoreRules 优先级：显式 form.ignoreRules >
+  // 显式 search.ignoreRules > 默认 true。getFormConfigs 在 JSX 中后展开，
+  // 若只写默认 true 会覆盖 search 里显式的 false。
+  const ignoreRules =
+    formConfig.ignoreRules ??
+    (searchConfig ? searchConfig.ignoreRules : undefined) ??
+    true;
+  return { ...formConfig, ignoreRules };
 };
 
 export type TableFormItem<T, U = Record<string, unknown>> = {
   onSubmit?: (value: T, firstLoad: boolean) => void;
-  onReset?: (value: T) => void;
+  onReset?: (value: T, options?: { isClear?: boolean }) => void;
   form?: Omit<ProFormProps, 'form'>;
   type?: ProSchemaComponentTypes;
   dateFormatter?: ProTableProps<T, U, unknown>['dateFormatter'];
@@ -156,6 +229,10 @@ const FormRender = <T, U = Record<string, unknown>>({
     [searchConfig, isForm],
   );
 
+  // CompactFilter 清除全部条件先触发 onClear 再 onReset({})：标记本次
+  // onReset 为清除语义，表格侧据此跳过必填校验（清除不等于恢复初始）。
+  const clearPendingRef = useRef(false);
+
   const columnsList = useMemo(() => {
     return columns
       .filter((item) => {
@@ -191,7 +268,8 @@ const FormRender = <T, U = Record<string, unknown>>({
             : {}),
           valueType: finalValueType,
           proFieldProps: {
-            ...(competentName === 'LightFilter' &&
+            ...((competentName === 'LightFilter' ||
+              competentName === 'CompactFilter') &&
             item.proFieldProps?.light === undefined
               ? { light: true }
               : {}),
@@ -214,12 +292,14 @@ const FormRender = <T, U = Record<string, unknown>>({
   const formNode = (
     <BetaSchemaForm<T>
       key={competentName}
-      layoutType={competentName}
+      // competentName 为联合类型，BetaSchemaForm 的判别联合 props 无法据此窄化；
+      // 运行时值不变，仅绕过类型层面的联合匹配。
+      layoutType={competentName as never}
       columns={columnsList as import('../../../form').ProFormColumnsType<T>[]}
       type={type}
       {...loadingProps}
-      {...getFromProps(isForm, searchConfig, competentName)}
-      {...(getFormConfigs(isForm, formConfig || {}) as Omit<
+      {...(getFromProps(isForm, searchConfig, competentName) as object)}
+      {...(getFormConfigs(isForm, formConfig || {}, searchConfig) as Omit<
         ProFormProps<T>,
         'form' | 'action' | 'variant'
       >)}
@@ -253,8 +333,21 @@ const FormRender = <T, U = Record<string, unknown>>({
           onSubmit?.((form?.getFieldsFormatValue?.(true) ?? values) as T, true);
         }
       }}
+      onClear={
+        competentName === 'CompactFilter'
+          ? () => {
+              clearPendingRef.current = true;
+              // 用户在 search 配置里传的 onClear 同样要通知
+              if (searchConfig && typeof searchConfig === 'object') {
+                searchConfig.onClear?.();
+              }
+            }
+          : undefined
+      }
       onReset={(values: unknown) => {
-        onReset?.(values as T);
+        const isClear = clearPendingRef.current;
+        clearPendingRef.current = false;
+        onReset?.(values as T, { isClear });
       }}
       onFinish={(values: T) => {
         return onSubmit?.(values, false);
@@ -263,15 +356,18 @@ const FormRender = <T, U = Record<string, unknown>>({
     />
   );
 
-  // 轻量筛选是内联控件条：Table.tsx 的 isLightFilter 会把它插进工具栏左侧，
+  // 轻量/紧凑筛选是内联控件条：Table.tsx 会把它插进工具栏左侧，
   // 套 ProCard（antd 路径 borderless = 白底 + 圆角 + 阴影）会形成卡中卡。
   // 回到平铺 div：保留皮肤类对齐 token，但不呈现卡片的形（圆角/阴影/边框），
-  // cardBordered.search 仅作用于查询表单块，对 light 静默失效。
-  if (competentName === 'LightFilter') {
+  // cardBordered.search 仅作用于查询表单块，对 light/compact 静默失效。
+  if (competentName === 'LightFilter' || competentName === 'CompactFilter') {
     return (
       <div
         className={clsx(hashId, className, getPrefixCls('pro-card'), {
-          [getPrefixCls('pro-table-search-light-filter')]: true,
+          [getPrefixCls('pro-table-search-light-filter')]:
+            competentName === 'LightFilter',
+          [getPrefixCls('pro-table-search-compact-filter')]:
+            competentName === 'CompactFilter',
           [`${className}-ghost`]: ghost,
           [(searchConfig as { className: string })?.className]:
             searchConfig !== false && searchConfig?.className,

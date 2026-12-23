@@ -354,9 +354,15 @@ const ProTable = <T extends object, U extends ParamsType, ValueType>(
     propsPagination && propsPagination.current,
   ]);
 
-  /** LightFilter（轻量筛选）时工具栏把 search 插到左侧 */
-  const isLightFilter: boolean =
-    search !== false && search?.filterType === 'light';
+  /** LightFilter/CompactFilter（内联筛选）时工具栏把 search 插到左侧 */
+  // type="form" 是普通表单模式（与 getFormCompetent 一致不启用内联筛选），
+  // toolBarRender={false} 时工具栏不渲染，内联筛选需回退独立 searchNode，
+  // 否则筛选框与首屏请求都会消失。
+  const isInlineFilter: boolean =
+    type !== 'form' &&
+    toolBarRender !== false &&
+    search !== false &&
+    (search?.filterType === 'light' || search?.filterType === 'compact');
 
   const onFormSearchSubmit = useRefFunction(
     <Y extends ParamsType>(values: Y): void => {
@@ -425,8 +431,8 @@ const ProTable = <T extends object, U extends ParamsType, ValueType>(
       !headerTitle &&
       !toolBarRender &&
       !toolbar &&
-      !isLightFilter,
-    [options, headerTitle, toolBarRender, toolbar, isLightFilter],
+      !isInlineFilter,
+    [options, headerTitle, toolBarRender, toolbar, isInlineFilter],
   );
 
   const toolbarDom = (
@@ -442,7 +448,7 @@ const ProTable = <T extends object, U extends ParamsType, ValueType>(
         ...toolbar,
         style: toolbar?.style,
       }}
-      isLightFilter={isLightFilter}
+      isInlineFilter={isInlineFilter}
       searchNode={searchNode}
       options={options}
       optionsRender={optionsRender}
@@ -745,7 +751,7 @@ const ProTable = <T extends object, U extends ParamsType, ValueType>(
       ref={counter.rootDomRef}
       data-testid="pro-table"
     >
-      {isLightFilter ? null : searchNode}
+      {isInlineFilter ? null : searchNode}
       {type !== 'form' && props.tableExtraRender && (
         <div className={clsx(className, `${defaultClassName}-extra`)}>
           {props.tableExtraRender(props, action.dataSource || [])}

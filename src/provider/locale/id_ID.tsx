@@ -11,6 +11,16 @@ const idID: ProLocale = {
       confirm: 'Konfirmasi',
       itemUnit: 'Unit',
     },
+    compactFilter: {
+      placeholder: 'Klik di sini untuk menambah kondisi filter',
+      add: 'Tambah filter',
+      expandAll: 'Lihat semua',
+      noMore: 'Tidak ada kondisi filter lagi',
+      confirm: 'OK',
+      cancel: 'Batal',
+      selectAll: 'Pilih semua',
+      clear: 'Hapus',
+    },
   },
   field: {
     colorPicker: {

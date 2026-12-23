@@ -9,6 +9,7 @@ import type {
 } from '../../../utils';
 import type { CommonFormProps } from '../../BaseForm/BaseForm';
 import type {
+  CompactFilterProps,
   DrawerFormProps,
   LightFilterProps,
   ModalFormProps,
@@ -50,6 +51,7 @@ export type ProFormPropsType<T, ValueType = 'text'> =
       | ({ layoutType: 'ModalForm' } & ModalFormProps<T>)
       | ({ layoutType: 'QueryFilter' } & QueryFilterProps<T>)
       | ({ layoutType: 'LightFilter' } & LightFilterProps<T>)
+      | ({ layoutType: 'CompactFilter' } & CompactFilterProps<T>)
       | ({ layoutType: 'StepForm' } & StepFormProps<T>)
       | ({ layoutType: 'Embed' } & Omit<ProFormProps<T>, 'children'>)
     ) & {

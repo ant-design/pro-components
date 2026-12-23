@@ -8,7 +8,7 @@ order: 0
 
 ProTable 的诞生是为了解决项目中需要写很多 table 的样板代码的问题，所以在其中封装了很多常用的逻辑。这些封装可以简单的分类为预设行为与预设逻辑。
 
-依托于 ProForm 的能力，**ProTable** 的查询区可切换多种形态（如 QueryFilter / LightFilter），也可在 `type="form"` 等场景下更像普通表单使用。
+依托于 ProForm 的能力，**ProTable** 的查询区可切换多种形态（如 QueryFilter / LightFilter / CompactFilter），也可在 `type="form"` 等场景下更像普通表单使用。
 
 ![layout](https://gw.alipayobjects.com/zos/antfincdn/Hw%26ryTueTW/bianzu%2525204.png)
 
@@ -146,17 +146,19 @@ ProTable 在 antd 的 Table 上进行了一层封装，支持了一些预设，�
 | defaultCollapsed       | 默认是否收起                                                                         | `boolean`                                                                  | true         | -    |
 | defaultColsNumber      | 默认一行显示几个表单项（查询表单分栏数）                                             | `number`                                                                   | -            | -    |
 | defaultFormItemsNumber | 默认展示几个表单项                                                                   | `number`                                                                   | -            | -    |
-| filterType             | 过滤表单类型                                                                         | `'query' \| 'light'`                                                       | `'query'`    | -    |
+| filterType             | 过滤表单类型，`compact` 为紧凑筛选（条件收进一个输入框以标签添加，手动提交）         | `'query' \| 'light' \| 'compact'`                                         | `'query'`    | -    |
 | labelWidth             | 标签的宽度                                                                           | `number \| 'auto'`                                                         | 80           | -    |
 | layout                 | 搜索表单布局                                                                         | `'horizontal' \| 'inline' \| 'vertical'`                                   | -            | -    |
 | split                  | 每一行之前是否有分割线，`layout` 为 `vertical` 时生效                                | `boolean`                                                                  | -            | -    |
 | onCollapse             | 收起按钮的事件                                                                       | `(collapsed: boolean) => void`                                             | -            | -    |
 | optionRender           | 自定义操作栏                                                                         | `(searchConfig, formProps, dom) => ReactNode[] \| false`                   | -            | -    |
-| resetText              | 重置按钮的文本                                                                       | `string`                                                                   | `'重置'`     | -    |
-| searchText             | 查询按钮的文本                                                                       | `string`                                                                   | `'查询'`     | -    |
+| resetText              | 重置按钮的文本；`filterType: 'compact'` 时为清除按钮的 aria-label/title（清除所有条件），自定义 submitter 时同时为重置按钮文本 | `string`                                                                   | `'重置'`（compact 清除按钮默认 `'清除'`） | -    |
+| searchText             | 查询按钮的文本；`filterType: 'compact'` 时为右侧搜索按钮的 aria-label/title           | `string`                                                                   | `'查询'`     | -    |
 | searchGutter           | 查询表单栅格间隔                                                                     | `RowProps['gutter']`                                                       | -            | -    |
 | showHiddenNum          | 是否显示收起之后显示隐藏个数                                                         | `boolean`                                                                  | false        | -    |
 | span                   | 配置查询表单的列数，支持按断点配置（xs/sm/md/lg/xl/xxl），未配置时按屏幕宽度自动分行 | `number \| SpanConfig`                                                     | 响应式默认值 | -    |
+
+`search.filterType: 'compact'` 时，`search` 还可透传 CompactFilter 的配置：`defaultActiveFields`、`overflow`（`'scroll' | 'wrap'`）、`placeholder`、`variant`、`status`、`tagMaxWidth`、`placement`、`popoverProps`、`tagRender`、`searchText`、`resetText`、`ignoreRules`（compact 默认 `true`）、`submitter` 等；QueryFilter 专属配置（`labelWidth`、`defaultCollapsed`、`defaultColsNumber`、`defaultFormItemsNumber`、`span`、`split`、`searchGutter`、`showHiddenNum`、`submitterColSpanProps`、`containerStyle`、`collapsed`、`onCollapse`、`collapseRender`、`hiddenNum`、`layout`、`optionRender`、`form`）会被忽略不透传。反之 `filterType: 'query' | 'light'` 时 compact 专属配置会被忽略。compact 筛选平铺在工具栏，`cardBordered.search` 对其不生效；手动提交，清除按钮清除所有条件并立即以空条件重新查询。详见 [CompactFilter](/components/query-filter)。
 
 `optionRender: false` 只会隐藏操作按钮。如需在输入或选择后自动查询，可在 `form.onValuesChange` 中调用 `formRef.current?.submit()`；请使用 ProTable 的 `debounceTime` 配置请求防抖。
 
