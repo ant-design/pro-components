@@ -16,6 +16,12 @@ afterEach(() => {
 });
 
 describe('on demand locale resources', () => {
+  it('reads default messages when a complete locale is unavailable', () => {
+    const intl = resolveIntl(undefined, undefined, 'fr-FR');
+    expect(intl.getMessage('tableForm.inputPlaceholder', '')).toBe('请输入');
+    expect(intl.getMessage('unknown.key', 'Fallback')).toBe('Fallback');
+  });
+
   it('selects the common locales automatically from the antd locale', () => {
     expect(resolveIntl(undefined, undefined, 'zh-CN').locale).toBe('zh_CN');
     expect(resolveIntl(undefined, undefined, 'en-US').locale).toBe('en_US');

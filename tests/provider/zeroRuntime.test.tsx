@@ -71,6 +71,45 @@ describe('Pro zeroRuntime', () => {
     view.unmount();
   });
 
+  it('keeps non-fixed siders in flow and offsets fixed side layouts from the top', () => {
+    const layout = (fixed: boolean) => (
+      <ConfigProvider theme={{ zeroRuntime: true }}>
+        <ProLayout
+          layout="side"
+          fixSiderbar={fixed}
+          disableMobile
+          route={{ routes: [{ path: '/', name: 'Home' }] }}
+        />
+      </ConfigProvider>
+    );
+    const view = render(layout(false));
+    const sider = () => view.getByTestId('pro-layout-sider').style;
+    expect(sider().position).toBe('');
+    expect(sider().insetBlockStart).toBe('');
+    view.rerender(layout(true));
+    expect(sider().position).toBe('fixed');
+    expect(sider().height).toBe('100%');
+    view.unmount();
+  });
+
+  it('sizes the static top navigation menu from the header token', () => {
+    const view = render(
+      <ConfigProvider theme={{ zeroRuntime: true }}>
+        <ProLayout
+          layout="top"
+          disableMobile
+          token={{ header: { heightLayoutHeader: 68 } }}
+          route={{ routes: [{ path: '/', name: 'Home' }] }}
+        />
+      </ConfigProvider>,
+    );
+    const menu = view.container.querySelector<HTMLElement>(
+      '.ant-pro-top-nav-header-menu',
+    );
+    expect(menu?.style.lineHeight).toBe('56px');
+    view.unmount();
+  });
+
   it('does not inject Pro styles at runtime', () => {
     const view = render(<App zeroRuntime />);
     expect(view.container.querySelector('.pro-zero-runtime-test')).toBeTruthy();
