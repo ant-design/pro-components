@@ -25,6 +25,13 @@ describe('field locale subset', () => {
     }
   });
 
+  it('normalizes regional keys and ignores inherited object names', () => {
+    expect(findFieldLocaleKey('EN_gb')).toBe('en-GB');
+    expect(findFieldLocaleKey('zh-HK')).toBe('zh-HK');
+    expect(findFieldLocaleKey('en-AU')).toBe('en-US');
+    expect(findFieldLocaleKey('constructor')).toBe('zh-CN');
+  });
+
   it('uses the same locale fallback for language prefixes', () => {
     for (const language of ['en', 'zh', 'fr', 'pt', 'unknown']) {
       expect(findFieldLocaleKey(language)).toBe(

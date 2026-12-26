@@ -9,10 +9,11 @@ import {
   zhTWIntl,
 } from '@ant-design/pro-components';
 import { cleanup, render } from '@testing-library/react';
-import { ConfigProvider } from 'antd';
+import { ConfigProvider, theme } from 'antd';
 import { useContext } from 'react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { resolveProConfigHashed } from '../../src/provider';
+import { useAntdCssVar } from '../../src/provider/useStyle/useAntdCssVar';
 
 afterEach(() => {
   cleanup();
@@ -115,6 +116,50 @@ describe('ProConfigProvider', () => {
       expect(container.querySelector('.ant-pro-checkcard')).toHaveClass('demo');
     },
   );
+
+  it('preserves the CSS calculator for useAntdCssVar consumers', () => {
+    const ReadCalc = () => {
+      const { calc } = useAntdCssVar(theme.useToken());
+      expect(calc).toBeTypeOf('function');
+      return null;
+    };
+    render(
+      <ConfigProvider theme={{ cssVar: { key: 'deep' } }}>
+        <ReadCalc />
+      </ConfigProvider>,
+    );
+  });
+
+  it('reuses style calculations without leaking nested component tokens', () => {
+    const seen: { padding: unknown; calc: unknown }[] = [];
+    const Sample = ({ id }: { id: string }) => {
+      useStyle(id, (token) => {
+        seen.push({
+          padding: token.components?.Card?.bodyPadding,
+          calc: token.calc,
+        });
+        return [];
+      });
+      return null;
+    };
+    render(
+      <ConfigProvider theme={{ cssVar: { key: 'shared' } }}>
+        <ProConfigProvider
+          token={{ components: { Card: { bodyPadding: 12 } } }}
+        >
+          <Sample id="shared-a" />
+          <Sample id="shared-b" />
+          <ConfigProvider theme={{ components: { Card: { bodyPadding: 24 } } }}>
+            <Sample id="nested" />
+          </ConfigProvider>
+          <Sample id="outer" />
+        </ProConfigProvider>
+      </ConfigProvider>,
+    );
+    expect(seen.map((item) => item.padding)).toEqual([12, 12, 24, 12]);
+    expect(seen[0].calc).toBeTypeOf('function');
+    expect(seen[1].calc).toBe(seen[0].calc);
+  });
 
   it('keeps explicit Pro token overrides ahead of antd CSS variables', () => {
     const Demo = () => {

@@ -1,4 +1,4 @@
-import { isBrowser } from '../../utils';
+import { isBrowser } from '../../utils/isBrowser';
 import arEGLocal from './ar-EG';
 import enUSLocal from './en-US';
 import itITLocal from './it-IT';

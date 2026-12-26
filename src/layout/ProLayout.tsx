@@ -12,17 +12,15 @@ import React, {
 } from 'react';
 import type { GenerateStyle, ProTokenType } from '../provider';
 import { ProConfigProvider, ProProvider } from '../provider';
-import {
-  isBrowser,
-  useBreakpoint,
-  useDocumentTitle,
-  useRefFunction,
-  useRequestData,
-} from '../utils';
 import type {
   AnyObject,
   BreadcrumbItemType as ItemType,
 } from '../utils/antdTypes';
+import { useDocumentTitle } from '../utils/hooks/useDocumentTitle';
+import { useRefFunction } from '../utils/hooks/useRefFunction';
+import { useRequestData } from '../utils/hooks/useRequestData';
+import { isBrowser } from '../utils/isBrowser';
+import { useBreakpoint } from '../utils/useMediaQuery';
 import { Logo } from './assert/Logo';
 import { DefaultFooter as Footer } from './components/Footer';
 import type { HeaderViewProps } from './components/Header';

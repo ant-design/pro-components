@@ -3,7 +3,7 @@ import { Avatar, ConfigProvider } from 'antd';
 import { clsx } from 'clsx';
 import React, { useContext, useMemo, useState } from 'react';
 import type { GlobalHeaderProps } from '.';
-import { useDebounceFn } from '../../../utils';
+import { useDebounceFn } from '../../../utils/hooks/useDebounceFn';
 import { useStyle } from './rightContentStyle';
 
 /**

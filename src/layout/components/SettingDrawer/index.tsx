@@ -17,12 +17,10 @@ import {
 } from 'antd';
 import { clsx } from 'clsx';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import {
-  isBrowser,
-  merge,
-  useRefFunction,
-  useUrlSearchParams,
-} from '../../../utils';
+import { useRefFunction } from '../../../utils/hooks/useRefFunction';
+import { useUrlSearchParams } from '../../../utils/hooks/useUrlSearchParams';
+import { isBrowser } from '../../../utils/isBrowser';
+import { merge } from '../../../utils/merge';
 import type { ProSettings } from '../../defaultSettings';
 import { defaultSettings } from '../../defaultSettings';
 import { getLanguage } from '../../locales';

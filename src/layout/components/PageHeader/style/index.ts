@@ -1,7 +1,10 @@
 import type { CSSObject } from '@ant-design/cssinjs';
 import type { GenerateStyle, ProAliasToken } from '../../../../provider';
+import {
+  resetComponent,
+  useStyle as useAntdStyle,
+} from '../../../../provider/useStyle';
 import { addUnit } from '../../../../provider/useStyle/calc';
-import { resetComponent, useStyle as useAntdStyle } from '../../../../utils';
 export interface PageHeaderToken extends ProAliasToken {
   componentCls: string;
   pageHeaderPadding: number;

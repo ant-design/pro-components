@@ -10,11 +10,16 @@ import type {
   ProFormInstance,
   ProFormProps,
 } from '../../../form';
-import { BetaSchemaForm } from '../../../form';
+import {
+  createSchemaForm,
+  searchLayouts,
+} from '../../../form/components/SchemaForm/createSchemaForm';
 import { ProProvider } from '../../../provider';
 import type { ProSchemaComponentTypes } from '../../../utils';
 import type { ActionType, ProColumns, ProTableProps } from '../../typing';
 import { resolveTableCardVariant } from '../../utils/index';
+
+const TableSchemaForm = /* @__PURE__ */ createSchemaForm(searchLayouts);
 
 function toLowerLine(str: string) {
   const result = str.replace(/[A-Z]/g, (match) => `-${match.toLowerCase()}`);
@@ -290,9 +295,9 @@ const FormRender = <T, U = Record<string, unknown>>({
   };
 
   const formNode = (
-    <BetaSchemaForm<T>
+    <TableSchemaForm<T>
       key={competentName}
-      // competentName 为联合类型，BetaSchemaForm 的判别联合 props 无法据此窄化；
+      // competentName 为联合类型，TableSchemaForm 的判别联合 props 无法据此窄化；
       // 运行时值不变，仅绕过类型层面的联合匹配。
       layoutType={competentName as never}
       columns={columnsList as import('../../../form').ProFormColumnsType<T>[]}

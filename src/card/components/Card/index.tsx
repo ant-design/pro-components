@@ -3,8 +3,9 @@ import { omit, useControlledState } from '@rc-component/util';
 import { Card as AntdCard, ConfigProvider, Tabs } from 'antd';
 import { clsx } from 'clsx';
 import React, { useCallback, useContext } from 'react';
-import { proTheme } from '../../../provider';
-import { LabelIconTip, useRefFunction } from '../../../utils';
+import { proTheme } from '../../../provider/useStyle';
+import { LabelIconTip } from '../../../utils/components/LabelIconTip';
+import { useRefFunction } from '../../../utils/hooks/useRefFunction';
 import {
   getResponsiveValue,
   RESPONSIVE_ARRAY,

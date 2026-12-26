@@ -1,9 +1,11 @@
 import React from 'react';
+import { ProConfigContext } from '../../../provider/context';
 import type {
   ExtendsProps,
   ProFormFieldItemProps,
   ProFormItemCreateConfig,
 } from '../../typing';
+import type { ProFormFieldDependencyBranchProps } from './proFormFieldDependencyBranch';
 import {
   type ProFormFieldShellFunctionProps,
   useProFormFieldShell,
@@ -11,49 +13,65 @@ import {
 
 export const TYPE = Symbol('ProFormComponent');
 
-type ProFormFieldDependencyModule =
-  typeof import('./proFormFieldDependencyBranch');
+type Branch = React.ComponentType<ProFormFieldDependencyBranchProps>;
+type LazyBranchProps = ProFormFieldDependencyBranchProps & {
+  retry: () => void;
+};
 
-let dependencyModule: ProFormFieldDependencyModule | undefined;
-const dependencyLoadPromise: Promise<ProFormFieldDependencyModule> =
-  import('./proFormFieldDependencyBranch').then((module) => {
-    dependencyModule = module;
-    return module;
-  });
+function DependencyFallback({ children, retry }: LazyBranchProps) {
+  const { intl } = React.useContext(ProConfigContext);
+  // Keep validation registered without issuing queries with missing params.
+  return (
+    <>
+      {React.cloneElement(children, { disabled: true, request: undefined })}
+      <div role="alert">
+        <button type="button" onClick={retry}>
+          {intl?.getMessage('tableToolBar.reload', '刷新') ?? '刷新'}
+        </button>
+      </div>
+    </>
+  );
+}
 
-function useProFormFieldDependencyModule() {
-  const [module, setModule] = React.useState(dependencyModule);
-  React.useEffect(() => {
-    if (module) {
-      return;
-    }
-    let cancelled = false;
-    dependencyLoadPromise.then((loaded) => {
-      if (!cancelled) {
-        setModule(loaded);
-      }
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [module]);
-  return module;
+let lazyBranch:
+  React.LazyExoticComponent<React.ComponentType<LazyBranchProps>> | undefined;
+const loadDependency = () => import('./proFormFieldDependencyBranch');
+
+function getDependency() {
+  // Share the in-flight load for streaming SSR and mounted fields. Retry once
+  // before offering an explicit retry, without caching a failed import.
+  lazyBranch ??= React.lazy<React.ComponentType<LazyBranchProps>>(() =>
+    loadDependency()
+      .catch(loadDependency)
+      .then(
+        (module) => ({ default: module.ProFormFieldDependencyBranch }),
+        (error) => {
+          lazyBranch = undefined;
+          console.error('Failed to load ProForm field dependencies', error);
+          return { default: DependencyFallback };
+        },
+      ),
+  );
+  return lazyBranch;
+}
+
+function LazyDependency(props: ProFormFieldDependencyBranchProps) {
+  const [Dependency, setDependency] = React.useState(getDependency);
+  return (
+    <React.Suspense fallback={null}>
+      <Dependency {...props} retry={() => setDependency(getDependency())} />
+    </React.Suspense>
+  );
 }
 
 type ProFormComponent<P, Extends> = React.ForwardRefExoticComponent<
   React.PropsWithoutRef<P & Extends> & React.RefAttributes<unknown>
 >;
 
-/**
- * 将内部 Field 包成带 Form.Item、栅格、依赖与 light 协议的 Pro 表单项。
- *
- * @see useProFormFieldShell 壳层合并逻辑
- */
-export function createProFormField<
-  P extends ProFormFieldItemProps<object> = ProFormFieldItemProps,
->(
+export function createFieldShell<P extends ProFormFieldItemProps<object>>(
   Field: React.ComponentType<P> | React.ForwardRefExoticComponent<P>,
-  config?: ProFormItemCreateConfig,
+  config: ProFormItemCreateConfig | undefined,
+  DependencyBranch: Branch | null = LazyDependency,
 ): ProFormComponent<P, ExtendsProps & ProFormFieldShellFunctionProps> {
   Field.displayName = 'ProFormComponent';
 
@@ -78,18 +96,6 @@ export function createProFormField<
       }
   >((props, forwardedRef) => {
     const { dependencies, originDependencies } = props;
-    const dependencyBranchModule = useProFormFieldDependencyModule();
-
-    if (!dependencies) {
-      return (
-        <FieldWithContext
-          ref={forwardedRef}
-          dependencies={dependencies}
-          {...props}
-        />
-      );
-    }
-
     const field = (
       <FieldWithContext
         ref={forwardedRef}
@@ -98,22 +104,32 @@ export function createProFormField<
       />
     );
 
-    if (!dependencyBranchModule) {
-      return null;
-    }
-
-    const { ProFormFieldDependencyBranch } = dependencyBranchModule;
+    if (!dependencies || !DependencyBranch) return field;
 
     return (
-      <ProFormFieldDependencyBranch
+      <DependencyBranch
         dependencies={dependencies}
         originDependencies={originDependencies}
       >
         {field}
-      </ProFormFieldDependencyBranch>
+      </DependencyBranch>
     );
   });
   DependencyWrapper.displayName = 'ProFormComponent';
 
   return DependencyWrapper;
+}
+
+/**
+ * 将内部 Field 包成带 Form.Item、栅格、依赖与 light 协议的 Pro 表单项。
+ *
+ * @see useProFormFieldShell 壳层合并逻辑
+ */
+export function createProFormField<
+  P extends ProFormFieldItemProps<object> = ProFormFieldItemProps,
+>(
+  Field: React.ComponentType<P> | React.ForwardRefExoticComponent<P>,
+  config?: ProFormItemCreateConfig,
+): ProFormComponent<P, ExtendsProps & ProFormFieldShellFunctionProps> {
+  return createFieldShell(Field, config);
 }

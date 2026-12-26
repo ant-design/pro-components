@@ -1,7 +1,7 @@
 ﻿import { clsx } from 'clsx';
 import React, { useContext, useEffect, useMemo, useRef } from 'react';
 import { ProProvider } from '../../../provider';
-import { useDebounceFn } from '../../../utils';
+import { useDebounceFn } from '../../../utils/hooks/useDebounceFn';
 import { AsyncContentPanel } from './AsyncContentPanel';
 import type { ProHelpDataSource } from './HelpProvide';
 import { ProHelpProvide } from './HelpProvide';

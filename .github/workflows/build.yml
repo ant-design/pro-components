@@ -31,6 +31,7 @@ jobs:
       - run: pnpm run build
         env:
           PRO_COMPONENTS_CI: CI
+      - run: pnpm run check:build-outputs
       - run: pnpm run check:declarations
       - run: pnpm run check:published-types
       - run: pnpm exec rspress build

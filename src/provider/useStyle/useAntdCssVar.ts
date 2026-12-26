@@ -7,20 +7,26 @@ import { createStyleCalc } from './calc';
  * view in `cssVar`. Read its internal context from the same antd package copy
  * as the surrounding ConfigProvider to preserve custom prefixes and cssVar: false.
  */
-export function useAntdCssVar(
+export function useAntdCssVarConfig(
   tokenContext: ReturnType<typeof antdTheme.useToken>,
 ) {
   const { cssVar } = useContext(antdTheme._internalContext);
   const { getPrefixCls } = useContext(ConfigProvider.ConfigContext);
   const prefix = cssVar?.prefix ?? getPrefixCls();
   const enabled = cssVar !== undefined;
-  const calc = useMemo(
-    () => (enabled ? createStyleCalc(prefix) : undefined),
-    [enabled, prefix],
-  );
   return {
     token: enabled ? tokenContext.cssVar : tokenContext.token,
     scope: cssVar?.key,
-    calc,
+    prefix: enabled ? prefix : undefined,
   };
+}
+
+// Preserve the calculator for consumers of the existing deep import. Style
+// registrations read the config directly to share a calculator for the theme.
+export function useAntdCssVar(
+  tokenContext: ReturnType<typeof antdTheme.useToken>,
+) {
+  const { token, scope, prefix } = useAntdCssVarConfig(tokenContext);
+  const calc = useMemo(() => createStyleCalc(prefix), [prefix]);
+  return { token, scope, calc };
 }

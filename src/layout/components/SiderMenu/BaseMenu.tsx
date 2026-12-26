@@ -18,8 +18,9 @@ import React, {
 } from 'react';
 import type { ProTokenType } from '../../../provider';
 import { ProProvider } from '../../../provider';
-import { isImg, isUrl } from '../../../utils';
 import type { ItemType } from '../../../utils/antdTypes';
+import { isImg } from '../../../utils/isImg';
+import { isUrl } from '../../../utils/isUrl';
 import type { PureSettings } from '../../defaultSettings';
 import { defaultSettings } from '../../defaultSettings';
 import type {

@@ -3,10 +3,10 @@ import {
   conversionSubmitValue,
   dateArrayFormatter,
   DropdownFooter,
+  isNil as exportedIsNil,
   InlineErrorFormItem,
   isDeepEqualReact,
   isDropdownValueType,
-  isNil as exportedIsNil,
   isUrl,
   LabelIconTip,
   lighten,
@@ -21,7 +21,8 @@ import {
   useDebounceValue,
 } from '@ant-design/pro-components';
 import { cleanup, fireEvent, render, waitFor } from '@testing-library/react';
-import { Form, Input, InputNumber } from 'antd';
+import { ConfigProvider, Form, Input, InputNumber } from 'antd';
+import frFR from 'antd/locale/fr_FR';
 import type { Dayjs } from 'dayjs';
 import dayjs from 'dayjs';
 import { isNil } from 'es-toolkit/predicate';
@@ -44,6 +45,22 @@ afterEach(() => {
 describe('utils', () => {
   beforeAll(() => vi.useFakeTimers());
   afterAll(() => vi.useRealTimers());
+
+  it('resolves localized footer labels and renders a custom footer once', () => {
+    const footerRender = vi.fn(() => <span>Custom footer</span>);
+    const view = render(
+      <ConfigProvider locale={frFR}>
+        <DropdownFooter onClear={vi.fn()} />
+      </ConfigProvider>,
+    );
+    expect(view.getByText('Effacer')).toBeTruthy();
+    expect(view.getByText('Confirmer')).toBeTruthy();
+    view.rerender(<DropdownFooter footerRender={footerRender} />);
+    expect(view.getByText('Custom footer')).toBeTruthy();
+    expect(footerRender).toHaveBeenCalledTimes(1);
+    view.rerender(<DropdownFooter footerRender={false} />);
+    expect(view.container.firstChild).toBeNull();
+  });
 
   it('lighten', () => {
     const color = lighten('#000', 50);

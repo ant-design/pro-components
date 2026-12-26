@@ -72,7 +72,7 @@ const genProListStyle: GenerateStyle<ProListToken> = (token) => {
         '&:not(:last-child)': { marginInlineEnd: token.margin },
         display: 'flex',
         alignItems: 'center',
-        [`div$${token.antCls}-pro-table-search`]: {
+        [`div${token.antCls}-pro-table-search`]: {
           marginBlock: 0,
           marginInline: 0,
           paddingBlock: 0,

@@ -1,5 +1,5 @@
 ﻿import type { GenerateStyle } from '../../../../provider';
-import { resetComponent } from '../../../../utils';
+import { resetComponent } from '../../../../provider/useStyle';
 import type { AppsLogoComponentsToken } from './index';
 const genAppsLogoComponentsDefaultListStyle: GenerateStyle<
   AppsLogoComponentsToken

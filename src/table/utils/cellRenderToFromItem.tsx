@@ -11,7 +11,9 @@ import React, {
 } from 'react';
 import type { ProFieldEmptyText } from '../../field';
 import type { ProFormFieldProps } from '../../form';
-import { FieldContext, ProForm, ProFormField } from '../../form';
+import { FieldContext, ProForm } from '../../form';
+import { createFieldWithDependency } from '../../form/components/Field';
+import { ProFormFieldDependencyBranch } from '../../form/components/FormItem/proFormFieldDependencyBranch';
 import type {
   ProFieldValueType,
   ProSchemaComponentTypes,
@@ -25,6 +27,9 @@ import {
 } from '../../utils';
 import type { ProColumnType } from '../index';
 import type { ContainerType } from '../Store/Provide';
+
+// Keep the named Form.Item mounted when a column changes dependencies.
+const ProFormField = createFieldWithDependency(ProFormFieldDependencyBranch);
 
 const SHOW_EMPTY_TEXT_LIST: readonly unknown[] = ['', null, undefined];
 

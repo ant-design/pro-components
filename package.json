@@ -16,7 +16,8 @@
   },
   "license": "MIT",
   "sideEffects": [
-    "**/initDayjs.*"
+    "**/initDayjs.*",
+    "**/*.css"
   ],
   "main": "lib/index.js",
   "unpkg": "dist/pro-components.min.js",
@@ -118,13 +119,14 @@
   "scripts": {
     "build": "rslib build --config rslib.config.mts && cross-env NODE_ENV=production node ./scripts/buildStaticStyle.mjs",
     "analyze:bundle": "node ./scripts/performance/measureBundleSize.mjs",
+    "benchmark:styles": "cross-env NODE_ENV=production node ./scripts/performance/styleBenchmark.mjs",
     "benchmark:selection": "node ./scripts/performance/selectionBenchmark.mjs",
     "changelog": "node ./scripts/changelogs.mjs",
-    "check:build-outputs": "node ./scripts/checkBuildOutputs.mjs",
+    "check:build-outputs": "node ./scripts/checkBuildOutputs.mjs && node ./scripts/checkPackageTreeShaking.mjs",
     "check:no-any": "node ./scripts/checkNoExplicitAny.mjs",
     "check:declarations": "node ./scripts/checkDeclarations.mjs",
     "check:cycles": "node ./scripts/checkCircularDependencies.mjs",
-    "check:field-bundle": "node ./scripts/checkFieldTreeShaking.mjs",
+    "check:field-bundle": "node ./scripts/checkFieldTreeShaking.mjs && node ./scripts/checkFormTreeShaking.mjs",
     "check:published-types": "tsc -p ./scripts/fixtures/published-types/tsconfig.json",
     "check:safety": "node ./scripts/checkRepositorySafety.mjs",
     "checkPublish": "node ./scripts/checkPublish.mjs",

@@ -1,7 +1,7 @@
 import { Button, ConfigProvider } from 'antd';
 import { clsx } from 'clsx';
 import React, { useContext } from 'react';
-import { useIntl } from '../../../provider/useIntl';
+import { useFieldIntl } from '../../../field/internal/useFieldIntl';
 import { useStyle } from './style';
 
 import type { LightFilterFooterRender } from '../../../form/typing';
@@ -18,12 +18,16 @@ export type DropdownFooterProps = {
 };
 
 const DropdownFooter: React.FC<DropdownFooterProps> = (props) => {
-  const intl = useIntl();
+  const intl = useFieldIntl();
   const { onClear, onConfirm, clearText, disabled, footerRender } = props;
   const { getPrefixCls } = useContext(ConfigProvider.ConfigContext);
   const prefixCls = getPrefixCls('pro-core-dropdown-footer');
   const { wrapSSR, hashId } = useStyle(prefixCls);
-  const defaultFooter = [
+  if (footerRender === false) return null;
+  const customFooter = footerRender?.(onConfirm, onClear);
+  if (customFooter === false) return null;
+
+  const renderDom = customFooter || [
     <Button
       key="clear"
       style={{
@@ -52,12 +56,6 @@ const DropdownFooter: React.FC<DropdownFooterProps> = (props) => {
       {intl.getMessage('form.lightFilter.confirm', '确认')}
     </Button>,
   ];
-
-  if (footerRender === false || footerRender?.(onConfirm, onClear) === false) {
-    return null;
-  }
-
-  const renderDom = footerRender?.(onConfirm, onClear) || defaultFooter;
 
   return wrapSSR(
     <div

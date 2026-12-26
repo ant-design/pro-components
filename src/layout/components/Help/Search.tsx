@@ -4,7 +4,7 @@ import { ConfigProvider, Select } from 'antd';
 import { clsx } from 'clsx';
 import React, { useContext, useState } from 'react';
 import { ProProvider, useStyle } from '../../../provider';
-import { useDebounceFn } from '../../../utils';
+import { useDebounceFn } from '../../../utils/hooks/useDebounceFn';
 import { ProHelpProvide } from './HelpProvide';
 
 /**

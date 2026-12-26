@@ -1,5 +1,5 @@
-import type { GenerateStyle, ProAliasToken } from '../../../provider';
-import { useStyle as useAntdStyle } from '../../../provider';
+import type { GenerateStyle, ProAliasToken } from '../../../provider/useStyle';
+import { useStyle as useAntdStyle } from '../../../provider/useStyle';
 import { addUnit } from '../../../provider/useStyle/calc';
 
 export interface ProToken extends ProAliasToken {
