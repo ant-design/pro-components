@@ -43,8 +43,8 @@ export const proFormItemPropKeys = [
 
 export type ProFormItemPropKey = (typeof proFormItemPropKeys)[number];
 
-export function pickProFormItemProps(props: Record<string, any>) {
-  const attrs: Record<string, any> = {};
+export function pickProFormItemProps(props: Record<string, unknown>) {
+  const attrs: Record<string, unknown> = {};
   proFormItemPropKeys.forEach((key) => {
     if (props[key] !== undefined) {
       attrs[key] = props[key];
@@ -59,11 +59,11 @@ const proFormItemOnlyPropKeys = proFormItemPropKeys.filter(
 );
 
 /** Strip Form.Item keys so they are not passed to the inner field component */
-export function omitProFormItemProps<T extends Record<string, any>>(props: T): T {
+export function omitProFormItemProps<T extends object>(props: T): T {
   const next = { ...props };
   proFormItemOnlyPropKeys.forEach((key) => {
     if (key in next) {
-      delete next[key];
+      delete next[key as keyof T];
     }
   });
   return next;

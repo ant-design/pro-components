@@ -3,7 +3,8 @@ import { useCacheToken } from '@ant-design/cssinjs';
 import { ConfigProvider as AntdConfigProvider, theme as antdTheme } from 'antd';
 import zh_CN from 'antd/locale/zh_CN';
 // dayjs 的中文 locale 在这里按需预注入。
-// 注意：ProProvider 支持 34 种语言，但 dayjs 不会自动引入对应 locale 包；
+// 注意：默认入口只自动选择常用语言，完整语言包需要通过 intl 显式传入单个实例；
+// dayjs 也不会自动引入对应 locale 包；
 // 若业务需要切换到其他语言的 dayjs 行为，需要消费方在应用入口自行 `import 'dayjs/locale/xx'`，
 // 否则运行时 `dayjs.locale(...)` 会静默回退到 en。
 import dayjs from 'dayjs';
@@ -126,7 +127,7 @@ const ConfigProviderContainer: React.FC<ProConfigProviderProps> = (props) => {
   );
 
   const [, nativeHashId] = useCacheToken<ProAliasToken>(
-    tokenContext.theme as unknown as Theme<any, any>,
+    tokenContext.theme as unknown as Theme<object, object>,
     [tokenContext.token, finalToken],
     {
       salt: proComponentsCls,
@@ -134,7 +135,7 @@ const ConfigProviderContainer: React.FC<ProConfigProviderProps> = (props) => {
       cssVar: { key: 'pro' },
     },
   );
-  const { token: antdStyleToken, calc } = useAntdCssVar(tokenContext.token);
+  const { token: antdStyleToken, calc } = useAntdCssVar(tokenContext);
   const styleToken = useMemo(
     () => ({ ...createToken(antdStyleToken), calc }),
     [createToken, antdStyleToken, calc],
@@ -159,8 +160,7 @@ const ConfigProviderContainer: React.FC<ProConfigProviderProps> = (props) => {
       valueTypeMap: valueTypeMap || proProvide.valueTypeMap,
       token: finalToken,
       styleToken,
-      cssVarPrefix: calc ? cssVarPrefix : undefined,
-      theme: tokenContext.theme as unknown as Theme<any, any>,
+      theme: tokenContext.theme as unknown as Theme<object, object>,
       hashed,
       hashId,
       prefixCls: resolvedPrefixCls,
@@ -173,8 +173,6 @@ const ConfigProviderContainer: React.FC<ProConfigProviderProps> = (props) => {
     valueTypeMap,
     finalToken,
     styleToken,
-    calc,
-    cssVarPrefix,
     tokenContext.theme,
     hashed,
     hashId,

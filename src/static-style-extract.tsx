@@ -38,7 +38,9 @@ function extractRegisteredProStyle(
   const effectCss: Array<{ key: string; css: string }> = [];
   const css = Array.from(cache.cache.entries())
     .filter(([key]) => key.startsWith('style%'))
-    .sort(([, first], [, second]) => (first[1]?.[4] ?? 0) - (second[1]?.[4] ?? 0))
+    .sort(
+      ([, first], [, second]) => (first[1]?.[4] ?? 0) - (second[1]?.[4] ?? 0),
+    )
     .flatMap(([, value]) => {
       const [styleStr, styleId, effectStyle, clientOnly, order] =
         value[1] || [];
@@ -97,6 +99,7 @@ export const proStyleComponentNames = Object.freeze(
  * Render ProComponents' built-in component manifest and collect its static CSS.
  * The caller's production zeroRuntime setting can remain enabled: this isolated
  * extraction tree temporarily disables it while preserving the rest of the theme.
+ * Await preloadAllProFieldValueTypes() before extracting custom lazy fields.
  */
 export function extractAllProStyle(
   options: ExtractAllProStyleOptions = {},
@@ -114,7 +117,9 @@ export function extractAllProStyle(
   const includesSet = includes ? new Set(includes) : undefined;
   const excludesSet = new Set(excludes);
   const unknownNames = [...(includes ?? []), ...excludes].filter(
-    (name) => !(name in proStyleRenderers) && !(name in customizeRender),
+    (name) =>
+      !Object.prototype.hasOwnProperty.call(proStyleRenderers, name) &&
+      !Object.prototype.hasOwnProperty.call(customizeRender, name),
   );
   if (unknownNames.length) {
     throw new Error(

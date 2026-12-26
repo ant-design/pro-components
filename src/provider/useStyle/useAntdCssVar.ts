@@ -1,4 +1,3 @@
-import type { GlobalToken } from 'antd';
 import { ConfigProvider, theme as antdTheme } from 'antd';
 import { useContext, useMemo } from 'react';
 import { createStyleCalc } from './calc';
@@ -8,10 +7,11 @@ import { createStyleCalc } from './calc';
  * view in `cssVar`. Read its internal context from the same antd package copy
  * as the surrounding ConfigProvider to preserve custom prefixes and cssVar: false.
  */
-export function useAntdCssVar(token: GlobalToken) {
+export function useAntdCssVar(
+  tokenContext: ReturnType<typeof antdTheme.useToken>,
+) {
   const { cssVar } = useContext(antdTheme._internalContext);
   const { getPrefixCls } = useContext(ConfigProvider.ConfigContext);
-  const tokenContext = antdTheme.useToken();
   const prefix = cssVar?.prefix ?? getPrefixCls();
   const enabled = cssVar !== undefined;
   const calc = useMemo(
@@ -19,8 +19,8 @@ export function useAntdCssVar(token: GlobalToken) {
     [enabled, prefix],
   );
   return {
-    token: enabled ? tokenContext.cssVar : token,
-    prefix: enabled ? prefix : undefined,
+    token: enabled ? tokenContext.cssVar : tokenContext.token,
+    scope: cssVar?.key,
     calc,
   };
 }

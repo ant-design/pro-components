@@ -13,12 +13,13 @@ import { RenderContentPanel } from './RenderContentPanel';
  * @param onInit 内容面板初始化回调，透出容器 DOM 引用
  */
 export const AsyncContentPanel: React.FC<{
-  item: ProHelpDataSource<any>['children'][number];
+  item: ProHelpDataSource<unknown>['children'][number];
   onInit?: (ref: HTMLDivElement) => void;
 }> = ({ item, onInit }) => {
   const { onLoadContext } = useContext(ProHelpProvide); // 获取上下文中的 onLoadContext
   const [loading, setLoading] = useState(false); // 加载状态
-  const [content, setContent] = useState<ProHelpDataSourceChildren<any>[]>(); // 内容数据
+  const [content, setContent] =
+    useState<ProHelpDataSourceChildren<unknown>[]>(); // 内容数据
 
   useEffect(() => {
     if (!item.key) return; // 如果没有key则返回

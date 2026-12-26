@@ -32,3 +32,21 @@ it('renders synchronously after preloading', async () => {
   expect(screen.getByText('preloaded')).toBeTruthy();
   expect(document.querySelector('[data-pro-field-loading]')).toBeNull();
 });
+
+it('preloads default and named fields from a Node CommonJS namespace', async () => {
+  const Label = ({ text }: { text: string }) => <span>{text}</span>;
+  const exports = { __esModule: true, default: Label, Named: Label };
+  // Simulate Node's dynamic import of the compiled CommonJS entry.
+  const load = async () => ({ default: exports }) as unknown as typeof exports;
+  const DefaultField = loadableField(load, (module) => module.default);
+  const NamedField = loadableField(load, (module) => module.Named);
+  await Promise.all([DefaultField.preload(), NamedField.preload()]);
+  render(
+    <>
+      <DefaultField text="default field" />
+      <NamedField text="named field" />
+    </>,
+  );
+  expect(screen.getByText('default field')).toBeTruthy();
+  expect(screen.getByText('named field')).toBeTruthy();
+});

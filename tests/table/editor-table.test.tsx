@@ -282,10 +282,10 @@ describe('EditorProTable', () => {
     await waitForWaitTime(100);
 
     try {
-      //@ts-ignore
+      // @ts-expect-error Exercise the runtime guard for a missing record.
       actionRef.current?.addEditRecord(undefined);
     } catch (error) {
-      expect((error as any).message).toEqual(
+      expect((error as Error).message).toEqual(
         '请设置 recordCreatorProps.record 并返回一个唯一的key',
       );
     }
@@ -773,16 +773,14 @@ describe('EditorProTable', () => {
       //@ts-expect-error
       editorRef.current?.getRowData?.();
     } catch (error) {
-      // @ts-ignore
-      expect(error.message).toBe('rowIndex is required');
+      expect(error).toMatchObject({ message: 'rowIndex is required' });
     }
 
     try {
       //@ts-expect-error
       editorRef.current?.setRowData?.(undefined, { title: 'test-title' });
     } catch (error) {
-      // @ts-ignore
-      expect(error.message).toBe('rowIndex is required');
+      expect(error).toMatchObject({ message: 'rowIndex is required' });
     }
 
     wrapper.unmount();
@@ -925,8 +923,7 @@ describe('EditorProTable', () => {
     await act(() => vi.runOnlyPendingTimers());
 
     const formRows = formRef.current?.getFieldValue('table') as
-      | DataSourceType[]
-      | undefined;
+      DataSourceType[] | undefined;
     expect(formRows).toHaveLength(defaultData.length + 1);
     expect(formRows?.find((row) => row.id === 'new-record')?.title).toBe(
       'new title',
@@ -1273,7 +1270,7 @@ describe('EditorProTable', () => {
           editable={{
             type: 'multiple',
             onValuesChange: (values) => {
-              valuesChangeFn(values.title);
+              valuesChangeFn(values?.title);
             },
           }}
         />
@@ -1827,8 +1824,6 @@ describe('EditorProTable', () => {
       { timeout: 2000 },
     );
 
-    const initialRowCount = defaultData.length;
-
     // 查找删除按钮
     const allElements = wrapper.container.querySelectorAll('a, button');
     const deleteBtn = Array.from(allElements).find((btn) =>
@@ -2042,8 +2037,6 @@ describe('EditorProTable', () => {
       />,
     );
     await waitForWaitTime(100);
-
-    const originalTitle = defaultData[0]?.title;
 
     // 修改数据
     act(() => {
@@ -2840,9 +2833,8 @@ describe('EditorProTable', () => {
   });
 
   it('📝 editableFormRef validates a single row by rowKey', async () => {
-    const editableFormRef = React.createRef<
-      EditableFormInstance<DataSourceType>
-    >();
+    const editableFormRef =
+      React.createRef<EditableFormInstance<DataSourceType>>();
     const requiredColumns: ProColumns<DataSourceType>[] = [
       {
         title: '标题',
@@ -2921,7 +2913,7 @@ describe('EditorProTable', () => {
     const popupContainer = document.createElement('div');
     document.body.appendChild(popupContainer);
     const getPopupContainer = vi.fn(() => popupContainer);
-    const wrapper = render(
+    render(
       <EditableProTable<DataSourceType>
         editableFormRef={editableFormRef}
         recordCreatorProps={false}
@@ -2953,9 +2945,8 @@ describe('EditorProTable', () => {
   });
 
   it('🐛 #9553 validates editable rows outside the virtual viewport', async () => {
-    const editableFormRef = React.createRef<
-      EditableFormInstance<DataSourceType>
-    >();
+    const editableFormRef =
+      React.createRef<EditableFormInstance<DataSourceType>>();
     const rows = Array.from({ length: 100 }, (_, index) => ({
       id: index + 1,
       title: index === 99 ? '' : `row-${index + 1}`,
@@ -2989,17 +2980,16 @@ describe('EditorProTable', () => {
 
     await waitFor(() => expect(editableFormRef.current).toBeTruthy());
     expect(
-      wrapper.container.querySelectorAll(
-        '.ant-table-tbody tr[data-row-key]',
-      ).length,
+      wrapper.container.querySelectorAll('.ant-table-tbody tr[data-row-key]')
+        .length,
     ).toBeLessThan(rows.length);
-    await expect(editableFormRef.current!.validateFields()).rejects.toMatchObject(
-      {
-        errorFields: expect.arrayContaining([
-          expect.objectContaining({ name: ['table', '99', 'title'] }),
-        ]),
-      },
-    );
+    await expect(
+      editableFormRef.current!.validateFields(),
+    ).rejects.toMatchObject({
+      errorFields: expect.arrayContaining([
+        expect.objectContaining({ name: ['table', '99', 'title'] }),
+      ]),
+    });
   });
 
   it('🐛 #9264 #9271 #9612 editing one named row does not rerender every editor', async () => {
@@ -3177,9 +3167,8 @@ describe('EditorProTable', () => {
   });
 
   it('keeps validation status with a custom formItemRender (#5942, #8348)', async () => {
-    const editableFormRef = React.createRef<
-      EditableFormInstance<DataSourceType>
-    >();
+    const editableFormRef =
+      React.createRef<EditableFormInstance<DataSourceType>>();
     const wrapper = render(
       <ProForm initialValues={{ table: [{ id: 1, title: '' }] }}>
         <EditableProTable<DataSourceType>

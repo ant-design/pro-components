@@ -4,7 +4,7 @@ import React, { useContext } from 'react';
 import { useIntl } from '../../../provider';
 import { TableContext } from '../../Store/Provide';
 
-export type DensitySize = 'middle' | 'small' | 'large' | undefined;
+export type DensitySize = 'middle' | 'medium' | 'small' | 'large' | undefined;
 
 const DensityIcon = React.forwardRef<
   HTMLSpanElement,

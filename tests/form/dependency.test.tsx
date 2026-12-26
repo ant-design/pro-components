@@ -25,7 +25,7 @@ describe('ProForm Dependency component', () => {
           <ProFormText name="name" label="姓名" />
           <ProFormDependency name={['name']} shouldUpdate={shouldUpdate}>
             {({ name }) => {
-              return <div id="show">{name || 'first'}</div>;
+              return <div id="show">{(name as string) || 'first'}</div>;
             }}
           </ProFormDependency>
         </ProForm>
@@ -82,14 +82,14 @@ describe('ProForm Dependency component', () => {
         <ProFormDependency
           name={['name']}
           shouldUpdate={(prevValues, nextValues) => {
-            if (nextValues.name === 'update') {
+            if ((nextValues as { name?: string }).name === 'update') {
               return true;
             }
             return false;
           }}
         >
           {({ name }) => {
-            return <div id="show">{name || 'first'}</div>;
+            return <div id="show">{(name as string) || 'first'}</div>;
           }}
         </ProFormDependency>
       </ProForm>,
@@ -146,7 +146,7 @@ describe('ProForm Dependency component', () => {
           <ProFormDependency name={['name', 'nickName']}>
             {({ name, nickName }) => {
               dependencyFn(name + ' ' + nickName);
-              return <div id="show">{name || 'first'}</div>;
+              return <div id="show">{(name as string) || 'first'}</div>;
             }}
           </ProFormDependency>
         </ProForm>

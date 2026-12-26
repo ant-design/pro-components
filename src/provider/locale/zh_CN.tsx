@@ -16,6 +16,16 @@ const zhCN = {
       confirm: '确认',
       itemUnit: '项',
     },
+    compactFilter: {
+      placeholder: '点击此处添加筛选条件',
+      add: '添加筛选',
+      expandAll: '查看全部',
+      noMore: '没有更多筛选条件了',
+      confirm: '确定',
+      cancel: '取消',
+      selectAll: '全选',
+      clear: '清除',
+    },
   },
   field: {
     colorPicker: {
@@ -92,8 +102,8 @@ const zhCN = {
 
 /** 所有 locale 共享的基准类型，由 zh-CN 推断得出。 */
 export type ProLocale = {
-  -readonly [K in keyof typeof zhCN]: typeof zhCN[K] extends Record<string, any>
-    ? { -readonly [P in keyof typeof zhCN[K]]: any }
+  -readonly [K in keyof typeof zhCN]: (typeof zhCN)[K] extends object
+    ? { -readonly [P in keyof (typeof zhCN)[K]]: unknown }
     : string;
 };
 

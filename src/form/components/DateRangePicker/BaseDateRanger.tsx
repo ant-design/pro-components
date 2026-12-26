@@ -1,6 +1,7 @@
 import React, { useCallback, useContext, useMemo } from 'react';
 import { FieldRangePicker } from '../../../field/FieldLoaders';
-import { ProConfigProvider } from '../../../provider';
+import { withValueTypeOverride } from '../../../field/ValueTypeToComponent';
+import { ProConfigProvider, ProProvider } from '../../../provider';
 import { dateArrayFormatter } from '../../../utils';
 import type { RangePickerProps } from '../../../utils/antdTypes';
 import FieldContext from '../../FieldContext';
@@ -9,7 +10,7 @@ import ProField from '../Field';
 
 export const BaseDateRanger: React.FC<
   ProFormFieldItemProps<RangePickerProps> & {
-    ref: any;
+    ref?: React.LegacyRef<unknown>;
     valueType:
       | 'dateQuarterRange'
       | 'dateMonthRange'
@@ -51,10 +52,9 @@ export const BaseDateRanger: React.FC<
       }
     }, [mergedFieldProps.format, valueType]);
     const renderFieldRangePicker = useCallback(
-      (text: any, props: any) => {
-        const fieldPropsFromContext =
-          (props.fieldProps as any) ?? mergedFieldProps;
-        const fieldFormat = fieldPropsFromContext?.format;
+      (text: unknown, props: { fieldProps?: Record<string, unknown> }) => {
+        const fieldPropsFromContext = props.fieldProps ?? mergedFieldProps;
+        const fieldFormat = fieldPropsFromContext?.format as string | undefined;
 
         let format: string;
         let picker:
@@ -91,20 +91,21 @@ export const BaseDateRanger: React.FC<
             {...props}
             format={format}
             picker={picker}
-            text={text}
+            text={text as React.ComponentProps<typeof FieldRangePicker>['text']}
           />
         );
       },
       [mergedFieldProps, valueType],
     );
+    const proContext = useContext(ProProvider);
     const valueTypeMap = useMemo(
-      () => ({
-        [valueType]: {
-          render: renderFieldRangePicker,
-          formItemRender: renderFieldRangePicker,
-        },
-      }),
-      [valueType, renderFieldRangePicker],
+      () =>
+        withValueTypeOverride(
+          proContext.valueTypeMap,
+          valueType,
+          renderFieldRangePicker,
+        ),
+      [proContext.valueTypeMap, valueType, renderFieldRangePicker],
     );
 
     return (
@@ -120,7 +121,7 @@ export const BaseDateRanger: React.FC<
             valueType,
             customLightMode: true,
             lightFilterLabelFormatter: (value) =>
-              dateArrayFormatter(value, lightFilterFormat),
+              dateArrayFormatter(value as unknown[], lightFilterFormat),
           }}
           {...rest}
           ref={ref}

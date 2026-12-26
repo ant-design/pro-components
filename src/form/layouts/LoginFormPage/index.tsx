@@ -71,9 +71,9 @@ export type LoginFormPageProps<T> = {
   otherStyle?: React.CSSProperties;
 } & Omit<ProFormProps<T>, 'title'>;
 
-export function LoginFormPage<T = Record<string, any>>(
+export function LoginFormPage<T = Record<string, unknown>>(
   props: Partial<LoginFormPageProps<T>>,
-) {
+): React.JSX.Element {
   const {
     logo,
     message,
@@ -119,7 +119,6 @@ export function LoginFormPage<T = Record<string, any>>(
   const { wrapSSR, hashId } = useStyle(baseClassName);
 
   const getCls = (className: string) => `${baseClassName}-${className}`;
-
 
   return wrapSSR(
     <div
@@ -175,18 +174,13 @@ export function LoginFormPage<T = Record<string, any>>(
               )}
               {activityConfig.subTitle && (
                 <div
-                  className={clsx(
-                    getCls('notice-activity-subTitle'),
-                    hashId,
-                  )}
+                  className={clsx(getCls('notice-activity-subTitle'), hashId)}
                 >
                   {activityConfig.subTitle}
                 </div>
               )}
               {activityConfig.action && (
-                <div
-                  className={clsx(getCls('notice-activity-action'), hashId)}
-                >
+                <div className={clsx(getCls('notice-activity-action'), hashId)}>
                   {activityConfig.action}
                 </div>
               )}

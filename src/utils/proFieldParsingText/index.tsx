@@ -1,6 +1,7 @@
-﻿import { Badge, Space } from 'antd';
+import { Badge, Space } from 'antd';
 import type { CSSProperties, ReactNode } from 'react';
 import React from 'react';
+import { ProFieldBadgeColor } from '../components/ProFieldBadgeColor';
 import type {
   ProSchemaValueEnumMap,
   ProSchemaValueEnumObj,
@@ -11,12 +12,12 @@ import type {
  *
  * @param obj
  */
-function getType(obj: any) {
-  // @ts-ignore
-  const type = Object.prototype.toString
-    .call(obj)
-    .match(/^\[object (.*)]$/)[1]
-    .toLowerCase();
+function getType(obj: unknown) {
+  const type =
+    Object.prototype.toString
+      .call(obj)
+      .match(/^\[object (.*)]$/)?.[1]
+      ?.toLowerCase() ?? typeof obj;
   if (type === 'string' && typeof obj === 'object') return 'object'; // Let "new String('')" return 'object'
   if (obj === null) return 'null'; // PhantomJS has type "DOMWindow" for null
   if (obj === undefined) return 'undefined'; // PhantomJS has type "DOMWindow" for undefined
@@ -29,10 +30,7 @@ type StatusProps = {
   children?: React.ReactNode;
 };
 
-export const ProFieldBadgeColor: React.FC<StatusProps & { color: string }> = ({
-  color,
-  children,
-}) => <Badge color={color} text={children} />;
+export { ProFieldBadgeColor };
 
 export const objectToMap = (
   value: ProSchemaValueEnumMap | ProSchemaValueEnumObj | undefined,
@@ -67,18 +65,6 @@ const TableStatus: {
   warning: ({ children }) => <Badge status="warning" text={children} />,
 };
 
-type ProFieldStatusType =
-  | 'success'
-  | 'warning'
-  | 'error'
-  | 'default'
-  | 'processing'
-  | 'Success'
-  | 'Error'
-  | 'Processing'
-  | 'Default'
-  | 'Warning';
-
 /**
  * 转化 text 和 valueEnum 通过 type 来添加 Status
  *
@@ -86,8 +72,17 @@ type ProFieldStatusType =
  * @param valueEnumParams
  * @param key
  */
-type LabelInValueItem = { label?: ReactNode; title?: ReactNode; value?: unknown };
-type ProFieldTextValue = string | number | LabelInValueItem | (string | number | LabelInValueItem)[];
+type LabelInValueItem = {
+  label?: ReactNode;
+  title?: ReactNode;
+  value?: unknown;
+};
+type ProFieldTextValue =
+  | string
+  | number
+  | React.ReactElement
+  | LabelInValueItem
+  | (string | number | React.ReactElement | LabelInValueItem)[];
 
 export const proFieldParsingText = (
   text: ProFieldTextValue,
@@ -108,7 +103,8 @@ export const proFieldParsingText = (
     if (React.isValidElement(text)) {
       return text;
     }
-    return (text.label ?? text.title ?? '') as React.ReactNode;
+    const item: LabelInValueItem = text as LabelInValueItem;
+    return item.label ?? item.title ?? '';
   }
 
   const valueEnum = objectToMap(valueEnumParams);
@@ -117,19 +113,19 @@ export const proFieldParsingText = (
     return text;
   }
 
-  const domText = (valueEnum.get(text) || valueEnum.get(`${text}`)) as {
-    text: ReactNode;
-    status: ProFieldStatusType;
-    color?: string;
-  };
-
-  if (!domText) {
+  const domText = valueEnum.get(text) ?? valueEnum.get(String(text));
+  if (domText == null) {
     return <React.Fragment key={key}>{text}</React.Fragment>;
+  }
+  if (typeof domText !== 'object' || !('text' in domText)) {
+    return <React.Fragment key={key}>{domText}</React.Fragment>;
   }
 
   const { status, color } = domText;
-
-  const Status = TableStatus[status || 'Init'];
+  const Status =
+    status && Object.prototype.hasOwnProperty.call(TableStatus, status)
+      ? TableStatus[status as keyof typeof TableStatus]
+      : undefined;
 
   // 如果类型存在优先使用类型
   if (Status) {
@@ -145,9 +141,5 @@ export const proFieldParsingText = (
     );
   }
   // 什么都没有使用 text
-  return (
-    <React.Fragment key={key}>
-      {domText.text || (domText as any as React.ReactNode)}
-    </React.Fragment>
-  );
+  return <React.Fragment key={key}>{domText.text}</React.Fragment>;
 };

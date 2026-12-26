@@ -1,5 +1,4 @@
-﻿import dayjs from 'dayjs';
-import React, { useState } from 'react';
+﻿import React, { useState } from 'react';
 import { useFieldIntl as useIntl } from '../../internal/useFieldIntl';
 import {
   isProFieldEditOrUpdateMode,
@@ -8,20 +7,36 @@ import {
 import type { ProFieldFC, ProFieldLightProps } from '../../types';
 import { FieldTimePickerEdit } from './FieldTimePickerEdit';
 import { FieldTimePickerLightEdit } from './FieldTimePickerLightEdit';
-import { FieldTimePickerRead } from './FieldTimePickerRead';
+import { FieldTimePickerRead, formatTime } from './FieldTimePickerRead';
 import { FieldTimeRangePickerEdit } from './FieldTimeRangePickerEdit';
 import { FieldTimeRangePickerLightEdit } from './FieldTimeRangePickerLightEdit';
 import { FieldTimeRangePickerRead } from './FieldTimeRangePickerRead';
+
+// Ant Design accepts multiple input formats but only one output format.
+function timeFormats(
+  input: import('antd').TimePickerProps['format'],
+  fallback: string,
+) {
+  const formats = (Array.isArray(input) ? input : [input]).filter(
+    (item): item is string => typeof item === 'string' && item.length > 0,
+  );
+  const displayFormat = formats[0] ?? fallback;
+  return {
+    displayFormat,
+    parseFormat: formats.length > 1 ? formats : displayFormat,
+  };
+}
 
 /**
  * 时间选择组件
  */
 const FieldTimePicker: ProFieldFC<
   {
-    text: string | number;
+    text: string | number | null;
     format?: string;
     variant?: 'outlined' | 'borderless' | 'filled' | 'underlined';
-  } & ProFieldLightProps
+  } & ProFieldLightProps,
+  import('antd').TimePickerProps
 > = (
   {
     text,
@@ -40,7 +55,10 @@ const FieldTimePicker: ProFieldFC<
 ) => {
   const [open, setOpen] = useState<boolean>(false);
   const intl = useIntl();
-  const finalFormat = fieldProps?.format || format;
+  const { displayFormat, parseFormat } = timeFormats(
+    fieldProps?.format,
+    format,
+  );
 
   if (isProFieldReadMode(mode)) {
     return FieldTimePickerRead(
@@ -55,7 +73,8 @@ const FieldTimePicker: ProFieldFC<
         fieldProps,
         lightLabel,
         variant,
-        finalFormat,
+        displayFormat,
+        parseFormat,
       },
       ref,
     );
@@ -70,7 +89,7 @@ const FieldTimePicker: ProFieldFC<
       formItemRender,
       fieldProps,
       variant,
-      finalFormat,
+      parseFormat,
     };
     if (light) {
       return FieldTimePickerLightEdit(
@@ -98,7 +117,8 @@ const FieldTimeRangePickerComponents: ProFieldFC<
     text: string[] | number[];
     format?: string;
     variant?: 'outlined' | 'borderless' | 'filled' | 'underlined';
-  } & ProFieldLightProps
+  } & ProFieldLightProps,
+  import('antd').TimeRangePickerProps
 > = (
   {
     text,
@@ -117,26 +137,14 @@ const FieldTimeRangePickerComponents: ProFieldFC<
 ) => {
   const intl = useIntl();
   const [open, setOpen] = useState<boolean>(false);
-  const finalFormat = fieldProps?.format || format;
-  const [startText, endText] = Array.isArray(text) ? text : [];
-  const startTextIsNumberOrMoment =
-    dayjs.isDayjs(startText) || typeof startText === 'number';
-  const endTextIsNumberOrMoment =
-    dayjs.isDayjs(endText) || typeof endText === 'number';
-
-  const parsedStartText: string = startText
-    ? dayjs(
-        startText,
-        startTextIsNumberOrMoment ? undefined : finalFormat,
-      ).format(finalFormat)
-    : '';
-  const parsedEndText: string = endText
-    ? dayjs(endText, endTextIsNumberOrMoment ? undefined : finalFormat).format(
-        finalFormat,
-      )
-    : '';
-
+  const { displayFormat, parseFormat } = timeFormats(
+    fieldProps?.format,
+    format,
+  );
   if (isProFieldReadMode(mode)) {
+    const [startText, endText] = Array.isArray(text) ? text : [];
+    const parsedStartText = formatTime(startText, parseFormat, displayFormat);
+    const parsedEndText = formatTime(endText, parseFormat, displayFormat);
     return FieldTimeRangePickerRead(
       {
         text,
@@ -165,7 +173,7 @@ const FieldTimeRangePickerComponents: ProFieldFC<
       formItemRender,
       fieldProps,
       variant,
-      finalFormat,
+      parseFormat,
     };
     if (light) {
       return FieldTimeRangePickerLightEdit(

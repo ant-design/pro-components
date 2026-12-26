@@ -10,7 +10,7 @@ import { waitForWaitTime } from '../util';
  */
 describe('select debounceTime (#9118)', () => {
   it('debounces request while typing', async () => {
-    const requestFn = vi.fn(async ({ keyWords }: any) => {
+    const requestFn = vi.fn(async ({ keyWords }: { keyWords?: string }) => {
       return [
         { label: 'test1', value: 'test1' },
         { label: 'test2', value: 'test2' },
@@ -41,9 +41,8 @@ describe('select debounceTime (#9118)', () => {
     await waitForWaitTime(100);
 
     // antd 6 中搜索输入框是 .ant-select-input
-    const searchInput = container.querySelector<HTMLInputElement>(
-      '.ant-select-input',
-    );
+    const searchInput =
+      container.querySelector<HTMLInputElement>('.ant-select-input');
     expect(searchInput).toBeTruthy();
 
     fireEvent.change(searchInput!, { target: { value: 't' } });

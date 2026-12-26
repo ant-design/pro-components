@@ -1,6 +1,7 @@
 import React, { useCallback, useContext, useMemo } from 'react';
 import { FieldDatePicker } from '../../../field/FieldLoaders';
-import { ProConfigProvider } from '../../../provider';
+import { withValueTypeOverride } from '../../../field/ValueTypeToComponent';
+import { ProConfigProvider, ProProvider } from '../../../provider';
 import FieldContext from '../../FieldContext';
 import type { ProFormFieldItemProps } from '../../typing';
 import ProFormField from '../Field';
@@ -11,8 +12,8 @@ import ProFormField from '../Field';
  * @param
  */
 export const BaseDatePicker: React.FC<
-  ProFormFieldItemProps<any> & {
-    ref: any;
+  ProFormFieldItemProps & {
+    ref?: React.LegacyRef<unknown>;
     valueType:
       | 'date'
       | 'dateTime'
@@ -36,20 +37,13 @@ export const BaseDatePicker: React.FC<
       return nextFieldProps;
     }, [fieldProps, valueType]);
     const renderFieldDatePicker = useCallback(
-      (text: any, props: any) => {
-        const fieldPropsFromContext =
-          (props.fieldProps as any) ?? mergedFieldProps;
-        const fieldFormat = fieldPropsFromContext?.format;
+      (text: unknown, props: { fieldProps?: Record<string, unknown> }) => {
+        const fieldPropsFromContext = props.fieldProps ?? mergedFieldProps;
+        const fieldFormat = fieldPropsFromContext?.format as string | undefined;
 
         let format: string;
         let picker:
-          | 'time'
-          | 'date'
-          | 'week'
-          | 'month'
-          | 'quarter'
-          | 'year'
-          | undefined;
+          'time' | 'date' | 'week' | 'month' | 'quarter' | 'year' | undefined;
 
         switch (valueType) {
           case 'dateTime':
@@ -82,20 +76,21 @@ export const BaseDatePicker: React.FC<
             {...props}
             format={format}
             picker={picker}
-            text={text}
+            text={text as React.ComponentProps<typeof FieldDatePicker>['text']}
           />
         );
       },
       [mergedFieldProps, valueType],
     );
+    const proContext = useContext(ProProvider);
     const valueTypeMap = useMemo(
-      () => ({
-        [valueType]: {
-          render: renderFieldDatePicker,
-          formItemRender: renderFieldDatePicker,
-        },
-      }),
-      [valueType, renderFieldDatePicker],
+      () =>
+        withValueTypeOverride(
+          proContext.valueTypeMap,
+          valueType,
+          renderFieldDatePicker,
+        ),
+      [proContext.valueTypeMap, valueType, renderFieldDatePicker],
     );
 
     return (

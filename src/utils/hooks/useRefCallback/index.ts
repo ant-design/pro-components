@@ -28,8 +28,8 @@ export function useRefCallback<T>(
 
     return new Proxy(defaultValue, {
       set(target, prop, newValue: T) {
-        if (!Object.is((target as any)[prop], newValue)) {
-          (target as any)[prop] = newValue;
+        if (!Object.is(Reflect.get(target, prop), newValue)) {
+          Reflect.set(target, prop, newValue);
           callback(ref);
         }
 

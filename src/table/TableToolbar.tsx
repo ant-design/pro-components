@@ -5,25 +5,25 @@ import type { ActionType } from '.';
 import Toolbar from './components/ToolBar';
 import type { ProTableProps } from './typing';
 
-export type TableToolbarProps<T extends Record<string, any>> = {
-  toolBarRender: ProTableProps<T, any, any>['toolBarRender'];
-  headerTitle: ProTableProps<T, any, any>['headerTitle'];
+export type TableToolbarProps<T extends object> = {
+  toolBarRender: ProTableProps<T, unknown, unknown>['toolBarRender'];
+  headerTitle: ProTableProps<T, unknown, unknown>['headerTitle'];
   hideToolbar: boolean;
   selectedRows: T[];
   selectedRowKeys: (string | number | Key)[] | undefined;
   tableColumn: (TableColumnType<T> & { index?: number })[];
-  tooltip: ProTableProps<T, any, any>['tooltip'];
-  toolbar: ProTableProps<T, any, any>['toolbar'];
-  isLightFilter: boolean;
+  tooltip: ProTableProps<T, unknown, unknown>['tooltip'];
+  toolbar: ProTableProps<T, unknown, unknown>['toolbar'];
+  isInlineFilter: boolean;
   searchNode: React.ReactNode;
-  options: ProTableProps<T, any, any>['options'];
-  optionsRender: ProTableProps<T, any, any>['optionsRender'];
+  options: ProTableProps<T, unknown, unknown>['options'];
+  optionsRender: ProTableProps<T, unknown, unknown>['optionsRender'];
   actionRef: React.MutableRefObject<ActionType | undefined>;
-  setFormSearch: (value: Record<string, any> | undefined) => void;
-  formSearch: Record<string, any> | undefined;
+  setFormSearch: (value: Record<string, unknown> | undefined) => void;
+  formSearch: Record<string, unknown> | undefined;
 };
 
-export function TableToolbar<T extends Record<string, any>>(
+export function TableToolbar<T extends object>(
   props: TableToolbarProps<T>,
 ): React.ReactNode {
   const {
@@ -35,7 +35,7 @@ export function TableToolbar<T extends Record<string, any>>(
     tableColumn,
     tooltip,
     toolbar,
-    isLightFilter,
+    isInlineFilter,
     searchNode,
     options,
     optionsRender,
@@ -62,7 +62,7 @@ export function TableToolbar<T extends Record<string, any>>(
           ...newValues,
         });
       }}
-      searchNode={isLightFilter ? searchNode : null}
+      searchNode={isInlineFilter ? searchNode : null}
       options={options}
       optionsRender={optionsRender}
       actionRef={actionRef}

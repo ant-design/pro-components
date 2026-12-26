@@ -13,6 +13,7 @@ import {
 } from 'react';
 import { ProConfigContext as ProProvider } from '../context';
 import type { ProAliasToken } from '../typing/aliasToken';
+import { mergeComponentTokens } from '../utils/merge';
 import { useAntdCssVar } from './useAntdCssVar';
 export type { ProAliasToken } from '../typing/aliasToken';
 
@@ -48,10 +49,9 @@ export const lighten = (baseColor: string, brightness: number) => {
 export type GenerateStyle<
   ComponentToken extends object = GlobalToken,
   ReturnType = CSSInterpolation,
-> = (token: ComponentToken, ...rest: any[]) => ReturnType;
+> = (token: ComponentToken, ...rest: unknown[]) => ReturnType;
 
-// 为了兼容 antd 类型，这里使用 any
-export const proTheme = antdTheme as any;
+export const proTheme = antdTheme;
 
 export type UseStyleResult = {
   wrapSSR: (node: React.ReactElement) => React.ReactElement;
@@ -135,14 +135,15 @@ function useMonotonicVersion(key: string): number {
 export function useStyle(
   componentName: string,
   styleFn: (token: ProAliasToken) => CSSInterpolation,
-) {
+): UseStyleResult {
   const {
     token: contextToken,
     styleToken: contextStyleToken,
     hashed,
   } = useContext(ProProvider);
 
-  const { token: antdToken, hashId, theme } = antdTheme.useToken();
+  const tokenContext = antdTheme.useToken();
+  const { hashId, theme } = tokenContext;
 
   const {
     getPrefixCls,
@@ -154,27 +155,22 @@ export function useStyle(
   // Changing this flag later requires remounting the styled subtree.
   const zeroRuntime = useMemo(() => !!antdThemeConfig?.zeroRuntime, []);
 
-  // #8929: 透传 antd 组件级 token（theme.components.*）进 pro token。
-  // antd 的 theme.useToken() 只返回全局 token，Pro 组件（如 ProCard 标题
-  // 消费 components.Card.headerFontSize）需要在这里补齐组件 token 才能生效。
   const componentTokens = antdThemeConfig?.components;
-  const cssVarStyle = useAntdCssVar(antdToken);
+  const cssVarStyle = useAntdCssVar(tokenContext);
+  // Standalone Pro roots need the same variable scope as antd components.
+  const rootClassName = [hashed && hashId, cssVarStyle.scope]
+    .filter(Boolean)
+    .join(' ');
   const token = useMemo(() => {
     const resolvedToken = {
       ...(contextStyleToken ??
         (contextToken.layout ? contextToken : cssVarStyle.token)),
     } as ProAliasToken;
-    const mergedComponentTokens: Record<string, unknown> = {};
-    if (componentTokens) {
-      Object.values(componentTokens).forEach((componentToken) => {
-        if (componentToken && typeof componentToken === 'object') {
-          Object.assign(mergedComponentTokens, componentToken);
-        }
-      });
-    }
     return {
       ...resolvedToken,
-      ...mergedComponentTokens,
+      components: componentTokens
+        ? mergeComponentTokens(resolvedToken.components, componentTokens)
+        : resolvedToken.components,
       proComponentsCls:
         resolvedToken.proComponentsCls ?? `.${getPrefixCls('pro')}`,
       antCls: `.${getPrefixCls()}`,
@@ -183,7 +179,6 @@ export function useStyle(
   }, [
     contextToken,
     contextStyleToken,
-    antdToken,
     cssVarStyle.token,
     componentTokens,
     getPrefixCls,
@@ -208,9 +203,7 @@ export function useStyle(
   // 避免回到历史 key 时触发 antd cssinjs 的样式顺序错乱。
   const styleKey = zeroRuntime
     ? ''
-    : [hashId, (theme as any).id, token.themeId, proTokenKey]
-        .filter(Boolean)
-        .join('-');
+    : [hashId, theme.id, token.themeId, proTokenKey].filter(Boolean).join('-');
 
   const styleVersion = useMonotonicVersion(styleKey);
 
@@ -224,7 +217,7 @@ export function useStyle(
   if (zeroRuntime) {
     return {
       wrapSSR: (node: React.ReactElement) => node,
-      hashId: hashed ? hashId : '',
+      hashId: rootClassName,
     };
   }
 
@@ -232,14 +225,14 @@ export function useStyle(
   // eslint-disable-next-line react-hooks/rules-of-hooks
   useStyleRegister(
     {
-      theme: theme as any,
+      theme,
       token: finalToken,
-      path: stylePath,
+      path: stylePath.map(String),
       nonce: csp?.nonce,
       layer: {
         name: 'antd-pro',
       },
-    } as any,
+    },
     () => styleFn(finalToken as ProAliasToken),
   );
 
@@ -281,6 +274,6 @@ export function useStyle(
      * 下个大版本会从返回值中移除。新代码直接 `return <div className={hashId}>...</div>` 即可。
      */
     wrapSSR: (node: React.ReactElement) => node,
-    hashId: hashed ? hashId : '',
+    hashId: rootClassName,
   };
 }

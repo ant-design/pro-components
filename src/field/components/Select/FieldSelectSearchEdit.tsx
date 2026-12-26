@@ -1,18 +1,12 @@
-import type { GetRef, SelectProps } from 'antd';
+import type { RequestOptionsType } from '../../../utils/typing';
+import type { GetRef } from 'antd';
 import { Select, Spin } from 'antd';
 import React, { useMemo } from 'react';
 import type { IntlType } from '../../../provider';
-import type { RequestOptionsType } from '../../../utils';
-import type { ProFieldFC } from '../../types';
 import SearchSelect from './SearchSelect';
-import type { FieldSelectProps } from './types';
+import type { IndexedOption, SelectFieldProps } from './types';
 
-export type FieldSelectFullProps = FieldSelectProps &
-  Pick<SelectProps, 'fieldNames' | 'style' | 'className'>;
-
-export type FieldSelectSearchEditProps = Parameters<
-  ProFieldFC<FieldSelectFullProps>
->[0] & {
+export type FieldSelectSearchEditProps = SelectFieldProps & {
   intl: IntlType;
   loading: boolean;
   options: RequestOptionsType[];
@@ -49,7 +43,7 @@ export function FieldSelectSearchEdit(props: FieldSelectSearchEditProps) {
 
     const valueKey = fieldProps?.fieldNames?.value ?? 'value';
     const childrenKey = fieldProps?.fieldNames?.options ?? 'options';
-    const normalize = (items: RequestOptionsType[]): RequestOptionsType[] => {
+    const normalize = (items: IndexedOption[]): IndexedOption[] => {
       const numericValues = new Set(
         items
           .map((item) => item[valueKey])
@@ -98,7 +92,7 @@ export function FieldSelectSearchEdit(props: FieldSelectSearchEditProps) {
       hasRemoteRequest={Boolean(rest.request)}
       placeholder={intl.getMessage('tableForm.selectPlaceholder', '请选择')}
       label={label}
-      {...fieldProps}
+      {...(fieldProps as Partial<React.ComponentProps<typeof SearchSelect>>)}
       fetchDataOnSearch={fieldProps?.fetchDataOnSearch ?? fetchDataOnSearch}
       options={normalizedOptions}
     />

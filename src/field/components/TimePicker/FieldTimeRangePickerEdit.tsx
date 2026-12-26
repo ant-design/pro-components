@@ -5,13 +5,16 @@ import { parseValueToDay } from '../../../utils/parseValueToMoment';
 import type { ProFieldFC } from '../../types';
 
 type Props = Parameters<
-  ProFieldFC<{
-    text: string[] | number[];
-    format?: string;
-    variant?: 'outlined' | 'borderless' | 'filled' | 'underlined';
-  }>
+  ProFieldFC<
+    {
+      text: string[] | number[];
+      format?: string;
+      variant?: 'outlined' | 'borderless' | 'filled' | 'underlined';
+    },
+    import('antd').TimeRangePickerProps
+  >
 >[0] & {
-  finalFormat: string;
+  parseFormat: string | string[];
   format: string;
 };
 
@@ -26,17 +29,21 @@ export function FieldTimeRangePickerEdit(
     formItemRender,
     fieldProps,
     variant,
-    finalFormat,
+    parseFormat,
   } = props;
 
-  const dayValue = parseValueToDay(
-    fieldProps.value,
-    finalFormat,
-  ) as dayjs.Dayjs[];
+  const dayValue = parseValueToDay(fieldProps?.value, parseFormat) as [
+    dayjs.Dayjs,
+    dayjs.Dayjs,
+  ];
 
   const dom = (
     <TimePicker.RangePicker
-      ref={ref as React.Ref<any>}
+      ref={
+        ref as React.Ref<
+          React.ComponentRef<typeof import('antd').TimePicker.RangePicker>
+        >
+      }
       format={format}
       {...fieldProps}
       variant={variant ?? fieldProps?.variant}
@@ -45,7 +52,7 @@ export function FieldTimeRangePickerEdit(
   );
 
   if (formItemRender) {
-    return formItemRender(text, { mode, ...fieldProps }, dom);
+    return formItemRender(text, { ...fieldProps, mode }, dom);
   }
   return dom;
 }

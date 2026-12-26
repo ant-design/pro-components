@@ -18,7 +18,8 @@ import { describe, expect, it } from 'vitest';
  */
 describe('form.getFieldInstance', () => {
   it('ProFormText 能获取到实例，且实例可 focus', async () => {
-    const formRef = React.createRef<any>();
+    const formRef =
+      React.createRef<import('@ant-design/pro-components').ProFormInstance>();
     const Demo = () => {
       const [form] = Form.useForm();
       React.useImperativeHandle(formRef, () => form);
@@ -30,13 +31,14 @@ describe('form.getFieldInstance', () => {
     };
     render(<Demo />);
 
-    const instance = formRef.current.getFieldInstance(['username']);
+    const instance = formRef.current!.getFieldInstance(['username']);
     expect(instance).not.toBeUndefined();
     expect(typeof instance?.focus).toBe('function');
   });
 
   it('ProFormText.Password 能获取到实例', async () => {
-    const formRef = React.createRef<any>();
+    const formRef =
+      React.createRef<import('@ant-design/pro-components').ProFormInstance>();
     const Demo = () => {
       const [form] = Form.useForm();
       React.useImperativeHandle(formRef, () => form);
@@ -50,13 +52,14 @@ describe('form.getFieldInstance', () => {
 
     await waitFor(() => {
       expect(
-        formRef.current.getFieldInstance(['password']),
+        formRef.current!.getFieldInstance(['password']),
       ).not.toBeUndefined();
     });
   });
 
   it('ProFormTextArea 能获取到实例', async () => {
-    const formRef = React.createRef<any>();
+    const formRef =
+      React.createRef<import('@ant-design/pro-components').ProFormInstance>();
     const Demo = () => {
       const [form] = Form.useForm();
       React.useImperativeHandle(formRef, () => form);
@@ -69,14 +72,13 @@ describe('form.getFieldInstance', () => {
     render(<Demo />);
 
     await waitFor(() => {
-      expect(
-        formRef.current.getFieldInstance(['intro']),
-      ).not.toBeUndefined();
+      expect(formRef.current!.getFieldInstance(['intro'])).not.toBeUndefined();
     });
   });
 
   it('ProFormDigit 能获取到实例', async () => {
-    const formRef = React.createRef<any>();
+    const formRef =
+      React.createRef<import('@ant-design/pro-components').ProFormInstance>();
     const Demo = () => {
       const [form] = Form.useForm();
       React.useImperativeHandle(formRef, () => form);
@@ -89,14 +91,13 @@ describe('form.getFieldInstance', () => {
     render(<Demo />);
 
     await waitFor(() => {
-      expect(
-        formRef.current.getFieldInstance(['age']),
-      ).not.toBeUndefined();
+      expect(formRef.current!.getFieldInstance(['age'])).not.toBeUndefined();
     });
   });
 
   it('数组 name 路径能获取到实例', async () => {
-    const formRef = React.createRef<any>();
+    const formRef =
+      React.createRef<import('@ant-design/pro-components').ProFormInstance>();
     const Demo = () => {
       const [form] = Form.useForm();
       React.useImperativeHandle(formRef, () => form);
@@ -110,13 +111,14 @@ describe('form.getFieldInstance', () => {
 
     await waitFor(() => {
       expect(
-        formRef.current.getFieldInstance(['user', 'name']),
+        formRef.current!.getFieldInstance(['user', 'name']),
       ).not.toBeUndefined();
     });
   });
 
   it('原生 Form.Item + Input 与 ProFormText 行为一致', async () => {
-    const formRef = React.createRef<any>();
+    const formRef =
+      React.createRef<import('@ant-design/pro-components').ProFormInstance>();
     const Demo = () => {
       const [form] = Form.useForm();
       React.useImperativeHandle(formRef, () => form);
@@ -132,14 +134,18 @@ describe('form.getFieldInstance', () => {
     render(<Demo />);
 
     await waitFor(() => {
-      expect(formRef.current.getFieldInstance(['pro'])).not.toBeUndefined();
-      expect(formRef.current.getFieldInstance(['raw'])).not.toBeUndefined();
+      expect(formRef.current!.getFieldInstance(['pro'])).not.toBeUndefined();
+      expect(formRef.current!.getFieldInstance(['raw'])).not.toBeUndefined();
     });
   });
 
   it('getFieldInstance 与用户传入的 fieldRef 可同时生效（不互相破坏）', async () => {
-    const formRef = React.createRef<any>();
-    const fieldRef = React.createRef<any>();
+    const formRef =
+      React.createRef<import('@ant-design/pro-components').ProFormInstance>();
+    const fieldRef =
+      React.createRef<
+        import('../../src/form/components/Captcha/typing').CaptFieldRef
+      >();
     const Demo = () => {
       const [form] = Form.useForm();
       React.useImperativeHandle(formRef, () => form);
@@ -154,13 +160,14 @@ describe('form.getFieldInstance', () => {
     await waitFor(() => {
       expect(fieldRef.current).not.toBeNull();
     });
-    const instance = formRef.current.getFieldInstance(['username']);
+    const instance = formRef.current!.getFieldInstance(['username']);
     expect(instance).not.toBeUndefined();
     expect(typeof fieldRef.current?.focus).toBe('function');
   });
 
   it('dependencies 场景下仍能获取到实例', async () => {
-    const formRef = React.createRef<any>();
+    const formRef =
+      React.createRef<import('@ant-design/pro-components').ProFormInstance>();
     const Demo = () => {
       const [form] = Form.useForm();
       React.useImperativeHandle(formRef, () => form);
@@ -174,7 +181,7 @@ describe('form.getFieldInstance', () => {
     render(<Demo />);
 
     await waitFor(() => {
-      expect(formRef.current.getFieldInstance(['dep'])).not.toBeUndefined();
+      expect(formRef.current!.getFieldInstance(['dep'])).not.toBeUndefined();
     });
   });
 });

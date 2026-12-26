@@ -1,5 +1,5 @@
 import dayjs from 'dayjs';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { transformKeySubmitValue } from '../../src/utils/transformKeySubmitValue';
 
 describe('transformKeySubmitValue', () => {
@@ -81,8 +81,8 @@ describe('transformKeySubmitValue', () => {
       age: null,
     };
     const transforms = {
-      name: (value: any) => ({ displayName: value }),
-      age: (value: any) => ({ userAge: value }),
+      name: (value: unknown) => ({ displayName: value }),
+      age: (value: unknown) => ({ userAge: value }),
     };
     expect(transformKeySubmitValue(values, transforms)).toEqual({
       displayName: undefined,
@@ -227,7 +227,7 @@ describe('transformKeySubmitValue', () => {
       name: 'John',
       age: 30,
     };
-    const transforms: Record<string, any> = {
+    const transforms = {
       name: (value: string) => ({ displayName: value }),
       age: undefined,
       email: null,
@@ -243,9 +243,7 @@ describe('transformKeySubmitValue', () => {
     const transforms = {
       name: (value: string) => ({ displayName: value }),
     };
-    expect(transformKeySubmitValue(values as any, transforms)).toBe(
-      'string value',
-    );
+    expect(transformKeySubmitValue(values, transforms)).toBe('string value');
   });
 
   it('handles null values', () => {
@@ -253,7 +251,7 @@ describe('transformKeySubmitValue', () => {
     const transforms = {
       name: (value: string) => ({ displayName: value }),
     };
-    expect(transformKeySubmitValue(values as any, transforms)).toBe(null);
+    expect(transformKeySubmitValue(values, transforms)).toBe(null);
   });
 
   it('handles complex nested object with multiple array levels', () => {
@@ -357,8 +355,8 @@ describe('transformKeySubmitValue', () => {
       age: 30,
     };
     const transforms = {
-      'non.existent.path': (value: any) => ({ found: value }),
-      'also.non.existent': (value: any) => ({ found: value }),
+      'non.existent.path': (value: unknown) => ({ found: value }),
+      'also.non.existent': (value: unknown) => ({ found: value }),
     };
     expect(transformKeySubmitValue(values, transforms)).toEqual({
       name: 'John',
@@ -378,7 +376,7 @@ describe('transformKeySubmitValue', () => {
         },
       },
     };
-    const transforms: Record<string, any> = {
+    const transforms = {
       // 点号路径格式
       'user.profile.name': (value: string) => ({ displayName: value }),
       'user.profile.contact.email': (value: string) => ({ userEmail: value }),
@@ -413,7 +411,7 @@ describe('transformKeySubmitValue', () => {
       },
     };
     const transforms = {
-      user: (value: any) => ({
+      user: (value: typeof values.user) => ({
         profile: {
           displayName: value.name,
           userAge: value.age,
@@ -426,11 +424,13 @@ describe('transformKeySubmitValue', () => {
     const result = transformKeySubmitValue(values, transforms);
     expect(result).toHaveProperty('profile');
     expect(result).toHaveProperty('metadata');
-    expect((result as any).profile).toEqual({
+    expect((result as Record<string, unknown>).profile).toEqual({
       displayName: 'John',
       userAge: 30,
     });
-    expect((result as any).metadata).toHaveProperty('createdAt');
+    expect((result as Record<string, unknown>).metadata).toHaveProperty(
+      'createdAt',
+    );
   });
 
   it('handles transforms with special characters in keys', () => {
@@ -605,7 +605,11 @@ describe('transformKeySubmitValue', () => {
     const transforms = {
       user: {
         profile: {
-          name: (value: string, namePath: string[], allValues: typeof values) => {
+          name: (
+            value: string,
+            namePath: string[],
+            allValues: typeof values,
+          ) => {
             seenNamePath = namePath;
             seenRoot = allValues;
             return { displayName: value };
@@ -633,5 +637,60 @@ describe('transformKeySubmitValue', () => {
       displayName: 'John',
       handler: expect.any(Function),
     });
+  });
+
+  it('skips transforms for nil values when transformNil is false (#9802)', () => {
+    const created = vi.fn((value: string[]) => ({
+      createdFrom: value[0],
+    }));
+    const updated = vi.fn((value: string) => ({ updatedAt: value }));
+    const values = {
+      keyword: 'test',
+      created: undefined,
+      range: { updated: null },
+    };
+    const transforms = { created, 'range.updated': updated };
+
+    expect(transformKeySubmitValue(values, transforms, false, false)).toEqual({
+      keyword: 'test',
+      created: undefined,
+      range: { updated: null },
+    });
+    expect(created).not.toHaveBeenCalled();
+    expect(updated).not.toHaveBeenCalled();
+
+    // Values that are set are still transformed
+    expect(
+      transformKeySubmitValue(
+        { keyword: 'test', created: ['2026-11-01', '2026-11-02'] },
+        { created },
+        false,
+        false,
+      ),
+    ).toEqual({ keyword: 'test', createdFrom: '2026-11-01' });
+  });
+
+  it('skips transforms for nil values inside lists when transformNil is false (#9802)', () => {
+    const name = vi.fn((value: string) => value.toUpperCase());
+    const values = { users: [{ name: null, age: 1 }, { name: 'ann' }] };
+
+    expect(
+      transformKeySubmitValue(values, { users: { name } }, false, false),
+    ).toEqual({ users: [{ name: null, age: 1 }, { name: 'ANN' }] });
+    expect(name).toHaveBeenCalledTimes(1);
+    expect(name).toHaveBeenCalledWith('ann', ['users', '1', 'name'], values);
+  });
+
+  it('skips transforms for nil values inside nested objects when transformNil is false (#9802)', () => {
+    const updated = vi.fn((value: string) => value.toUpperCase());
+    const keyword = vi.fn((value: string) => value.toUpperCase());
+    const values = { range: { updated: null, keyword: 'test' } };
+
+    expect(
+      transformKeySubmitValue(values, { range: { updated, keyword } }, false, false),
+    ).toEqual({ range: { updated: null, keyword: 'TEST' } });
+    expect(updated).not.toHaveBeenCalled();
+    expect(keyword).toHaveBeenCalledTimes(1);
+    expect(keyword).toHaveBeenCalledWith('test', ['range', 'keyword'], values);
   });
 });

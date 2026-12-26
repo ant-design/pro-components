@@ -1,4 +1,3 @@
-import { LoadingOutlined } from '@ant-design/icons';
 import type { CascaderProps, GetRef } from 'antd';
 import { Cascader } from 'antd';
 import { clsx } from 'clsx';
@@ -8,7 +7,10 @@ import { FieldLabel } from '../../../utils/components/FieldLabel';
 import type { ProFieldFC } from '../../types';
 import type { GroupProps } from './types';
 
-type Props = Omit<Parameters<ProFieldFC<GroupProps>>[0], 'options'> & {
+type Props = Omit<
+  Parameters<ProFieldFC<GroupProps, import('antd').CascaderProps>>[0],
+  'options'
+> & {
   options: NonNullable<CascaderProps['options']>;
   loading: boolean;
   layoutClassName: string;
@@ -40,12 +42,15 @@ export function FieldCascaderLightEdit(props: Props) {
     <Cascader
       ref={cascaderRef}
       open={open}
-      suffixIcon={loading ? <LoadingOutlined /> : undefined}
+      loading={loading}
       placeholder={
         placeholder || intl.getMessage('tableForm.selectPlaceholder', '请选择')
       }
       allowClear={fieldProps?.allowClear !== false}
-      {...fieldProps}
+      {...(fieldProps as Omit<
+        import('antd').CascaderProps,
+        'multiple' | 'value' | 'defaultValue' | 'onChange'
+      >)}
       onOpenChange={(isOpen) => {
         fieldProps?.onOpenChange?.(isOpen);
         setOpen(isOpen);
@@ -59,12 +64,12 @@ export function FieldCascaderLightEdit(props: Props) {
     dom =
       formItemRender(
         rest.text,
-        { mode, ...fieldProps, options, loading },
+        { ...fieldProps, mode, options, loading },
         dom,
       ) ?? null;
   }
 
-  const { disabled, value } = fieldProps;
+  const { disabled, value } = fieldProps ?? {};
   const notEmpty = !!value && value?.length !== 0;
 
   const handleLabelClick = () => {

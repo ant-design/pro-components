@@ -28,7 +28,7 @@ interface CheckCardProps {
    *
    * @param event - The click event.
    */
-  onClick?: (event: MouseEventHandler<HTMLDivElement> | undefined) => void;
+  onClick?: MouseEventHandler<HTMLDivElement>;
   /**
    * Callback function for mouse enter event.
    *
@@ -103,7 +103,7 @@ interface CheckCardProps {
    *
    * @title Value
    */
-  value?: any;
+  value?: import('./Group').CheckCardValueType;
   /**
    * Whether the content is in loading state.
    *
@@ -187,10 +187,10 @@ const CheckCard: React.FC<CheckCardProps> = (props) => {
   const checkCardGroup = useContext(CheckCardGroupContext);
   const { getPrefixCls } = useContext(ConfigProvider.ConfigContext);
 
-  const handleClick = (e: any) => {
+  const handleClick = (e: React.MouseEvent<HTMLDivElement>) => {
     props?.onClick?.(e);
     const newChecked = !stateChecked;
-    checkCardGroup?.toggleOption?.({ value: props.value });
+    checkCardGroup?.toggleOption?.({ value: props.value! });
     setStateChecked?.(newChecked);
   };
 
@@ -202,8 +202,8 @@ const CheckCard: React.FC<CheckCardProps> = (props) => {
   };
 
   useEffect(() => {
-    checkCardGroup?.registerValue?.(props.value);
-    return () => checkCardGroup?.cancelValue?.(props.value);
+    checkCardGroup?.registerValue?.(props.value!);
+    return () => checkCardGroup?.cancelValue?.(props.value!);
     // checkCardGroup 来自 context，理论上引用稳定；但若上层 Provider value 重建，
     // 这里需要重新走一遍 register/cancel，避免向已失效的 group 注册。
   }, [props.value, checkCardGroup]);
@@ -260,7 +260,7 @@ const CheckCard: React.FC<CheckCardProps> = (props) => {
     // 多选时 value 必为数组、单选时为单值；用 Array.isArray 守卫，避免对单值调 includes
     const groupValue = checkCardGroup.value;
     const isChecked = multiple
-      ? Array.isArray(groupValue) && groupValue.includes(props.value)
+      ? Array.isArray(groupValue) && groupValue.includes(props.value!)
       : groupValue === props.value;
 
     // loading时check为false

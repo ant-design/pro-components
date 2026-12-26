@@ -19,7 +19,7 @@ const useCurrentMenuLayoutProps = (currentMenu: ProSettings) => {
         menuHeaderRender: currentMenu.menuHeaderRender,
         headerRender: currentMenu.headerRender,
         fixSiderbar: currentMenu.fixSiderbar,
-      }),
+      }) ?? {},
     );
   }, [
     currentMenu.layout,

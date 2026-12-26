@@ -13,17 +13,18 @@ describe('#9106 自定义查询表单触发查询', () => {
   it('searchFormRender 替换默认表单后首屏查询仍触发', async () => {
     const request = vi.fn().mockResolvedValue({ data: [], success: true });
 
-    const columns: ProColumns[] = [
-      { title: '名称', dataIndex: 'name' },
-    ];
+    const columns: ProColumns[] = [{ title: '名称', dataIndex: 'name' }];
 
     render(
       <ProTable
         columns={columns}
-        request={request as any}
+        request={request}
         search={{}}
         searchFormRender={(
-          _props: ProTableProps<any, any>,
+          _props: ProTableProps<
+            Record<string, unknown>,
+            Record<string, unknown>
+          >,
           _defaultDom: JSX.Element,
         ) => (
           <LightFilter
@@ -50,17 +51,18 @@ describe('#9106 自定义查询表单触发查询', () => {
   it('searchFormRender 正常渲染 defaultDom 时首屏查询只触发一次', async () => {
     const request = vi.fn().mockResolvedValue({ data: [], success: true });
 
-    const columns: ProColumns[] = [
-      { title: '名称', dataIndex: 'name' },
-    ];
+    const columns: ProColumns[] = [{ title: '名称', dataIndex: 'name' }];
 
     render(
       <ProTable
         columns={columns}
-        request={request as any}
+        request={request}
         search={{}}
         searchFormRender={(
-          _props: ProTableProps<any, any>,
+          _props: ProTableProps<
+            Record<string, unknown>,
+            Record<string, unknown>
+          >,
           defaultDom: JSX.Element,
         ) => (
           <div>

@@ -50,7 +50,11 @@ export const ActionsContent: React.FC<GlobalHeaderProps> = ({
 
   const rightActionsRender =
     actionsRender || avatarDom
-      ? (restParams: any) => {
+      ? (
+          restParams: GlobalHeaderProps & {
+            rightContentSize?: number | string;
+          },
+        ) => {
           const doms = actionsRender && actionsRender?.(restParams);
 
           if (!doms && !avatarDom) return null;
@@ -95,10 +99,7 @@ export const ActionsContent: React.FC<GlobalHeaderProps> = ({
               })}
               {avatarDom && (
                 <span
-                  className={clsx(
-                    `${prefixCls}-header-actions-avatar`,
-                    hashId,
-                  )}
+                  className={clsx(`${prefixCls}-header-actions-avatar`, hashId)}
                 >
                   {avatarDom}
                 </span>

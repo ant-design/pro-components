@@ -164,7 +164,9 @@ describe('ColumnSetting behaviors', () => {
     const dragOverEvent = new Event('dragover', { bubbles: true });
     Object.defineProperty(dragOverEvent, 'clientY', { value: 272 });
     Object.defineProperty(dragOverEvent, 'clientX', { value: 100 });
-    (dragOverEvent as any).dataTransfer = dataTransfer;
+    (
+      dragOverEvent as Event & { dataTransfer: typeof dataTransfer }
+    ).dataTransfer = dataTransfer;
     act(() => {
       fireEvent(treeTitle, dragOverEvent);
     });

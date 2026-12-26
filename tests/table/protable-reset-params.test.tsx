@@ -27,7 +27,7 @@ afterEach(() => {
 
 describe('ProTable actionRef.reset()', () => {
   it('should keep request params in sync with resetFields initialValue', async () => {
-    const requestMock = vi.fn(async (params: any) => {
+    const requestMock = vi.fn(async (params: unknown) => {
       return Promise.resolve({
         data: [],
         success: true,
@@ -64,7 +64,7 @@ describe('ProTable actionRef.reset()', () => {
           manualRequest
           actionRef={actionRef}
           formRef={formRef}
-          request={requestMock as any}
+          request={requestMock}
           toolBarRender={() => [
             <Button
               key="set"

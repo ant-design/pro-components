@@ -12,9 +12,9 @@ ProLayout provides a standard, yet flexible, middle and backend layout, with one
 
 ProLayout can be used to reduce layout costs when content needs to be carried on a page.
 
-## Issue regression scenarios
+## Navigation theme
 
-```tsx file="<root>/demos/layout/nav-theme.tsx" title="Navigation theme: ProLayout.navTheme" preview
+```tsx file="<root>/demos/layout/nav-theme.tsx" title="Navigation theme: ProLayout.navTheme" preview="iframe-follow" height="550"
 ```
 
 ### Use with umi plugins
@@ -54,7 +54,7 @@ export interface MenuDataItem {
   /** @name specify the external link opening form, same as a tag */
   target?: string;
 
-  [key: string]: any;
+  [key: string]: unknown;
 }
 ```
 
@@ -82,6 +82,7 @@ ProLayout will automatically select the menu based on `location.pathname` and au
 | onTopMixMenuHeaderClick    | the header click event of the top bar in mix mode                                                                                                                                                                                           | `(e: React.MouseEvent<HTMLDivElement>) => void`                                                                                                | -                                        |
 | contentStyle               | layout's content area style                                                                                                                                                                                                                 | `CSSProperties`                                                                                                                                | -                                        |
 | layout                     | layout's menu mode,side: right-hand navigation,top: top navigation                                                                                                                                                                          | `'side'` \| `'top'` \| `'mix'`                                                                                                                 | `'side'`                                 |
+| navTheme                   | Navigation theme                                                                                                                                                                                                                            | `'light'` \| `'realDark'`                                                                                                                      | `'light'`                                |
 | contentWidth               | content mode of layout,Fluid: adaptive,Fixed: fixed 1200px                                                                                                                                                                                  | `'Fluid'` \| `'Fixed'`                                                                                                                         | `'Fluid'`                                |
 | actionRef                  | Common operations of layout, such as reloading menu                                                                                                                                                                                         | `React.MutableRefObject<{reload: () => void} \| undefined>`                                                                                    | -                                        |
 | fixedHeader                | Whether to fix the header to the top                                                                                                                                                                                                        | `boolean`                                                                                                                                      | `false`                                  |
@@ -89,7 +90,7 @@ ProLayout will automatically select the menu based on `location.pathname` and au
 | breakpoint                 | Trigger [breakpoint](https://ant.design/components/grid/#Col) for responsive layouts                                                                                                                                                        | `Enum { 'xs', 'sm', 'md', 'lg', 'xl', 'xxl' }`                                                                                                 | `lg`                                     |
 | menu                       | About [menu](#menu) configuration, temporarily only locale, locale can close the menu's own globalization                                                                                                                                   | [`menuConfig`](#menu)                                                                                                                          | `{ locale: true }`                       |
 | iconfontUrl                | Use the icon configuration of [IconFont](https://ant.design/components/icon/#components-icon-demo-iconfont)                                                                                                                                 | `URL`                                                                                                                                          | -                                        |
-| locale                     | Language settings for the current layout                                                                                                                                                                                                    | `LocaleType` (`'zh-CN'` \| `'zh-TW'` \| `'en-US'` \| `'it-IT'` \| `'ko-KR'`)                                                                   | navigator.language                       |
+| locale                     | Currently has no effect. With `formatMessage`, menus and titles use that function first. Without it, menus and titles keep their own defaults (such as the route `name`). The `SettingDrawer` built-in messages are selected in the order `localStorage.umi_locale` → `window.g_locale` → `navigator.language`; a value that does not exactly match one of the `LocaleType` options makes those messages fall back to `zh-CN`. Importing `ProLayout` without `SettingDrawer` does not bundle the `SettingDrawer` messages                                                                                                                                                                                                    | `LocaleType` (`'zh-CN'` \| `'zh-TW'` \| `'en-US'` \| `'it-IT'` \| `'ko-KR'` \| `'ar-EG'`)                                                                   | -                       |
 | settings                   | settings for layout                                                                                                                                                                                                                         | [`Settings`](#Settings)                                                                                                                        | -                                        |
 | siderWidth                 | width of the side menu                                                                                                                                                                                                                      | `number`                                                                                                                                       | mix mode: 215, other: 256                |
 | suppressSiderWhenMenuEmpty | Hide Sider when menu is empty                                                                                                                                                                                                               | `boolean`                                                                                                                                      | -                                        |
@@ -115,7 +116,7 @@ ProLayout will automatically select the menu based on `location.pathname` and au
 | itemRender                 | Handle the configuration of each breadcrumb, need to return dom directly                                                                                                                                                                    | `BreadcrumbProps['itemRender']`                                                                                                                | -                                        |
 | route                      | Used to generate menus and breadcrumbs. umi's Layout will automatically have                                                                                                                                                                | [route](#route)                                                                                                                                | -                                        |
 | disableMobile              | disable automatic switching to mobile pages                                                                                                                                                                                                 | `boolean`                                                                                                                                      | `false`                                  |
-| ErrorBoundary              | Error handling component                                                                                                                                                                                                                    | `React.ComponentClass<any, any> \| boolean`                                                                                                    | Built-in ErrorBoundary                   |
+| ErrorBoundary              | Error handling component                                                                                                                                                                                                                    | `React.ComponentType<React.PropsWithChildren> \| boolean`                                                                                                    | Built-in ErrorBoundary                   |
 | links                      | Show shortcut actions in the lower right corner of the menu                                                                                                                                                                                 | `ReactNode[]`                                                                                                                                  | -                                        |
 | menuProps                  | The props passed to the antd menu component, see [Navigation Menu](https://ant.design/components/menu/)                                                                                                                                     | `MenuProps`                                                                                                                                    | -                                        |
 | waterMarkProps             | Watermark related configuration                                                                                                                                                                                                             | `WatermarkProps`                                                                                                                               | -                                        |
@@ -146,7 +147,7 @@ menu supports some commonly used menu configurations to help us better manage me
 | hideMenuWhenCollapsed | Hide the menu panel when collapsed                                                                                                               | `boolean`                                            | -       |
 | ignoreFlatMenu  | Ignore manually collapsed menu state; with defaultOpenAll, all submenus can still expand after toggling the collapse button                               | `boolean`                                            | `false` |
 | locale          | Whether the menu uses i18n, requires formatMessage                                                                                                       | `boolean`                                            | `true`  |
-| params          | Params for remote menu requests; request is re-triggered only when params change                                                                         | `Record<string, any>`                                | -       |
+| params          | Params for remote menu requests; request is re-triggered only when params change                                                                         | `Record<string, unknown>`                                | -       |
 | loading         | Whether the menu is loading                                                                                                                              | `boolean`                                            | `false` |
 | onLoadingChange | Menu loading state change                                                                                                                                | `(loading)=>void`                                    | -       |
 | request         | Method for remote loading of menus, will automatically modify loading state                                                                              | `(params,defaultMenuDat) => Promise<MenuDataItem[]>` | -       |
@@ -209,7 +210,7 @@ const { breadcrumb, menuData } = getMenuData(
 | routes         | The configuration information for the route                | [route\[\]](#route)                                       | -       |
 | menu           | The configuration entry for menu, default `{locale: true}` | `{ locale: boolean }`                                     | -       |
 | menuDataRender | The render method of menuData, used to customize menuData  | `(menuData: MenuDataItem[]) => MenuDataItem[]`            | -       |
-| formatMessage  | The formatMessage method of react-intl                     | `(data: { id: any; defaultMessage?: string }) => string;` | -       |
+| formatMessage  | The formatMessage method of react-intl                     | `(data: { id: string; defaultMessage?: string }) => string;` | -       |
 
 ### getPageTitle
 
@@ -233,7 +234,7 @@ const title = getPageTitle({
 | breadcrumb    | the collection of MenuDataItem                            | `{ [path: string]: MenuDataItem }`                        | -                |
 | menu          | The configuration item for menu, default `{locale: true}` | `{ locale: boolean }`                                     | -                |
 | title         | type of title                                             | string                                                    | 'Ant Design Pro' |
-| formatMessage | formatMessage method of react-intl                        | `(data: { id: any; defaultMessage?: string }) => string;` | -                |
+| formatMessage | formatMessage method of react-intl                        | `(data: { id: string; defaultMessage?: string }) => string;` | -                |
 
 ### Settings
 
@@ -263,9 +264,9 @@ export interface Settings {
     ignoreFlatMenu?: boolean;
     loading?: boolean;
     onLoadingChange?: (loading?: boolean) => void;
-    params?: Record<string, any>;
+    params?: Record<string, unknown>;
     request?: (
-      params: Record<string, any>,
+      params: Record<string, unknown>,
       defaultMenuData: MenuDataItem[],
     ) => Promise<MenuDataItem[]>;
     type?: 'sub' | 'group';
@@ -302,7 +303,7 @@ export interface MenuDataItem {
   name?: string;
   path: string;
 
-  [key: string]: any;
+  [key: string]: unknown;
 }
 ```
 
@@ -507,7 +508,7 @@ export interface MenuDataItem {
   /** @name specify the external link opening form, same as a tag */
   target?: string;
 
-  [key: string]: any;
+  [key: string]: unknown;
 }
 ```
 
@@ -548,7 +549,7 @@ export interface MenuDataItem {
   locale?: string;
   name?: string;
   path: string;
-  [key: string]: any;
+  [key: string]: unknown;
 }
 ```
 

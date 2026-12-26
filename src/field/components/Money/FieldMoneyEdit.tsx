@@ -9,7 +9,17 @@ import {
 } from './moneyFormat';
 import type { FieldMoneyProps } from './types';
 
-type Props = Omit<Parameters<ProFieldFC<FieldMoneyProps>>[0], 'moneySymbol'> & {
+type Props = Omit<
+  Parameters<
+    ProFieldFC<
+      FieldMoneyProps,
+      Omit<import('antd').InputNumberProps<string | number>, 'onBlur'> & {
+        onBlur?: (value: string) => void;
+      } & Partial<FieldMoneyProps> & { visible?: boolean; open?: boolean }
+    >
+  >[0],
+  'moneySymbol'
+> & {
   precision: number;
   placeholderValue: string;
   moneySymbol: string | undefined;
@@ -66,7 +76,9 @@ export function FieldMoneyEdit(props: Props, ref: React.Ref<unknown>) {
         }
         return localeText;
       }}
-      ref={ref as React.Ref<any>}
+      ref={
+        ref as React.Ref<React.ComponentRef<typeof import('antd').InputNumber>>
+      }
       precision={precision}
       formatter={(value) => {
         if (value && moneySymbol) {
@@ -99,7 +111,7 @@ export function FieldMoneyEdit(props: Props, ref: React.Ref<unknown>) {
       }}
       decimalSeparator={decimalSeparator === '.' ? undefined : decimalSeparator}
       placeholder={placeholderValue}
-      {...omit(fieldProps, [
+      {...omit(fieldProps ?? {}, [
         'numberFormatOptions',
         'precision',
         'numberPopoverRender',
@@ -110,7 +122,7 @@ export function FieldMoneyEdit(props: Props, ref: React.Ref<unknown>) {
         'locale',
       ])}
       onBlur={
-        fieldProps.onBlur
+        fieldProps?.onBlur
           ? (e) => {
               let value = e.target.value;
               if (moneySymbol && value) {
@@ -132,7 +144,7 @@ export function FieldMoneyEdit(props: Props, ref: React.Ref<unknown>) {
   );
 
   if (formItemRender) {
-    return formItemRender(text, { mode: type, ...fieldProps }, dom);
+    return formItemRender(text, { ...fieldProps, mode: type }, dom);
   }
   return dom;
 }

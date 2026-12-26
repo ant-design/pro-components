@@ -6,7 +6,7 @@ import type { ProFormFieldProps } from '../../Field';
 import ProFormField from '../../Field';
 import type { ProSchemaRenderValueTypeFunction } from '../typing';
 
-export const field: ProSchemaRenderValueTypeFunction<any, any> = (
+export const field: ProSchemaRenderValueTypeFunction = (
   item,
   { action, formRef, type, originItem },
 ) => {
@@ -24,18 +24,26 @@ export const field: ProSchemaRenderValueTypeFunction<any, any> = (
     name: item.name || item.key || item.dataIndex,
     width: (item.formWidth ?? item.width) as 'md',
     render: item?.render
-      ? (dom, entity, renderIndex) =>
-          item?.render?.(dom, entity, renderIndex, action?.current, {
-            type,
-            ...item,
-            key: item.key?.toString(),
-            formItemProps: item.getFormItemProps?.(),
-            fieldProps: item.getFieldProps?.(),
-          })
+      ? (dom, entity) =>
+          item?.render?.(
+            dom as React.ReactNode,
+            entity as Parameters<NonNullable<typeof item.render>>[1],
+            item.index ?? 0,
+            action?.current,
+            {
+              type,
+              ...item,
+              key: item.key?.toString(),
+              formItemProps: item.getFormItemProps?.(),
+              fieldProps: item.getFieldProps?.(),
+            },
+          )
       : undefined,
   } as Omit<ProFormFieldProps, 'fieldProps' | 'formItemProps'>;
 
-  const defaultRender = (newItem?: { fieldProps?: Record<string, any> }) => {
+  const defaultRender = (newItem?: {
+    fieldProps?: Record<string, unknown>;
+  }) => {
     const { key, ...rest } = formFieldProps;
     return (
       <ProFormField
@@ -49,7 +57,7 @@ export const field: ProSchemaRenderValueTypeFunction<any, any> = (
   };
 
   const formItemRender = item?.formItemRender
-    ? (_: any, config: any) => {
+    ? (_: unknown, config: Record<string, unknown>) => {
         const renderConfig: Parameters<
           NonNullable<typeof item.formItemRender>
         >[1] = {

@@ -68,7 +68,7 @@ describe('#9618 money valueType in edit mode', () => {
     await waitFor(() => {
       expect(onSave).toHaveBeenCalled();
     });
-    const savedRow = onSave.mock.lastCall?.[0] as any;
+    const savedRow = onSave.mock.lastCall?.[0];
     // 保存值应为数字,不应是带 ¥ 的字符串
     expect(savedRow.price).toBe(200);
   });

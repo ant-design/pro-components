@@ -4,13 +4,13 @@ import type { StepFormProps } from './StepForm.types';
 
 export const StepsFormProvide = React.createContext<
   | {
-      regForm: (name: string, props: StepFormProps<any>) => void;
+      regForm: (name: string, props: StepFormProps) => void;
       unRegForm: (name: string) => void;
-      onFormFinish: (name: string, formData: any) => void;
+      onFormFinish: (name: string, formData: unknown) => Promise<void>;
       onFormInit: () => void;
       keyArray: string[];
       formArrayRef: React.MutableRefObject<
-        React.MutableRefObject<FormInstance<any> | undefined>[]
+        React.MutableRefObject<FormInstance | undefined>[]
       >;
       loading: boolean;
       setLoading: (loading: boolean) => void;
@@ -24,6 +24,4 @@ export const StepsFormProvide = React.createContext<
   | undefined
 >(undefined);
 
-export const StepFormProvide = React.createContext<StepFormProps<any> | null>(
-  null,
-);
+export const StepFormProvide = React.createContext<StepFormProps | null>(null);

@@ -13,8 +13,12 @@ import type { ActionType, ProColumns } from '../../src';
 describe('#9079 light 筛选模式 rules 不阻塞查询', () => {
   it('filterType=light 时筛选表单 validateFields 不被 required rules 阻塞', async () => {
     const request = vi.fn().mockResolvedValue({ data: [], success: true });
-    const formRef: { current?: any } = {};
-    const actionRef: { current?: ActionType } = {};
+    const formRef: {
+      current: import('../../src').ProFormInstance | undefined;
+    } = { current: undefined };
+    const actionRef: { current: ActionType | undefined } = {
+      current: undefined,
+    };
 
     const columns: ProColumns[] = [
       {
@@ -29,10 +33,10 @@ describe('#9079 light 筛选模式 rules 不阻塞查询', () => {
     render(
       <ProTable
         columns={columns}
-        request={request as any}
+        request={request}
         search={{ filterType: 'light' }}
-        formRef={formRef as any}
-        actionRef={actionRef as any}
+        formRef={formRef}
+        actionRef={actionRef}
       />,
     );
 
@@ -50,7 +54,7 @@ describe('#9079 light 筛选模式 rules 不阻塞查询', () => {
     });
 
     // rules 被清空：空值下 validateFields 应通过而非被 required 阻塞
-    const result = await formRef.current.validateFields().then(
+    const result = await formRef.current!.validateFields().then(
       () => 'passed',
       () => 'rejected',
     );

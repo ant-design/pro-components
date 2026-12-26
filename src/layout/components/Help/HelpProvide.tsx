@@ -71,7 +71,7 @@ type ProHelpDataSourceContentType = {
  */
 type ProHelpDataSourceChildrenType = Extract<
   keyof ProHelpDataSourceContentType,
-  any
+  unknown
 >;
 
 /**
@@ -104,7 +104,7 @@ export type ProHelpDataSourceChildren<
    * 包含数据源子项内容的对象。
    * @template ValueType 数据源项值的类型，默认为 'text'。
    */
-  valueType: ValueTypeMap extends Map<infer ValueType, any>
+  valueType: ValueTypeMap extends Map<infer ValueType, unknown>
     ? ValueType
     : keyof ValueTypeMap | ProHelpDataSourceChildrenType;
   /**
@@ -154,7 +154,7 @@ export type ProHelpDataSource<ValueType = 'text'> = {
 
 /**
  * 这段代码定义了一个名为 ProHelpProvide 的 React 上下文对象，并且指定了该上下文对象的初始值为 { dataSource: [] }。
- * 这个上下文对象中包含了一个名为 dataSource 的属性，该属性的值是一个数组，类型为 ProHelpDataSource<any>[]。
+ * 这个上下文对象中包含了一个名为 dataSource 的属性，该属性的值是一个数组，类型为 ProHelpDataSource<unknown>[]。
  * 该上下文对象通常用于在 React 组件树中共享数据，即可以通过在组件中使用 ProHelpProvide.Provider 包裹一组组件，
  * 将 dataSource 和 valueTypeMap 数据源传递给这些组件，这些组件即可从上下文中获取 dataSource 数据源，实现数据的共享和传递。
  */
@@ -162,7 +162,7 @@ export const ProHelpProvide = React.createContext<{
   /**
    * 帮助文档的数据源，包含一组帮助文档数据，每个数据包含标题和内容等信息。
    */
-  dataSource: ProHelpDataSource<any>[];
+  dataSource: ProHelpDataSource<unknown>[];
   /**
    * 帮助组件的子组件，用于渲染自定义的帮助内容。
    * 是一个键值对结构的集合，其中：
@@ -175,13 +175,13 @@ export const ProHelpProvide = React.createContext<{
    */
   valueTypeMap: Map<
     string,
-    (item: ProHelpDataSourceChildren<any>, index: number) => React.ReactNode
+    (item: ProHelpDataSourceChildren<unknown>, index: number) => React.ReactNode
   >;
   /**
    * 加载数据源的函数,如果把数据源设置为 async load就可以使用这个功能。
    */
   onLoadContext?: (
     key: React.Key,
-    context: ProHelpDataSource<any>['children'][number],
-  ) => Promise<ProHelpDataSourceChildren<any>[]>;
+    context: ProHelpDataSource<unknown>['children'][number],
+  ) => Promise<ProHelpDataSourceChildren<unknown>[]>;
 }>({ dataSource: [], valueTypeMap: new Map() });

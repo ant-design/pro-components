@@ -1,4 +1,10 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react';
 import dayjs from 'dayjs';
 import React, { useRef } from 'react';
 import { describe, expect, it, vi } from 'vitest';
@@ -15,13 +21,17 @@ import type { EditableFormInstance } from '../../src';
  */
 describe('#8875 EditableProTable valueType date output format', () => {
   it('date column saves edited dayjs value as YYYY-MM-DD', async () => {
-    const savedRows: any[] = [];
-    const onSave = vi.fn(async (_key: any, row: any) => {
+    type SavedRow = { id: number; nextCommunicationTime: string };
+    let activeEditor: React.MutableRefObject<
+      EditableFormInstance<SavedRow> | undefined
+    >;
+    const savedRows: SavedRow[] = [];
+    const onSave = vi.fn(async (_key: unknown, row: SavedRow) => {
       savedRows.push(row);
       return true;
     });
 
-    const columns: ProColumns<any>[] = [
+    const columns: ProColumns<SavedRow>[] = [
       {
         title: '下次沟通时间',
         dataIndex: 'nextCommunicationTime',
@@ -44,8 +54,8 @@ describe('#8875 EditableProTable valueType date output format', () => {
     ];
 
     const Demo = () => {
-      const editorRef = useRef<EditableFormInstance<any>>();
-      (globalThis as any).__editorRef = editorRef;
+      const editorRef = useRef<EditableFormInstance<SavedRow>>();
+      activeEditor = editorRef;
       return (
         <EditableProTable
           rowKey="id"
@@ -76,7 +86,7 @@ describe('#8875 EditableProTable valueType date output format', () => {
 
     await act(async () => {
       // EditableProTable 编辑行字段按 recordKey 嵌套:{ 1: { nextCommunicationTime } }
-      (globalThis as any).__editorRef.current?.setFields([
+      activeEditor!.current?.setFields([
         {
           name: ['1', 'nextCommunicationTime'],
           value: dayjs('2026-10-15'),

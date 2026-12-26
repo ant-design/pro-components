@@ -993,11 +993,11 @@ describe('BasicTable sorter', () => {
       columns: ProColumns<DataSource, 'text'>[];
       dataSource?: DataSource[];
       request?: (
-        params: any,
-        sort: any,
+        params: unknown,
+        sort: Record<string, SortOrder>,
       ) => Promise<{ total: number; success: boolean; data: DataSource[] }>;
     }) => (
-      <ProTable<DataSource, any, 'text'>
+      <ProTable<DataSource, Record<string, unknown>, 'text'>
         columns={columns}
         dataSource={dataSource}
         rowKey="key"

@@ -69,7 +69,7 @@
   {
     "type": "file",
     "name": "query-filter",
-    "label": "Query/LightFilter"
+    "label": "Query/Light/CompactFilter"
   },
   {
     "type": "file",

@@ -141,7 +141,7 @@ export const ProHelpPanel: React.FC<ProHelpPanelProps> = ({
   const dataSourceKeyMap = useMemo(() => {
     const map = new Map<
       React.Key,
-      ProHelpDataSource<any> & {
+      ProHelpDataSource<unknown> & {
         parentKey?: React.Key;
       }
     >();
@@ -151,7 +151,7 @@ export const ProHelpPanel: React.FC<ProHelpPanelProps> = ({
         map.set(item.key || item.title, {
           parentKey: page.key,
           ...item,
-        } as unknown as ProHelpDataSource<any>);
+        } as unknown as ProHelpDataSource<unknown>);
       });
     });
     return map;
@@ -180,7 +180,7 @@ export const ProHelpPanel: React.FC<ProHelpPanelProps> = ({
         value={selectedKey}
         onChange={(value, item) => {
           setSelectedKey(value);
-          setOpenKey((item as any)?.dataItemKey);
+          setOpenKey((Array.isArray(item) ? item[0] : item)?.dataItemKey);
         }}
       />
     ),

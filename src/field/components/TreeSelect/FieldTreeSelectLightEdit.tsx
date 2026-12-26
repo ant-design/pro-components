@@ -15,7 +15,7 @@ export interface FieldTreeSelectLightEditProps {
   text: string;
   mode: 'edit';
   formItemRender?: (
-    text: any,
+    text: unknown,
     props: ProFieldFCRenderProps,
     dom: React.JSX.Element,
   ) => React.JSX.Element;
@@ -36,13 +36,11 @@ export interface FieldTreeSelectLightEditProps {
   searchValue: string | undefined;
   setSearchValue: (
     updater:
-      | string
-      | undefined
-      | ((prev: string | undefined) => string | undefined),
+      string | undefined | ((prev: string | undefined) => string | undefined),
   ) => void;
   autoClearSearchValue: boolean | undefined;
   onClear?: () => void;
-  treeSelectOnChange: TreeSelectProps<any>['onChange'];
+  treeSelectOnChange: TreeSelectProps['onChange'];
   onBlur?: TreeSelectProps['onBlur'];
   layoutClassName: string;
 }
@@ -148,7 +146,7 @@ export function FieldTreeSelectLightEdit({
       text,
       {
         mode,
-        ...(fieldProps as any),
+        ...fieldProps,
         options,
         loading,
       } as ProFieldFCRenderProps,

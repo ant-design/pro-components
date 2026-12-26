@@ -142,7 +142,7 @@ const genSettingDrawerStyle: GenerateStyle<SettingDrawerToken> = (token) => {
 };
 
 export function useStyle(prefixCls: string) {
-  return useAntdStyle('ProLayoutSettingDrawer', (token) => {
+  return useAntdStyle(`ProLayoutSettingDrawer-${prefixCls}`, (token) => {
     const settingDrawerToken: SettingDrawerToken = {
       ...token,
       componentCls: `.${prefixCls}`,

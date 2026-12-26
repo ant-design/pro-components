@@ -1,11 +1,5 @@
-import { merge, useControlledState } from '@rc-component/util';
-import React, {
-  useEffect,
-  useImperativeHandle,
-  useLayoutEffect,
-  useRef,
-  useState,
-} from 'react';
+import { merge, useComposeRef, useControlledState } from '@rc-component/util';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useRefFunction } from '../../../utils';
 import type { CommonFormProps, ProFormInstance } from '../../BaseForm';
@@ -21,17 +15,17 @@ export type UseOverlayFormOptions<T> = {
   propsOpen?: boolean;
   onOpenChange?: (open: boolean) => void;
   /** 内部 formRef（由 hook 创建并管理） */
-  formRef: React.MutableRefObject<ProFormInstance | undefined>;
+  formRef: React.MutableRefObject<ProFormInstance<T> | undefined>;
   /** 用户从外部传入的 formRef（用于 useImperativeHandle 暴露） */
-  propsFormRef?: React.MutableRefObject<any> | React.RefObject<any>;
+  propsFormRef?: CommonFormProps<T>['formRef'];
   /** 是否在关闭时销毁并重置表单 */
   destroyOnHidden?: boolean;
   /** 提交超时（毫秒），超时期间禁用取消按钮 */
   submitTimeout?: number;
   /** 表单提交回调，返回 truthy 时自动关闭弹层 */
-  onFinish?: (values: T) => Promise<any>;
+  onFinish?: (values: T) => Promise<boolean | void>;
   /** 弹层自身的关闭回调（onCancel / onClose），在取消按钮点击时额外触发 */
-  onCloseExtra?: (e: any) => void;
+  onCloseExtra?: (e: React.MouseEvent<HTMLButtonElement>) => void;
   /** submitter prop，false 表示不渲染 */
   submitter: CommonFormProps['submitter'];
   /** 按钮文案配置 */
@@ -53,13 +47,17 @@ export type UseOverlayFormResult<T> = {
   /** 计算好的 submitter 配置，直接传给 BaseForm */
   submitterConfig: CommonFormProps['submitter'];
   /** 传给 BaseForm 的 contentRender */
-  contentRender: (formDom: any, submitter: any) => React.ReactElement;
+  contentRender: (
+    formDom: unknown,
+    submitter: React.ReactNode,
+  ) => React.ReactElement;
   /** 传给 BaseForm 的 onFinish */
-  onFinishHandle: (values: T) => Promise<any>;
+  onFinishHandle: (values: T) => Promise<boolean | void>;
   /** 关闭时重置表单，仅在 destroyOnHidden=true 时有效 */
   resetFields: () => void;
+  mergedFormRef: CommonFormProps<T>['formRef'];
   /** form 实例挂载完成回调（传给 BaseForm onInit 中调用），用于缓冲首次 onOpenChange */
-  onFormMount: (form?: ProFormInstance) => void;
+  onFormMount: (form?: ProFormInstance<T>) => void;
 };
 
 /**
@@ -71,9 +69,9 @@ export type UseOverlayFormResult<T> = {
  * - contentRender（formDom + portal 到 footer）
  * - onFinishHandle（submitTimeout 超时保护）
  * - trigger cloneElement
- * - useImperativeHandle 同步 propsFormRef
+ * - useComposeRef 同步 propsFormRef
  */
-export function useOverlayForm<T = Record<string, any>>({
+export function useOverlayForm<T = Record<string, unknown>>({
   propsOpen,
   onOpenChange,
   formRef,
@@ -133,10 +131,10 @@ export function useOverlayForm<T = Record<string, any>>({
    * open 变 false 的同一次更新里换掉 form prop，此时最新 props 指向的是下一次
    * 打开才会用的实例。记录挂载时的实例，才能清理“这一次”绑定的表单（#9789）。
    */
-  const mountedFormRef = useRef<ProFormInstance | undefined>(undefined);
+  const mountedFormRef = useRef<ProFormInstance<T> | undefined>(undefined);
 
   /** form 挂载完成（由 ModalForm/DrawerForm 的 BaseForm onInit 调用） */
-  const onFormMount = useRefFunction((form?: ProFormInstance) => {
+  const onFormMount = useRefFunction((form?: ProFormInstance<T>) => {
     if (form) mountedFormRef.current = form;
     formMountedRef.current = true;
     const pending = pendingOpenRef.current;
@@ -198,12 +196,10 @@ export function useOverlayForm<T = Record<string, any>>({
     }
   });
 
-  /**
-   * 将内部 formRef 暴露给调用方传入的 propsFormRef。
-   * deps 必须是 []：formRef.current 是 mutable value，变化不会触发更新，
-   * 用它做依赖项毫无意义。
-   */
-  useImperativeHandle(propsFormRef, () => formRef.current, []);
+  // Bind the public ref to the actual form, including delayed mounts and
+  // destroyOnHidden unmounts, instead of reading a snapshot of the ref.
+  const mergedFormRef =
+    useComposeRef(formRef, propsFormRef ?? null) ?? undefined;
 
   // 保留历史行为：受控弹层初始为 open 时通知一次。只在挂载时执行，
   // 避免 trigger 已通知后，propsOpen 的 false -> true 变化再次重复通知。
@@ -218,7 +214,7 @@ export function useOverlayForm<T = Record<string, any>>({
     ? React.cloneElement(trigger, {
         key: 'trigger',
         ...trigger.props,
-        onClick: async (e: any) => {
+        onClick: async (e: React.MouseEvent<HTMLButtonElement>) => {
           setOpen(!open);
           trigger.props?.onClick?.(e);
         },
@@ -237,7 +233,7 @@ export function useOverlayForm<T = Record<string, any>>({
             resetButtonProps: {
               preventDefault: true,
               disabled: submitTimeout ? loading : false,
-              onClick: (e: any) => {
+              onClick: (e: React.MouseEvent<HTMLButtonElement>) => {
                 setOpen(false);
                 onCloseExtra?.(e);
               },
@@ -248,7 +244,7 @@ export function useOverlayForm<T = Record<string, any>>({
 
   // formDom + portal submitter 到 footer
   const contentRender = useRefFunction(
-    (formDom: any, submitterDom: any): React.ReactElement => {
+    (formDom: unknown, submitterDom: React.ReactNode): React.ReactElement => {
       return (
         <>
           {formDom}
@@ -300,6 +296,7 @@ export function useOverlayForm<T = Record<string, any>>({
     contentRender,
     onFinishHandle,
     resetFields,
+    mergedFormRef,
     onFormMount,
   };
 }

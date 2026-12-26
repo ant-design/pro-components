@@ -13,7 +13,7 @@ const makeData = (n: number) =>
  * - 有 dragSortKey 时 components 对象在 dataSource 变化时引用保持不变
  */
 describe('DragSortTable internal reference stability', () => {
-  const setup = (props: Record<string, any>) => {
+  const setup = (props: Record<string, unknown>) => {
     const Demo = () => {
       const [data, setData] = useState(makeData(50));
       return (

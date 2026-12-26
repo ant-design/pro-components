@@ -69,7 +69,7 @@
   {
     "type": "file",
     "name": "query-filter",
-    "label": "Query/LightFilter 筛选表单"
+    "label": "Query/Light/CompactFilter 筛选表单"
   },
   {
     "type": "file",

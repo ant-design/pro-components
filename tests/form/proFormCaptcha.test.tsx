@@ -10,7 +10,10 @@ afterEach(() => {
 
 describe('ProFormCaptcha', () => {
   it('😊 ProFormCaptcha Manual open', async () => {
-    const captchaRef = React.createRef<any>();
+    const captchaRef =
+      React.createRef<
+        import('../../src/form/components/Captcha/typing').CaptFieldRef
+      >();
     const fn = vi.fn();
 
     const TimingText = '获取验证码';
@@ -25,7 +28,6 @@ describe('ProFormCaptcha', () => {
                 htmlType="button"
                 type="primary"
                 onClick={() => {
-                  // @ts-ignore
                   captchaRef.current?.startTiming();
                 }}
                 key="edit"
@@ -37,7 +39,6 @@ describe('ProFormCaptcha', () => {
                 htmlType="button"
                 id="end"
                 onClick={() => {
-                  // @ts-ignore
                   captchaRef.current?.endTiming();
                 }}
                 key="end"

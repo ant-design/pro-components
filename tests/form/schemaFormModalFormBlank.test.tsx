@@ -12,7 +12,7 @@ import { BetaSchemaForm, ProFormColumnsType } from '../../src';
  */
 describe('#8753 BetaSchemaForm ModalForm blank content', () => {
   it('first open renders form items (trigger mode)', async () => {
-    const columns: ProFormColumnsType<any>[] = [
+    const columns: ProFormColumnsType[] = [
       {
         title: 'Name',
         dataIndex: 'name',
@@ -49,7 +49,9 @@ describe('#8753 BetaSchemaForm ModalForm blank content', () => {
       () => {
         const modalBody = document.querySelector('.ant-modal-body');
         expect(modalBody).toBeTruthy();
-        expect(modalBody!.querySelectorAll('input').length).toBeGreaterThanOrEqual(1);
+        expect(
+          modalBody!.querySelectorAll('input').length,
+        ).toBeGreaterThanOrEqual(1);
       },
       { timeout: 2000 },
     );
@@ -65,7 +67,9 @@ describe('#8753 BetaSchemaForm ModalForm blank content', () => {
       () => {
         const modalBody = document.querySelector('.ant-modal-body');
         expect(modalBody).toBeTruthy();
-        expect(modalBody!.querySelectorAll('input').length).toBeGreaterThanOrEqual(1);
+        expect(
+          modalBody!.querySelectorAll('input').length,
+        ).toBeGreaterThanOrEqual(1);
       },
       { timeout: 2000 },
     );

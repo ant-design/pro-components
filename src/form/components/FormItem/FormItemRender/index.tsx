@@ -2,17 +2,22 @@ import { Form } from 'antd';
 import React from 'react';
 import ProFormItem from '../index';
 
-interface ControlPropsType {
+function getEventValue(value: unknown, key: string) {
+  const target = (value as { target?: Record<string, unknown> } | null)?.target;
+  return target ? target[key] : value;
+}
+interface ControlPropsType<V = unknown> {
   id: string;
-  value: any;
-  onChange: (value: any, ...args: any[]) => void;
+  value: V;
+  onChange: (value: V, ...args: unknown[]) => void;
 }
 
-export type WithControlPropsType<T = object> = T & Partial<ControlPropsType>;
+export type WithControlPropsType<T = object> = T &
+  Partial<ControlPropsType<T extends { value?: infer V } ? V : unknown>>;
 
-interface ControlModelType {
-  value: any;
-  onChange: (value: any) => void;
+interface ControlModelType<Value = unknown> {
+  value: Value;
+  onChange: (value: unknown) => void;
 }
 interface FormControlProps {
   valuePropName?: string;
@@ -21,17 +26,20 @@ interface FormControlProps {
 interface FormControlMultiProps extends FormControlProps {
   name: string;
 }
-type GetArrayFieldType<T extends readonly { name: string }[]> =
-  T[number]['name'];
+type ControlName<T> = T extends string
+  ? T
+  : T extends FormControlMultiProps
+    ? T['name']
+    : never;
 
-function getControlConfigProps(props = {} as any): {
+function getControlConfigProps(props: Partial<FormControlMultiProps> = {}): {
   valuePropName: string;
   trigger: string;
   name: string;
 } {
   const valuePropName = props.valuePropName || 'value';
   const trigger = props.trigger || 'onChange';
-  const name = props.name;
+  const name = props.name ?? '';
   return {
     valuePropName,
     trigger,
@@ -39,20 +47,21 @@ function getControlConfigProps(props = {} as any): {
   };
 }
 
-export function useControlModel<T extends FormControlProps>(
-  { value, onChange, id }: WithControlPropsType,
+export function useControlModel<T extends FormControlProps, V = unknown>(
+  { value, onChange, id }: WithControlPropsType<{ value?: V }>,
   model?: T,
-): ControlModelType;
-export function useControlModel<const T extends readonly string[]>(
-  { value, onChange, id }: WithControlPropsType,
-  model?: T,
-): { [P in T[number]]: ControlModelType };
+): ControlModelType<V>;
 export function useControlModel<
-  const T extends readonly FormControlMultiProps[],
+  const T extends readonly (string | FormControlMultiProps)[],
+  V = unknown,
 >(
-  { value, onChange, id }: WithControlPropsType,
+  { value, onChange, id }: WithControlPropsType<{ value?: V }>,
   model?: T,
-): { [P in GetArrayFieldType<T>]: ControlModelType };
+): {
+  [P in ControlName<T[number]>]: ControlModelType<
+    P extends keyof V ? V[P] : unknown
+  >;
+};
 export function useControlModel<
   T extends FormControlProps | (string | FormControlMultiProps)[] =
     FormControlProps,
@@ -61,29 +70,30 @@ export function useControlModel<
     const p = getControlConfigProps(model);
     return {
       [p.valuePropName]: value,
-      [p.trigger]: (e: any) => {
-        onChange?.(e?.target ? e.target[p.valuePropName] : e);
+      [p.trigger]: (e: unknown) => {
+        onChange?.(getEventValue(e, p.valuePropName));
       },
     };
   }
 
+  const values = value as Record<string, unknown> | undefined;
   return model.reduce(
     (acc, k) => {
-      const p = getControlConfigProps(k);
+      const p = getControlConfigProps(typeof k === 'string' ? {} : k);
       const name = p.name || (k as string);
       acc[name] = {
-        [p.valuePropName]: value?.[name],
-        [p.trigger]: (v: any) => {
+        [p.valuePropName]: values?.[name],
+        [p.trigger]: (v: unknown) => {
           onChange?.({
-            ...value,
-            [name]: v?.target ? v.target[p.valuePropName] : v,
+            ...values,
+            [name]: getEventValue(v, p.valuePropName),
           });
         },
       };
       return acc;
     },
     {} as Record<string, unknown>,
-  ) as unknown;
+  );
 }
 
 export type FormControlFC<P> = (
@@ -92,9 +102,9 @@ export type FormControlFC<P> = (
 
 type FormControlInjectProps = ReturnType<typeof Form.Item.useStatus> & {
   id: string;
-  value: any;
-  onChange: (value: any) => void;
-  [x: string]: any;
+  value: unknown;
+  onChange: (value: unknown) => void;
+  [x: string]: unknown;
 };
 
 /**
@@ -116,7 +126,7 @@ type FormControlInjectProps = ReturnType<typeof Form.Item.useStatus> & {
  */
 export function FormControlRender(
   props: WithControlPropsType<{
-    children: (props: FormControlInjectProps) => React.ReactElement;
+    children: (props: FormControlInjectProps) => React.ReactNode;
   }>,
 ) {
   const { children, ...restProps } = props;
@@ -132,11 +142,12 @@ export function FormControlRender(
 /**
  * 提取props中的 value 和 onChange 属性
  */
-export function pickControlProps(props: FormControlInjectProps) {
+type ControlValueProps<V> = { value: V; onChange(value: V): void; id?: string };
+export function pickControlProps<V>(props: ControlValueProps<V>) {
   return {
     value: props.value,
-    onChange: (value: any) =>
-      props.onChange(value?.target ? value.target.value : value),
+    onChange: (value: unknown) =>
+      props.onChange(getEventValue(value, 'value') as V),
   };
 }
 
@@ -149,10 +160,12 @@ const ARIA_CONTROL_ATTRS = [
 /**
  * 提取 props 中的 value、onChange、id 及无障碍属性（aria-describedby、aria-invalid、aria-required）
  */
-export function pickControlPropsWithId(props: FormControlInjectProps) {
+export function pickControlPropsWithId<V>(
+  props: ControlValueProps<V> & Record<string, unknown>,
+) {
   const ariaAttrs = ARIA_CONTROL_ATTRS.reduce(
     (acc, key) => {
-      if (props[key] !== undefined) {
+      if (typeof props[key] === 'boolean' || typeof props[key] === 'string') {
         acc[key] = props[key];
       }
       return acc;
@@ -183,20 +196,21 @@ export function pickControlPropsWithId(props: FormControlInjectProps) {
  * </FormItem>
  * ```
  */
-export function withFormItemRender<T extends React.FC<any>>(
+export function withFormItemRender<T extends React.ElementType>(
   Comp: T,
 ): React.FC<
   Omit<React.ComponentProps<T>, 'children'> & {
     children: (formItemProps: FormControlInjectProps) => React.ReactNode;
   }
 > {
-  return function (props: React.PropsWithChildren<any>) {
+  const Component: React.ElementType = Comp;
+  return function (props) {
     const { children, ...restProps } = props;
 
     return (
-      <Comp {...restProps}>
+      <Component {...restProps}>
         <FormControlRender>{children}</FormControlRender>
-      </Comp>
+      </Component>
     );
   };
 }
@@ -234,4 +248,6 @@ export const FormItemRender = withFormItemRender(Form.Item);
  *   </ProFormItemRender>
  * ```
  */
-export const ProFormItemRender = withFormItemRender(ProFormItem);
+export const ProFormItemRender: ReturnType<
+  typeof withFormItemRender<typeof ProFormItem>
+> = withFormItemRender(ProFormItem);

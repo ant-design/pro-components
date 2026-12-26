@@ -8,7 +8,8 @@ import { DrawerForm, ProFormText } from '../../src';
 describe('#8920 DrawerForm setFieldsValue in onOpenChange', () => {
   it('applies setFieldsValue on first open', async () => {
     const Demo = () => {
-      const formRef = useRef<any>();
+      const formRef =
+        useRef<import('@ant-design/pro-components').ProFormInstance>();
       return (
         <DrawerForm
           formRef={formRef}

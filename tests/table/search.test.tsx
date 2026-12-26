@@ -28,9 +28,8 @@ describe('BasicTable Search', () => {
 
   Object.defineProperty(HTMLElement.prototype, 'offsetHeight', {
     get() {
-      let html = this.innerHTML;
-      html = html.replace(/<[^>]*>/g, '');
-      const lines = Math.ceil(html.length / LINE_STR_COUNT);
+      const text = this.textContent ?? '';
+      const lines = Math.ceil(text.length / LINE_STR_COUNT);
       return lines * 16;
     },
   });
@@ -40,6 +39,70 @@ describe('BasicTable Search', () => {
     const style = originGetComputedStyle(ele);
     return style;
   };
+
+  it('honors formItemProps labels and tooltips in search without changing column titles', () => {
+    const { getByLabelText, getByRole } = render(
+      <ProTable
+        rowKey="id"
+        search={{ defaultCollapsed: false }}
+        columns={[
+          {
+            title: 'Last location',
+            dataIndex: 'lastLocation',
+            formItemProps: {
+              label: 'Last active',
+              tooltip: {
+                title: 'Time of last activity',
+                icon: <span aria-label="Activity help" />,
+              },
+            },
+          },
+          {
+            title: 'Device ID',
+            dataIndex: 'device',
+            formItemProps: () => ({ label: 'Find device' }),
+          },
+          { title: 'Owner', dataIndex: 'owner' },
+        ]}
+      />,
+    );
+
+    expect(getByLabelText('Last active')).toBeInTheDocument();
+    expect(getByLabelText('Activity help')).toBeInTheDocument();
+    expect(getByLabelText('Find device')).toBeInTheDocument();
+    expect(getByLabelText('Owner')).toBeInTheDocument();
+    expect(
+      getByRole('columnheader', { name: 'Last location' }),
+    ).toBeInTheDocument();
+    expect(
+      getByRole('columnheader', { name: 'Device ID' }),
+    ).toBeInTheDocument();
+  });
+
+  it('uses the form label on light select triggers and falls back to the title', async () => {
+    const { container } = render(
+      <ProTable
+        rowKey="id"
+        search={{ filterType: 'light' }}
+        columns={[
+          {
+            title: 'Device ID',
+            dataIndex: 'device',
+            valueType: 'select',
+            formItemProps: () => ({ label: 'Find device' }),
+          },
+          { title: 'Owner', dataIndex: 'owner', valueType: 'select' },
+        ]}
+      />,
+    );
+
+    await waitFor(() => {
+      const filters = container.querySelector('.ant-pro-form-light-filter');
+      expect(filters).toHaveTextContent('Find device');
+      expect(filters).toHaveTextContent('Owner');
+      expect(filters).not.toHaveTextContent('Device ID');
+    });
+  });
 
   it('🎏 submit test', async () => {
     const fn = vi.fn();
@@ -228,7 +291,8 @@ describe('BasicTable Search', () => {
   it('🎏 manualRequest test', async () => {
     const requestFn = vi.fn();
 
-    const actionRef = React.createRef<any>();
+    const actionRef =
+      React.createRef<import('@ant-design/pro-components').ActionType>();
     const html = render(
       <ProTable
         size="small"
@@ -313,7 +377,12 @@ describe('BasicTable Search', () => {
 
   it('🎏 transform test', async () => {
     const fn = vi.fn();
-    let formValues = { origin: '', status: '', startTime: '', endTime: '' };
+    let formValues: Record<string, unknown> = {
+      origin: '',
+      status: '',
+      startTime: '',
+      endTime: '',
+    };
     const html = render(
       <ProTable
         columns={[
@@ -335,7 +404,7 @@ describe('BasicTable Search', () => {
             dataIndex: 'dateRange',
             initialValue: ['2020-09-11', '2020-09-22'],
             search: {
-              transform: (value: any) => ({
+              transform: (value: string[]) => ({
                 startTime: value[0],
                 endTime: value[1],
               }),
@@ -345,7 +414,7 @@ describe('BasicTable Search', () => {
         dataSource={[{ key: 1, name: '1', money: 1 }]}
         onSubmit={(values) => {
           fn(values);
-          formValues = values as any;
+          formValues = values;
         }}
         rowKey="key"
       />,
@@ -386,7 +455,7 @@ describe('BasicTable Search', () => {
             dataIndex: 'money',
             valueType: 'money',
             fieldProps: {
-              onChange: (e: any) => {
+              onChange: (e: React.ChangeEvent<HTMLInputElement>) => {
                 onChangeFn(e.target.value);
               },
             },
@@ -476,7 +545,7 @@ describe('BasicTable Search', () => {
     const html = render(
       <ProTable
         size="small"
-        formRef={formRef as any}
+        formRef={formRef}
         columns={[
           {
             title: '金额',
@@ -509,7 +578,7 @@ describe('BasicTable Search', () => {
       html.rerender(
         <ProTable
           size="small"
-          formRef={formRef as any}
+          formRef={formRef}
           columns={[
             {
               title: '金额',
@@ -546,7 +615,7 @@ describe('BasicTable Search', () => {
       html.rerender(
         <ProTable
           size="small"
-          formRef={formRef as any}
+          formRef={formRef}
           columns={[
             {
               title: '金额',
@@ -626,10 +695,7 @@ describe('BasicTable Search', () => {
       />,
     );
     await waitFor(() => {
-      expect(() => {
-        // @ts-ignore
-        html.dive().html();
-      }).toThrowError();
+      expect(html.baseElement.querySelector('.ant-empty')).toBeTruthy();
     });
     html.unmount();
   });
@@ -728,7 +794,7 @@ describe('BasicTable Search', () => {
     const formRef = React.createRef<ProFormInstance | undefined>();
     const html = render(
       <ProTable
-        formRef={formRef as any}
+        formRef={formRef}
         columns={[
           {
             title: '创建时间',
@@ -784,7 +850,11 @@ describe('BasicTable Search', () => {
     const fieldsValue = formRef.current?.getFieldsValue?.();
     expect(fieldsValue).toBeDefined();
     expect(fieldsValue?.since).toBeDefined();
-    expect(fieldsValue?.since?.format?.('YYYY-MM-DD')).toBe('2020-09-11');
+    expect(
+      (fieldsValue?.since as import('dayjs').Dayjs | undefined)?.format?.(
+        'YYYY-MM-DD',
+      ),
+    ).toBe('2020-09-11');
 
     // 测试formRef的setFieldsValue方法
     act(() => {
@@ -796,9 +866,11 @@ describe('BasicTable Search', () => {
     // 验证字段值已更新
     await waitFor(() => {
       const updatedFieldsValue = formRef.current?.getFieldsValue?.();
-      expect(updatedFieldsValue?.since?.format?.('YYYY-MM-DD')).toBe(
-        '2020-10-15',
-      );
+      expect(
+        (
+          updatedFieldsValue?.since as import('dayjs').Dayjs | undefined
+        )?.format?.('YYYY-MM-DD'),
+      ).toBe('2020-10-15');
     });
 
     // 测试formRef的resetFields方法
@@ -809,9 +881,11 @@ describe('BasicTable Search', () => {
     // 验证字段已重置
     await waitFor(() => {
       const resetFieldsValue = formRef.current?.getFieldsValue?.();
-      expect(resetFieldsValue?.since?.format?.('YYYY-MM-DD')).toBe(
-        '2020-09-11',
-      );
+      expect(
+        (
+          resetFieldsValue?.since as import('dayjs').Dayjs | undefined
+        )?.format?.('YYYY-MM-DD'),
+      ).toBe('2020-09-11');
     });
 
     // 测试formRef的getFieldValue方法
@@ -957,6 +1031,40 @@ describe('BasicTable Search', () => {
     });
   });
 
+  it('🐛 #9802 does not call search.transform for an empty field while typing in another one', async () => {
+    const transform = vi.fn((value: string[]) => ({
+      createdFrom: value[0],
+      createdTo: value[1],
+    }));
+    const { container } = render(
+      <ProTable
+        columns={[
+          { title: 'Keyword', dataIndex: 'keyword' },
+          {
+            title: 'Created At',
+            dataIndex: 'created',
+            hideInTable: true,
+            valueType: 'dateRange',
+            search: { transform },
+          },
+        ]}
+        request={async () => ({ data: [], success: true, total: 0 })}
+        rowKey="id"
+      />,
+    );
+
+    const input = await waitFor(() => {
+      const el = container.querySelector<HTMLInputElement>('[id$="_keyword"]');
+      expect(el).toBeTruthy();
+      return el!;
+    });
+
+    expect(() => {
+      fireEvent.change(input, { target: { value: 'ProComponents' } });
+    }).not.toThrow();
+    expect(transform).not.toHaveBeenCalled();
+  });
+
   it('🎏 replaces the search form when filterType changes (#9613)', async () => {
     const Demo = () => {
       const [filterType, setFilterType] = React.useState<'query' | 'light'>(
@@ -1034,7 +1142,9 @@ describe('BasicTable Search', () => {
     ).toHaveLength(0);
     // cardBordered.table 对表格区照常生效
     expect(
-      container.querySelectorAll('.ant-pro-table .ant-pro-card.ant-card-bordered'),
+      container.querySelectorAll(
+        '.ant-pro-table .ant-pro-card.ant-card-bordered',
+      ),
     ).toHaveLength(1);
   });
 });

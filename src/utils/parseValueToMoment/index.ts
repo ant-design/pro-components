@@ -1,12 +1,14 @@
 import dayjs from 'dayjs';
 import customParseFormat from 'dayjs/plugin/customParseFormat';
-import { isNil } from '../isNil';
+import { isNil } from 'es-toolkit/predicate';
 
 dayjs.extend(customParseFormat);
 
 type DateValue =
   | dayjs.Dayjs
-  | dayjs.Dayjs[]
+  | (dayjs.Dayjs | null | undefined)[]
+  | null
+  | undefined
   | string
   | string[]
   | number
@@ -18,7 +20,11 @@ type DateValue =
  * @param value
  * @returns
  */
-const isMoment = (value: any): boolean => !!value?._isAMomentObject;
+const isMoment = (value: unknown): boolean =>
+  !!value &&
+  typeof value === 'object' &&
+  '_isAMomentObject' in value &&
+  !!value._isAMomentObject;
 
 function hasOwn(source: object, key: string): boolean {
   return Object.prototype.hasOwnProperty.call(source, key);
@@ -52,11 +58,8 @@ export function normalizeSerializedDayjsLike(
       raw instanceof Date ? dayjs(raw) : dayjs(raw as string | number);
     return parsed.isValid() ? parsed : null;
   }
-  if (
-    rec.$isDayjsObject === true &&
-    typeof (value as any).valueOf === 'function'
-  ) {
-    const ms = Number((value as any).valueOf());
+  if (rec.$isDayjsObject === true && typeof value.valueOf === 'function') {
+    const ms = Number(value.valueOf());
     if (Number.isFinite(ms)) {
       const d = dayjs(ms);
       return d.isValid() ? d : null;
@@ -65,21 +68,29 @@ export function normalizeSerializedDayjsLike(
   return null;
 }
 
-export const parseValueToDay = (
+export function parseValueToDay(
+  value: string | number | dayjs.Dayjs | Date,
+  formatter?: string | readonly string[],
+): dayjs.Dayjs | null;
+export function parseValueToDay(
   value: DateValue,
   formatter?: string | readonly string[],
-): dayjs.Dayjs | dayjs.Dayjs[] | null | undefined => {
+): dayjs.Dayjs | (dayjs.Dayjs | null | undefined)[] | null | undefined;
+export function parseValueToDay(
+  value: DateValue,
+  formatter?: string | readonly string[],
+): dayjs.Dayjs | (dayjs.Dayjs | null | undefined)[] | null | undefined {
   if (isNil(value)) {
     return value as null | undefined;
   }
   if (Array.isArray(value)) {
-    return (value as any[]).map(
-      (v) => parseValueToDay(v, formatter) as dayjs.Dayjs,
+    return value.map(
+      (v) => parseValueToDay(v, formatter) as dayjs.Dayjs | null | undefined,
     );
   }
 
   if (isMoment(value)) {
-    return dayjs(value as any);
+    return dayjs(value);
   }
 
   const serialized = normalizeSerializedDayjsLike(value);
@@ -92,10 +103,7 @@ export const parseValueToDay = (
     if (typeof d.clone === 'function' && d.isValid()) {
       return d;
     }
-    const ms =
-      typeof (d as any).valueOf === 'function'
-        ? Number((d as any).valueOf())
-        : NaN;
+    const ms = typeof d.valueOf === 'function' ? Number(d.valueOf()) : NaN;
     if (Number.isFinite(ms)) {
       const fromMs = dayjs(ms);
       if (fromMs.isValid()) {
@@ -116,9 +124,7 @@ export const parseValueToDay = (
      * #8810:syncToUrl 回填的时间戳字符串(10 位秒/13 位毫秒)无法按 format 解析,
      * 导致 date 相关 valueType 显示为空。format 解析失败时按位数识别时间戳。
      */
-    const parseTimestampString = (
-      str: string,
-    ): dayjs.Dayjs | null => {
+    const parseTimestampString = (str: string): dayjs.Dayjs | null => {
       if (!/^\d+$/.test(str)) return null;
       const ms =
         str.length === 10
@@ -177,12 +183,11 @@ export const parseValueToDay = (
 
   if (value && typeof value === 'object') {
     const ms =
-      typeof (value as any).valueOf === 'function'
-        ? Number((value as any).valueOf())
-        : NaN;
+      typeof value.valueOf === 'function' ? Number(value.valueOf()) : NaN;
     if (
       Number.isFinite(ms) &&
-      ((value as any).$isDayjsObject === true || hasOwn(value as object, '$d'))
+      (('$isDayjsObject' in value && value.$isDayjsObject === true) ||
+        hasOwn(value as object, '$d'))
     ) {
       const fromMs = dayjs(ms);
       if (fromMs.isValid()) {
@@ -198,7 +203,7 @@ export const parseValueToDay = (
         ? [...formatter]
         : undefined;
   const fallback = fallbackFormatter
-    ? dayjs(value as any, fallbackFormatter)
-    : dayjs(value as any);
+    ? dayjs(value, fallbackFormatter)
+    : dayjs(value);
   return fallback.isValid() ? fallback : null;
-};
+}

@@ -656,6 +656,14 @@ ProFormCaptcha 是为了支持中后台中常见的验证码功能开发的组�
 | params     | 发起网络请求的参数，与 request 配合使用               | `Record`                                         | -      |
 | fieldProps | antd 组件的 props                                     | `CascaderProps`                                  | -      |
 
+### ProFormColorPicker
+
+通过 `fieldProps` 配置颜色选择器。
+
+| 参数 | 说明 | 类型 |
+| --- | --- | --- |
+| fieldProps | 编辑时可设置 `showText`、`presets` 等属性。组件会合并 `style`，并用内部类名覆盖 `className`。只读模式下的默认颜色选择器不接收 `fieldProps`。 | `ColorPickerProps` |
+
 ### ProFormSwitch
 
 与 [switch](https://ant.design/components/switch-cn/) 相同，通过 fieldProps 配置 switch 的数据。

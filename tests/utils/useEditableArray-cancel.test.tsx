@@ -23,6 +23,11 @@ import {
   type RecordKey,
 } from '../../src/utils/useEditableArray';
 
+const testWindow = window as typeof window & {
+  __editableUtils: ReturnType<typeof useEditableArray<TestRecordType>>;
+  __setEditableDataSource: (data: TestRecordType[]) => void;
+};
+
 type TestRecordType = {
   id: number;
   name: string;
@@ -52,19 +57,19 @@ describe('useEditableArray - Cancel Operation', () => {
       record: TestRecordType & { index?: number },
       originRow: TestRecordType & { index?: number },
       newLineConfig?: NewLineConfig<TestRecordType>,
-    ) => Promise<any | void>;
+    ) => Promise<unknown>;
     onDelete?: (
       key: RecordKey,
       row: TestRecordType & { index?: number },
-    ) => Promise<any | void>;
+    ) => Promise<unknown>;
     onSave?: (
       key: RecordKey,
       record: TestRecordType & { index?: number },
       originRow: TestRecordType & { index?: number },
       newLineConfig?: NewLineConfig<TestRecordType>,
-    ) => Promise<any | void>;
+    ) => Promise<unknown>;
     onValuesChange?: (
-      record: TestRecordType,
+      record: TestRecordType | undefined,
       dataSource: TestRecordType[],
     ) => void;
     tableName?: string;
@@ -87,8 +92,8 @@ describe('useEditableArray - Cancel Operation', () => {
     });
 
     // 暴露到 window 上以便测试访问
-    (window as any).__editableUtils = editableUtils;
-    (window as any).__setEditableDataSource = setDataSource;
+    testWindow.__editableUtils = editableUtils;
+    testWindow.__setEditableDataSource = setDataSource;
 
     return (
       <Form>
@@ -126,9 +131,9 @@ describe('useEditableArray - Cancel Operation', () => {
     );
   };
 
-  const TestComponent: React.FC<
-    React.ComponentProps<typeof InnerComponent>
-  > = (props) => (
+  const TestComponent: React.FC<React.ComponentProps<typeof InnerComponent>> = (
+    props,
+  ) => (
     <App>
       <InnerComponent {...props} />
     </App>
@@ -325,7 +330,7 @@ describe('useEditableArray - Cancel Operation', () => {
         key: RecordKey,
         record: TestRecordType & { index?: number },
         originRow: TestRecordType & { index?: number },
-      ) => Promise<any | void>;
+      ) => Promise<unknown>;
       tableName?: string;
     }> = ({ onCancel, tableName }) => {
       const [dataSource, setDataSource] = useState<TestRecordType[]>([
@@ -559,7 +564,7 @@ describe('useEditableArray - Cancel Operation', () => {
     );
 
     // 添加新行
-    const editableUtils = (window as any).__editableUtils;
+    const editableUtils = testWindow.__editableUtils;
     if (editableUtils) {
       act(() => {
         editableUtils.addEditRecord(
@@ -597,7 +602,7 @@ describe('useEditableArray - Cancel Operation', () => {
   it('📝 clears a cached new row when the parent clears dataSource', async () => {
     render(<TestComponent />);
 
-    let editableUtils = (window as any).__editableUtils;
+    let editableUtils = testWindow.__editableUtils;
     act(() => {
       expect(
         editableUtils.addEditRecord(
@@ -608,11 +613,11 @@ describe('useEditableArray - Cancel Operation', () => {
     });
 
     act(() => {
-      (window as any).__setEditableDataSource([]);
+      testWindow.__setEditableDataSource([]);
     });
 
     await waitFor(() => {
-      editableUtils = (window as any).__editableUtils;
+      editableUtils = testWindow.__editableUtils;
       expect(editableUtils.editableKeys).toEqual([]);
       expect(editableUtils.newLineRecord).toBeUndefined();
     });
@@ -645,7 +650,7 @@ describe('useEditableArray - Cancel Operation', () => {
       });
 
       // 通过 actionRender 访问 preEditRowRef
-      const actionConfig = editableUtils.actionRender({
+      editableUtils.actionRender({
         id: 1,
         name: 'test1',
         index: 0,

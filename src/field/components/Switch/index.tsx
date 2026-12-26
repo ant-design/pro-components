@@ -15,7 +15,7 @@ import { FieldSwitchRead } from './FieldSwitchRead';
  */
 const FieldSwitch: ProFieldFC<{
   text: boolean;
-  fieldProps?: SwitchProps;
+  fieldProps?: SwitchProps & { variant?: 'outlined' | 'borderless' | 'filled' };
   variant?: 'outlined' | 'borderless' | 'filled';
 }> = (
   {

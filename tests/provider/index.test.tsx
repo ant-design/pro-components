@@ -1,4 +1,5 @@
 import {
+  CheckCard,
   ProConfigProvider,
   ProForm,
   ProFormMoney,
@@ -101,6 +102,20 @@ describe('ProConfigProvider', () => {
     );
   });
 
+  it.each([true, false])(
+    'scopes standalone roots with zeroRuntime=%s',
+    (zeroRuntime) => {
+      const { container } = render(
+        <ConfigProvider
+          theme={{ hashed: false, cssVar: { key: 'demo' }, zeroRuntime }}
+        >
+          <CheckCard title="Card" />
+        </ConfigProvider>,
+      );
+      expect(container.querySelector('.ant-pro-checkcard')).toHaveClass('demo');
+    },
+  );
+
   it('keeps explicit Pro token overrides ahead of antd CSS variables', () => {
     const Demo = () => {
       useStyle('ProTokenOverride', (token) => {
@@ -134,7 +149,13 @@ describe('ProConfigProvider', () => {
       return null;
     };
     render(
-      <ConfigProvider theme={{ cssVar: false } as any}>
+      <ConfigProvider
+        theme={
+          { cssVar: false } as unknown as React.ComponentProps<
+            typeof ConfigProvider
+          >['theme']
+        }
+      >
         <ProConfigProvider>
           <Demo />
         </ProConfigProvider>
@@ -157,6 +178,38 @@ describe('ProConfigProvider', () => {
       <ConfigProvider theme={{ cssVar: {} }}>
         <ProConfigProvider>
           <Demo />
+        </ProConfigProvider>
+      </ConfigProvider>,
+    );
+  });
+
+  it('keeps antd component overrides scoped when generating Pro styles', () => {
+    const ReadStyle = () => {
+      useStyle('ScopedComponentTokens', (token) => {
+        expect(token.colorBgContainer).toBe('var(--ant-color-bg-container)');
+        expect(token.fontSizeLG).toBe('var(--ant-font-size-lg)');
+        expect(token.components?.Card).toMatchObject({
+          headerFontSize: 24,
+          bodyPadding: 8,
+        });
+        return {};
+      });
+      return null;
+    };
+
+    render(
+      <ConfigProvider
+        theme={{
+          token: { colorBgContainer: '#ffffff', fontSizeLG: 18 },
+          components: {
+            Tree: { colorBgContainer: 'transparent' },
+            Select: { fontSizeLG: 12 },
+            Card: { headerFontSize: 24 },
+          },
+        }}
+      >
+        <ProConfigProvider token={{ components: { Card: { bodyPadding: 8 } } }}>
+          <ReadStyle />
         </ProConfigProvider>
       </ConfigProvider>,
     );

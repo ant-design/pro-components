@@ -40,13 +40,16 @@ type Props = Parameters<
   >
 >[0];
 
-export function FieldColorPickerEdit(props: Props, ref: any) {
+export function FieldColorPickerEdit(props: Props, ref: unknown) {
   const { text, mode: type, formItemRender, fieldProps } = props;
   const { getPrefixCls } = useContext(ConfigProvider.ConfigContext);
   const prefixCls = getPrefixCls('pro-field-color-picker');
   const intl = useIntl();
 
-  const style = { display: 'table-cell', ...fieldProps.style };
+  const style = {
+    display: 'table-cell',
+    ...(fieldProps as ColorPickerProps | undefined)?.style,
+  };
   const presets = [
     {
       label: intl.getMessage('field.colorPicker.recommended', '推荐'),
@@ -55,7 +58,7 @@ export function FieldColorPickerEdit(props: Props, ref: any) {
   ];
   const dom = (
     <ColorPicker
-      ref={ref}
+      {...{ ref }}
       presets={presets}
       {...fieldProps}
       style={style}

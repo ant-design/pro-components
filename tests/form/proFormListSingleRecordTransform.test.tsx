@@ -10,7 +10,9 @@ import { waitForWaitTime } from '../util';
 describe('ProFormList single-record transform (#9109)', () => {
   it('transform fires for a single record added via creator button', async () => {
     const fn = vi.fn();
-    const formRef = { current: undefined as any };
+    const formRef: {
+      current: import('@ant-design/pro-components').ProFormInstance | undefined;
+    } = { current: undefined };
     const wrapper = render(
       <ProForm formRef={formRef} onFinish={async (v) => fn(v)}>
         <ProFormList
@@ -20,7 +22,7 @@ describe('ProFormList single-record transform (#9109)', () => {
         >
           <ProFormSelect
             name="answer"
-            transform={(value: any) => `${value}:x`}
+            transform={(value: unknown) => `${value}:x`}
             fieldProps={{ options: [{ label: 'A', value: 'A' }] }}
           />
         </ProFormList>

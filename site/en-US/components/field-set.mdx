@@ -222,7 +222,7 @@ ProForm comes with Filed , which basically corresponds to the valueType one by o
 
 | Parameters | Description                                                                                                                                  | Type                                                | Default       |
 | ---------- | -------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------- | ------------- |
-| width      | The length of the Field, we summarize the common Field lengths and suitable scenarios, support some enumeration "xs" , "s" , "m" , "l" , "x" | `number \| "xs" \| "s" \| "m" \| "l" \| "x"`        | -             |
+| width      | Field width in pixels or a preset size.                                                                                                      | `number \| "xs" \| "sm" \| "md" \| "lg" \| "xl"`   | -             |
 | rowProps   | Passed to `Row` when `grid` mode is enabled, Applies only to `ProFormGroup`, `ProFormList`, `ProFormFieldSet`                                | [RowProps](https://ant.design/components/grid/#Row) | &#123; gutter: 8 &#125; |
 | colProps   | Passed to `Col` when `grid` mode is enabled                                                                                                  | [ColProps](https://ant.design/components/grid/#Col) | &#123; xs: 24 &#125;    |
 | tooltip    | will add an icon next to the label to show the configured information when hovered                                                           | `string \| tooltipProps`                            | -             |
@@ -235,11 +235,11 @@ In some cases, we need to adapt the input box according to the page display, exc
 
 ![width info](https://gw.alipayobjects.com/zos/alicdn/oEHLxX9DO/22.jpg)
 
-- `XS=104px` for short numbers, short text or options.
-- `S=216px` for shorter field entries, such as name, phone, ID, etc.
-- `M=328px` Standard width, suitable for most field lengths.
-- `L=440px` Suitable for longer field entries, such as long URLs, tag groups, file paths, etc.
-- `XL=552px` Suitable for long text entry, such as long links, descriptions, notes, etc., usually used with adaptive multi-line input boxes or fixed height text fields.
+- `xs=104px` for short numbers, short text or options.
+- `sm=216px` for shorter field entries, such as name, phone, ID, etc.
+- `md=328px` Standard width, suitable for most field lengths.
+- `lg=440px` Suitable for longer field entries, such as long URLs, tag groups, file paths, etc.
+- `xl=552px` Suitable for long text entry, such as long links, descriptions, notes, etc., usually used with adaptive multi-line input boxes or fixed height text fields.
 
 ### ProFormText
 
@@ -404,7 +404,7 @@ Same as [select](https://ant.design/components/select/). Both request and valueE
 | Parameters   | Description                                                                     | Type                                        | Default |
 | ------------ | ------------------------------------------------------------------------------- | ------------------------------------------- | ------- |
 | valueEnum    | Enumeration of current values [valueEnum](/components/table#valueenum)          | `Record`                                    | -       |
-| request      | Enumerate data from network requests                                            | `()=>Promise<{[key:string`\|`number]:any}>` | -       |
+| request      | Enumerate data from network requests                                            | `()=>Promise<{[key:string`\|`number]:unknown}>` | -       |
 | fetchDataOnSearch | Whether searching re-triggers `request`; set to `false` to fetch once on init and filter locally | `boolean` | `true` |
 | debounceTime | Debounce time, used in conjunction with `request`                               | `number`                                    | -       |
 | params       | Parameters for initiating network requests, used in conjunction with `request`. | `Record`                                    | -       |
@@ -496,7 +496,7 @@ Associated checking (`treeCheckStrictly: false`) does not add half-checked paren
 | Parameters   | Description                                                                     | Type                                        | Default |
 | ------------ | ------------------------------------------------------------------------------- | ------------------------------------------- | ------- |
 | valueEnum    | Enumeration of current values [valueEnum](/components/table#valueenum)          | `Record`                                    | -       |
-| request      | Enumerate data from network requests                                            | `()=>Promise<{[key:string`\|`number]:any}>` | -       |
+| request      | Enumerate data from network requests                                            | `()=>Promise<{[key:string`\|`number]:unknown}>` | -       |
 | debounceTime | Debounce time, used in conjunction with `request`                               | `number`                                    | -       |
 | params       | Parameters for initiating network requests, used in conjunction with `request`. | `Record`                                    | -       |
 | fieldProps   | Props of Ant Design component                                                   | `TreeSelectProps`                           | -       |
@@ -657,6 +657,14 @@ Same as [cascader](https://ant.design/components/cascader-cn/), configure Cascad
 | params     | Parameters for initiating network requests, used in conjunction with `request`.        | `Record`                                         | -       |
 | fieldProps | Props of Ant Design component                                                          | `CascaderProps`                                  | -       |
 
+### ProFormColorPicker
+
+Use `fieldProps` to configure the color picker.
+
+| Parameter | Description | Type |
+| --- | --- | --- |
+| fieldProps | In edit mode, use options such as `showText` and `presets`. The component merges `style` and overrides `className` with its internal class. The default read-only picker ignores `fieldProps`. | `ColorPickerProps` |
+
 ### ProFormSwitch
 
 Same as [switch](https://ant.design/components/switch/), configure Switch data through `fieldProps`.
@@ -812,7 +820,7 @@ Same as [Segmented](https://ant.design/components/segmented-cn/). Supports both 
 | Parameters   | Description                                                                     | Type                                        | Default |
 | ------------ | ------------------------------------------------------------------------------- | ------------------------------------------- | ------- |
 | valueEnum    | Enumeration of current values [valueEnum](/components/table#valueenum)          | `Record`                                    | -       |
-| request      | Enumerate data from network requests                                            | `()=>Promise<{[key:string`\|`number]:any}>` | -       |
+| request      | Enumerate data from network requests                                            | `()=>Promise<{[key:string`\|`number]:unknown}>` | -       |
 | debounceTime | Debounce time, used in conjunction with `request`                               | `number`                                    | -       |
 | params       | Parameters for initiating network requests, used in conjunction with `request`. | `Record`                                    | -       |
 | fieldProps   | Props of Ant Design component                                                   | `Segmented `                                | -       |

@@ -1,4 +1,8 @@
-import { LightFilter, ProFormText, QueryFilter } from '@ant-design/pro-components';
+import {
+  LightFilter,
+  ProFormText,
+  QueryFilter,
+} from '@ant-design/pro-components';
 import { _el, _rs } from '@rc-component/resize-observer/es/utils/observerUtil';
 import {
   act,
@@ -64,9 +68,9 @@ describe('✔️ LightFilter', () => {
 
     // 点击 FieldLabel 触发 Popover 展开，然后点击清除
     await act(async () => {
-      html.baseElement.querySelector('.ant-pro-core-field-label')?.dispatchEvent(
-        new MouseEvent('click', { bubbles: true }),
-      );
+      html.baseElement
+        .querySelector('.ant-pro-core-field-label')
+        ?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
     });
 
     await waitFor(() => html.findAllByText('清除'));
@@ -98,7 +102,7 @@ describe('✔️ LightFilter', () => {
     await waitForWaitTime(200);
 
     const dom = html.baseElement.querySelector('form')!;
-    // @ts-ignore
+
     dom.getBoundingClientRect = () => {
       return {
         x: 0,
@@ -109,6 +113,7 @@ describe('✔️ LightFilter', () => {
         right: 0,
         top: 0,
         width: 200,
+        toJSON: () => ({}),
       };
     };
 
@@ -120,9 +125,12 @@ describe('✔️ LightFilter', () => {
 
     act(() => {
       _rs([
-        // @ts-ignore
         {
-          target: dom!,
+          target: dom,
+          contentRect: dom.getBoundingClientRect(),
+          borderBoxSize: [],
+          contentBoxSize: [],
+          devicePixelContentBoxSize: [],
         },
       ]);
     });

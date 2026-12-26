@@ -11,6 +11,16 @@ const viVN: ProLocale = {
       confirm: 'Xác nhận',
       itemUnit: 'Mục',
     },
+    compactFilter: {
+      placeholder: 'Nhấp vào đây để thêm điều kiện lọc',
+      add: 'Thêm bộ lọc',
+      expandAll: 'Xem tất cả',
+      noMore: 'Không còn điều kiện lọc nào nữa',
+      confirm: 'OK',
+      cancel: 'Hủy',
+      selectAll: 'Chọn tất cả',
+      clear: 'Xóa',
+    },
   },
   field: {
     colorPicker: {

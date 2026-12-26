@@ -22,7 +22,7 @@ order: 0
 
 ### 搜索栏类型切换
 
-通过 Segmented 切换 `search.filterType`，在查询表单（query）和轻量筛选（light）之间一键切换。
+通过 Segmented 切换 `search.filterType`，在查询表单（query）、轻量筛选（light）和紧凑筛选（compact）之间一键切换。
 
 
 ```tsx file="<root>/demos/table/enum-filter-type.tsx" title="搜索栏类型切换" preview
@@ -83,10 +83,10 @@ formItemRender: (
  formItemRender?: (
     item: ProColumns<T>,
     config: {
-      value?: any;
-      onSelect?: (value: any) => void;
+      value?: unknown;
+      onSelect?: (value: unknown) => void;
       type: ProTableTypes;
-      defaultRender: (newItem: ProColumns<any>) => JSX.Element | null;
+      defaultRender: (newItem: ProColumns) => JSX.Element | null;
     },
     form: FormInstance,
   ) => JSX.Element | false | null;

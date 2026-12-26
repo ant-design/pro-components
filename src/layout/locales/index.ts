@@ -1,4 +1,5 @@
 import { isBrowser } from '../../utils';
+import arEGLocal from './ar-EG';
 import enUSLocal from './en-US';
 import itITLocal from './it-IT';
 import koKRLocal from './ko-KR';
@@ -11,6 +12,7 @@ const locales = {
   'en-US': enUSLocal,
   'it-IT': itITLocal,
   'ko-KR': koKRLocal,
+  'ar-EG': arEGLocal,
 };
 
 type GLocaleWindow = {

@@ -11,6 +11,16 @@ const caES: ProLocale = {
       confirm: 'Confirmar',
       itemUnit: 'Elements',
     },
+    compactFilter: {
+      placeholder: 'Feu clic aquí per afegir condicions de filtre',
+      add: 'Afegeix filtre',
+      expandAll: 'Veure-ho tot',
+      noMore: 'No hi ha més condicions de filtre',
+      confirm: 'Confirma',
+      cancel: 'Cancel·la',
+      selectAll: 'Selecciona-ho tot',
+      clear: 'Esborra',
+    },
   },
   field: {
     colorPicker: {

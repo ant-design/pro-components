@@ -16,7 +16,12 @@ export type { FieldMoneyProps };
 /**
  * 金额组件
  */
-const FieldMoney: ProFieldFC<FieldMoneyProps> = (
+const FieldMoney: ProFieldFC<
+  FieldMoneyProps,
+  Omit<import('antd').InputNumberProps<string | number>, 'onBlur'> & {
+    onBlur?: (value: string) => void;
+  } & Partial<FieldMoneyProps> & { visible?: boolean; open?: boolean }
+> = (
   {
     text,
     mode: type,
@@ -27,7 +32,7 @@ const FieldMoney: ProFieldFC<FieldMoneyProps> = (
     valueEnum,
     placeholder,
     locale,
-    customSymbol = fieldProps.customSymbol,
+    customSymbol = fieldProps?.customSymbol,
     numberFormatOptions = fieldProps?.numberFormatOptions,
     numberPopoverRender = fieldProps?.numberPopoverRender || false,
     ...rest
@@ -47,11 +52,11 @@ const FieldMoney: ProFieldFC<FieldMoneyProps> = (
       return customSymbol;
     }
 
-    if (rest.moneySymbol === false || fieldProps.moneySymbol === false) {
+    if (rest.moneySymbol === false || fieldProps?.moneySymbol === false) {
       return undefined;
     }
     return intl.getMessage('moneySymbol', '¥');
-  }, [customSymbol, fieldProps.moneySymbol, intl, rest.moneySymbol]);
+  }, [customSymbol, fieldProps?.moneySymbol, intl, rest.moneySymbol]);
 
   const localeMeta = useMemo(
     () => getLocaleMoneyMeta(locale, numberFormatOptions),

@@ -15,7 +15,9 @@ export default () => (
     columns={[{ title: '服务名称', dataIndex: 'name' }]}
     pagination={false}
     request={async ({ name }) => {
-      const data = services.filter((item) => !name || item.name.includes(name));
+      const data = services.filter(
+        (item) => !name || item.name.includes(String(name)),
+      );
       return { data, total: data.length, success: true };
     }}
     search={{

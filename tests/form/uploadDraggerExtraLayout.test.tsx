@@ -24,7 +24,7 @@ describe('#9240 UploadDragger 进度条与 extra 布局隔离', () => {
               status: 'uploading',
               percent: 50,
             },
-          ] as any}
+          ]}
         />
       </ProForm>,
     );

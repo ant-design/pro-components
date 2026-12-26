@@ -11,6 +11,16 @@ const jaJP: ProLocale = {
       confirm: '確認',
       itemUnit: 'アイテム',
     },
+    compactFilter: {
+      placeholder: 'ここをクリックしてフィルター条件を追加',
+      add: 'フィルターを追加',
+      expandAll: 'すべて表示',
+      noMore: 'これ以上のフィルター条件はありません',
+      confirm: '確定',
+      cancel: 'キャンセル',
+      selectAll: 'すべて選択',
+      clear: 'クリア',
+    },
   },
   field: {
     colorPicker: {

@@ -22,8 +22,12 @@ export const dependency = <DataType, ValueType>(
     if (!Array.isArray(item.name ?? fieldProps?.name)) return null;
 
     return (
-      <ProFormDependency name={item.name} {...fieldProps} key={item.key}>
-        {(values: any) => {
+      <ProFormDependency<DataType>
+        name={item.name}
+        {...fieldProps}
+        key={item.key}
+      >
+        {(values) => {
           if (!item.columns || typeof item.columns !== 'function') return null;
           return helpers.genItems(item.columns(values));
         }}

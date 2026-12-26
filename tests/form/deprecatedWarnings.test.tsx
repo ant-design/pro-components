@@ -1,4 +1,5 @@
 import {
+  LightFilter,
   ProFormDateRangePicker,
   ProFormSelect,
   ProTable,
@@ -30,6 +31,7 @@ const captureConsoleMessages = () => {
 const expectNoLegacyWarnings = (messages: string) => {
   expect(messages).not.toMatch(/findDOMNode/i);
   expect(messages).not.toMatch(/bordered.*deprecated/i);
+  expect(messages).not.toMatch(/labelAlign.*deprecated/i);
 };
 
 describe('deprecated API warnings on antd 6', () => {
@@ -74,6 +76,22 @@ describe('deprecated API warnings on antd 6', () => {
           ]}
         />
       </QueryFilter>,
+    );
+
+    expectNoLegacyWarnings(getMessages());
+  });
+
+  it('renders LightFilter fields without labelAlign warnings', () => {
+    const getMessages = captureConsoleMessages();
+
+    render(
+      <LightFilter>
+        <LightFilter.select
+          name="status"
+          label="Status"
+          valueEnum={{ open: 'Open', closed: 'Closed' }}
+        />
+      </LightFilter>,
     );
 
     expectNoLegacyWarnings(getMessages());

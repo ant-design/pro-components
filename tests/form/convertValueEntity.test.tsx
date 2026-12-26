@@ -3,8 +3,8 @@ import {
   ProFormDateTimeRangePicker,
   ProFormText,
 } from '@ant-design/pro-components';
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, render } from '@testing-library/react';
+import { afterEach, describe, expect, it } from 'vitest';
 import { waitForWaitTime } from '../util';
 
 afterEach(() => {
@@ -17,15 +17,32 @@ afterEach(() => {
  */
 describe('#9120 convertValue entity param', () => {
   it('convertValue receives whole-form entity as third param', async () => {
-    const seenEntities: any[] = [];
-    const formRef = { current: undefined as any };
+    const seenEntities: {
+      entity?: Record<string, unknown>;
+      value: unknown;
+      namePath: unknown;
+    }[] = [];
+    const formRef: {
+      current: import('@ant-design/pro-components').ProFormInstance | undefined;
+    } = { current: undefined };
 
     render(
-      <ProForm formRef={formRef} initialValues={{ startDate: '2024-01-01', endDate: '2024-01-02', title: 't' }}>
+      <ProForm
+        formRef={formRef}
+        initialValues={{
+          startDate: '2024-01-01',
+          endDate: '2024-01-02',
+          title: 't',
+        }}
+      >
         <ProFormText name="title" />
         <ProFormDateTimeRangePicker
           name="range"
-          convertValue={(value: any, namePath: any, entity: any) => {
+          convertValue={(
+            value: unknown,
+            namePath: unknown,
+            entity?: Record<string, unknown>,
+          ) => {
             seenEntities.push({ value, namePath, entity });
             // 跨字段还原:从 entity 中取 startDate/endDate 组成 range
             if (entity?.startDate && entity?.endDate) {
@@ -33,7 +50,7 @@ describe('#9120 convertValue entity param', () => {
             }
             return value;
           }}
-          transform={(value: any) => ({
+          transform={(value: string[]) => ({
             startDate: value?.[0],
             endDate: value?.[1],
           })}
@@ -47,7 +64,7 @@ describe('#9120 convertValue entity param', () => {
     expect(seenEntities.length).toBeGreaterThan(0);
     const last = seenEntities[seenEntities.length - 1];
     expect(last.entity).toBeTruthy();
-    expect(last.entity.startDate).toBe('2024-01-01');
-    expect(last.entity.endDate).toBe('2024-01-02');
+    expect(last.entity?.startDate).toBe('2024-01-01');
+    expect(last.entity?.endDate).toBe('2024-01-02');
   });
 });

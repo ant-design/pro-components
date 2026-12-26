@@ -64,7 +64,8 @@ function setQueryToCurrentUrl(params: Record<string, unknown>): URL {
   });
   if (isHashRouterUrl(url)) {
     const queryIndex = url.hash.indexOf('?');
-    const hashPath = queryIndex === -1 ? url.hash : url.hash.slice(0, queryIndex);
+    const hashPath =
+      queryIndex === -1 ? url.hash : url.hash.slice(0, queryIndex);
     const nextSearch = searchParams.toString();
     url.hash = `${hashPath}${nextSearch ? `?${nextSearch}` : ''}`;
   }
@@ -90,17 +91,12 @@ function parseValue(
   if (type === Number) {
     return Number(value);
   }
-  if (
-    type === Boolean ||
-    _value === 'true' ||
-    _value === 'false'
-  ) {
+  if (type === Boolean || _value === 'true' || _value === 'false') {
     return booleanValues[String(value)] as boolean;
   }
   if (Array.isArray(type)) {
-    return (
-      type.find((item) => item == value) ?? defaultParams[key]
-    ) as string | number;
+    return (type.find((item) => item == value) ?? defaultParams[key]) as
+      string | number;
   }
   return value as string | number | boolean | string[];
 }
@@ -110,7 +106,7 @@ export function useUrlSearchParams(
   config: { disabled?: boolean } = { disabled: false },
 ): [
   Record<string, string | number | boolean | string[]>,
-  (value: Record<string, string | number>) => void,
+  (value: Record<string, unknown>) => void,
 ] {
   const [, forceUpdate] = useState<Record<string, unknown>>();
   const locationSearch =
@@ -135,9 +131,11 @@ export function useUrlSearchParams(
     }
     type Pair = { key: string; value: string };
     const result: Pair[] = [];
-    (urlSearchParams as URLSearchParams).forEach((value: string, key: string) => {
-      result.push({ key, value });
-    });
+    (urlSearchParams as URLSearchParams).forEach(
+      (value: string, key: string) => {
+        result.push({ key, value });
+      },
+    );
     const grouped = result.reduce<Record<string, Pair[]>>((acc, val) => {
       (acc[val.key] = acc[val.key] || []).push(val);
       return acc;
@@ -166,7 +164,7 @@ export function useUrlSearchParams(
     const currentSearch = readLocationSearchString();
     const nextSearch = getSearchString(url);
     if (currentSearch !== nextSearch) {
-      window.history.replaceState({}, '', url.toString());
+      window.history.replaceState(window.history.state, '', url.toString());
     }
     const prev =
       urlSearchParams instanceof URLSearchParams
@@ -187,7 +185,7 @@ export function useUrlSearchParams(
     redirectToNewSearchParams({ ...initial, ...params });
   }, [config.disabled, params]);
 
-  const setParams = (newParams: Record<string, string | number>) => {
+  const setParams = (newParams: Record<string, unknown>) => {
     redirectToNewSearchParams(newParams);
   };
 

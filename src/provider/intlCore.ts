@@ -12,7 +12,7 @@ export type IntlType = {
  * 这里要显式保存一份 messages 引用，而不是在运行时从 `intlMap['zh-CN'].getMessage` 取值，
  * 避免"createIntl 自身被改动为其他 fallback 策略时出现递归"的风险。
  */
-const zhCNMessages: Record<string, any> = zhCN;
+const zhCNMessages: Record<string, unknown> = zhCN;
 
 /**
  * 从 locale messages 中按 id 取值的工具。id 支持点号路径和方括号下标：
@@ -22,7 +22,7 @@ const zhCNMessages: Record<string, any> = zhCN;
  * 的 `pagination.total.range: ' '`），不应被当作缺失而回落到 zh-CN（#9016）。
  */
 const getMessageByPath = (
-  messages: Record<string, any>,
+  messages: Record<string, unknown>,
   id: string,
 ): string | undefined => {
   const value = get(
@@ -44,7 +44,7 @@ const getMessageByPath = (
  */
 export const createIntl = (
   locale: string,
-  localeMap: Record<string, any>,
+  localeMap: Record<string, unknown>,
 ): IntlType => ({
   getMessage: (id: string, defaultMessage: string) => {
     const msg = getMessageByPath(localeMap, id);

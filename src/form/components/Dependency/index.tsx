@@ -2,19 +2,19 @@ import { get, set } from '@rc-component/util';
 import type { FormItemProps } from 'antd';
 import { Form } from 'antd';
 import type { NamePath } from 'antd/lib/form/interface';
-import merge from 'es-toolkit/compat/merge';
+import { merge } from 'es-toolkit/object';
 import React, { useContext, useMemo } from 'react';
 import { isDeepEqualReact, ProFormContext } from '../../../utils';
 import type { ProFormInstance } from '../../BaseForm/typing';
 import { FormListContext } from '../List/FormListContext';
 
-declare type RenderChildren<Values = any> = (
-  values: Record<string, any>,
+declare type RenderChildren<Values = Record<string, unknown>> = (
+  values: Values,
   form: ProFormInstance<Values>,
 ) => React.ReactNode;
 
-export type ProFormDependencyProps<T = Record<string, any>> = Omit<
-  FormItemProps<any>,
+export type ProFormDependencyProps<T = Record<string, unknown>> = Omit<
+  FormItemProps<unknown>,
   'name' | 'noStyle' | 'children' | 'label'
 > & {
   name: NamePath[];
@@ -23,7 +23,7 @@ export type ProFormDependencyProps<T = Record<string, any>> = Omit<
   children: RenderChildren<T>;
 };
 
-const ProFormDependency = <T,>({
+const ProFormDependency = <T = Record<string, unknown>,>({
   name: nameList,
   originDependencies = nameList,
   children,
@@ -78,14 +78,14 @@ const ProFormDependency = <T,>({
       }}
     >
       {(form) => {
-        let values: Record<string, any> = {};
+        let values: object = {};
         for (let i = 0; i < nameList.length; i++) {
           const itemName = flattenNames[i];
           const originName = originDependencies[i];
           let value = context.getFieldFormatValueObject?.(itemName);
           if (value && Object.keys(value).length) {
             // transform 会生成多余的value，这里需要注入一下
-            values = merge({}, values, value);
+            values = merge(merge({}, values), value);
             if (get(value, itemName)) {
               values = set(values, [originName].flat(1), get(value, itemName));
             }
@@ -96,10 +96,13 @@ const ProFormDependency = <T,>({
             }
           }
         }
-        return children?.(values, {
-          ...form,
-          ...context,
-        } as ProFormInstance<any>);
+        return children?.(
+          values as T,
+          {
+            ...form,
+            ...context,
+          } as ProFormInstance<T>,
+        );
       }}
     </Form.Item>
   );

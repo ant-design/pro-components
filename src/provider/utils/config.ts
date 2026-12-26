@@ -1,19 +1,22 @@
 import type { ThemeConfig } from 'antd';
 import { theme as antdTheme } from 'antd';
-import type { IntlType } from '../intl';
-import { findIntlKeyByAntdLocaleKey, intlMap, zhCNIntl } from '../intl';
+import { defaultIntl } from '../defaultIntl';
+import type { IntlType } from '../intlCore';
+import { getRuntimeIntl } from '../intlRuntime';
 
 type WithoutUndefined<T> = Partial<{
   [P in keyof T]: Exclude<T[P], undefined>;
 }>;
 
-export function omitUndefined<T extends Record<string, any>>(
+export function omitUndefined<T extends object>(
   obj: T,
 ): WithoutUndefined<T> | undefined {
   const result = Object.fromEntries(
     Object.entries(obj).filter(([, value]) => value !== undefined),
   );
-  return Object.keys(result).length ? (result as WithoutUndefined<T>) : undefined;
+  return Object.keys(result).length
+    ? (result as WithoutUndefined<T>)
+    : undefined;
 }
 
 export function isNeedOpenHash(): boolean {
@@ -43,8 +46,7 @@ export function resolveIntl(
 ): IntlType {
   if (propsIntl) return propsIntl;
   if (parentIntl && parentIntl.locale !== 'default') return parentIntl;
-  const key = antdLocaleName && findIntlKeyByAntdLocaleKey(antdLocaleName);
-  return (key && intlMap[key as keyof typeof intlMap]) || zhCNIntl;
+  return getRuntimeIntl(antdLocaleName) || defaultIntl;
 }
 
 export function resolveThemeAlgorithm(

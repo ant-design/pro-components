@@ -1,14 +1,13 @@
 import { useControlledState } from '@rc-component/util';
 import React, { useCallback, useMemo, useRef } from 'react';
 import { ParamsType } from '../../../provider';
-import { useRefFunction } from '../../../utils';
 import { ProColumns } from '../../typing';
 import { buildEditableTableRowKey } from '../../utils';
 import EditableProTable, { EditableProTableProps } from './index';
 import { useEditableKeysChange } from './useEditableKeysChange';
 
 export function RowEditorTable<
-  DataType extends Record<string, any>,
+  DataType extends object,
   Params extends ParamsType = ParamsType,
   ValueType = 'text',
 >(props: EditableProTableProps<DataType, Params, ValueType>) {
@@ -55,7 +54,7 @@ export function RowEditorTable<
     () =>
       (props?.columns?.map((item) => ({
         ...item,
-        onCell: (record: any, rowIndex: any) => ({
+        onCell: (record: DataType, rowIndex?: number) => ({
           onDoubleClick: () => {
             cancelExitEditing();
             handleEditableKeysChange([getRowKey(record, rowIndex)]);
@@ -63,8 +62,14 @@ export function RowEditorTable<
           onBlur: scheduleExitEditing,
           onFocus: cancelExitEditing,
         }),
-      })) as ProColumns<any, ValueType>[]) ?? [],
-    [props.columns, getRowKey, scheduleExitEditing, cancelExitEditing, handleEditableKeysChange],
+      })) as ProColumns<DataType, ValueType>[]) ?? [],
+    [
+      props.columns,
+      getRowKey,
+      scheduleExitEditing,
+      cancelExitEditing,
+      handleEditableKeysChange,
+    ],
   );
 
   return (

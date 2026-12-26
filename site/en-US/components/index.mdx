@@ -143,8 +143,8 @@ export type ProSchema<T = unknown, U = string, Extra = unknown> = {
     item: ProSchema<T, U, Extra>,
     config: {
       index?: number;
-      value?: any;
-      onSelect?: (value: any) => void;
+      value?: unknown;
+      onSelect?: (value: unknown) => void;
       type: ProSchemaComponentTypes;
       defaultRender: (newItem: ProSchema<T, U, Extra>) => JSX.Element | null;
     },
@@ -155,9 +155,9 @@ export type ProSchema<T = unknown, U = string, Extra = unknown> = {
    * @name Custom render
    * @description must return string
    */
-  renderText?: (text: any, record: T, index: number, action: ProCoreActionType) => any;
+  renderText?: (text: unknown, record: T, index: number, action: ProCoreActionType) => unknown;
 
-  fieldProps?: any;
+  fieldProps?: Record<string, unknown>;
   /**
    * @name The type of the mapped value
    */
@@ -172,7 +172,7 @@ export type ProSchema<T = unknown, U = string, Extra = unknown> = {
    * @name Parameter requested from the server, changes will trigger a reload
    */
   params?: {
-    [key: string]: any;
+    [key: string]: unknown;
   };
   /**
    * @name hidden in descriptions

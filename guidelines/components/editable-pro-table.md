@@ -19,7 +19,7 @@
   - `type`: 'single' | 'multiple' (default: 'single').
   - `editableKeys`: Keys of the rows currently being edited (controlled).
   - `onChange`: Callback when data changes.
-  - `onSave`: Async callback when a row is saved. `(key, record, originRow) => Promise<any>`
+  - `onSave`: Async callback when a row is saved. `(key, record, originRow) => Promise<unknown>`
   - `onDelete`: Async callback when a row is deleted.
   - `actionRender`: Custom render for the action column.
 - `recordCreatorProps`: Configuration for the "Add New" button.

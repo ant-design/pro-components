@@ -41,8 +41,8 @@ describe('ProForm.FormItemRender target branch test', () => {
       { name: 'field2', valuePropName: 'value', trigger: 'onChange' },
     ];
 
-    const { result } = renderHook(
-      () => useControlModel({ value, onChange }, model as any) as any,
+    const { result } = renderHook(() =>
+      useControlModel({ value, onChange }, model),
     );
 
     expect(result.current).toEqual({
@@ -85,7 +85,7 @@ describe('ProForm.FormItemRender target branch test', () => {
 
   // 测试用例1：验证函数是否正确提取了value和onChange属性
   test('pickControlProps extracts value and onChange properties correctly', () => {
-    const props: any = {
+    const props = {
       value: 'initial value',
       onChange: (newValue: string) => {
         console.log('New value:', newValue);
@@ -102,7 +102,7 @@ describe('ProForm.FormItemRender target branch test', () => {
 
   // 测试用例2：验证onChange函数是否正确处理传入的值
   test('onChange function extracts value correctly', () => {
-    const props: any = {
+    const props = {
       value: 'initial value',
       onChange: (newValue: string) => {
         expect(newValue).toBe('updated value');
@@ -116,7 +116,7 @@ describe('ProForm.FormItemRender target branch test', () => {
 
   // 测试用例3：验证onChange函数是否正确处理传入的事件对象
   test('onChange function extracts value from event object correctly', () => {
-    const props: any = {
+    const props = {
       value: 'initial value',
       onChange: (newValue: string) => {
         expect(newValue).toBe('event value');
@@ -135,7 +135,7 @@ describe('ProForm.FormItemRender target branch test', () => {
   });
 
   test('pickControlPropsWithId extracts value, onChange, id and aria attributes', () => {
-    const props: any = {
+    const props = {
       value: 'test value',
       onChange: vi.fn(),
       id: 'field-id',
@@ -157,7 +157,7 @@ describe('ProForm.FormItemRender target branch test', () => {
   });
 
   test('pickControlPropsWithId omits undefined aria attributes', () => {
-    const props: any = {
+    const props = {
       value: '',
       onChange: vi.fn(),
       id: 'field-id',

@@ -11,6 +11,16 @@ const enGB: ProLocale = {
       confirm: 'Confirm',
       itemUnit: 'Items',
     },
+    compactFilter: {
+      placeholder: 'Click here to add filter conditions',
+      add: 'Add filter',
+      expandAll: 'View all',
+      noMore: 'No more filter conditions',
+      confirm: 'OK',
+      cancel: 'Cancel',
+      selectAll: 'Select all',
+      clear: 'Clear',
+    },
   },
   field: {
     colorPicker: {

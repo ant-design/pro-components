@@ -3,13 +3,19 @@ import React from 'react';
 import type { ProFieldFC } from '../../types';
 
 export function FieldRateEdit(
-  props: Parameters<ProFieldFC<{ text: string }>>[0],
+  props: Parameters<ProFieldFC<{ text: string }, import('antd').RateProps>>[0],
   ref: React.Ref<unknown>,
 ) {
   const { text, mode, formItemRender, fieldProps } = props;
-  const dom = <Rate allowHalf ref={ref as React.Ref<any>} {...fieldProps} />;
+  const dom = (
+    <Rate
+      allowHalf
+      ref={ref as React.Ref<React.ComponentRef<typeof import('antd').Rate>>}
+      {...fieldProps}
+    />
+  );
   if (formItemRender) {
-    return formItemRender(text, { mode, ...fieldProps }, dom);
+    return formItemRender(text, { ...fieldProps, mode }, dom);
   }
   return dom;
 }

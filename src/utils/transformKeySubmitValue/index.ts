@@ -1,12 +1,12 @@
 import { get } from '@rc-component/util';
-import cloneDeep from 'es-toolkit/compat/cloneDeep';
 import set from 'es-toolkit/compat/set';
+import { cloneDeep } from 'es-toolkit/object';
+import { isNil } from 'es-toolkit/predicate';
 import React from 'react';
-import { isNil } from '../isNil';
 import type { SearchTransformKeyFn } from '../typing';
 
 export interface DataFormatMapType {
-  [key: string]: SearchTransformKeyFn | undefined | DataFormatMapType;
+  [key: string]: SearchTransformKeyFn | undefined | null | DataFormatMapType;
 }
 
 /**
@@ -16,7 +16,7 @@ export interface DataFormatMapType {
  * @param itemValue - 要检查的值
  * @returns 如果是普通对象返回 true，否则返回 false
  */
-export function isPlainObj(itemValue: any): boolean {
+export function isPlainObj(itemValue: unknown): boolean {
   // 如果不是对象类型，直接返回 false
   if (typeof itemValue !== 'object') {
     return false;
@@ -68,7 +68,7 @@ function parseDotPath(dotPath: string): (string | number)[] {
 function filterNilTransforms(
   dataFormatMapRaw: Record<
     string,
-    SearchTransformKeyFn | undefined | DataFormatMapType
+    SearchTransformKeyFn | undefined | null | DataFormatMapType
   >,
 ): Record<string, SearchTransformKeyFn> {
   const filtered: Record<string, SearchTransformKeyFn> = {};
@@ -92,14 +92,14 @@ function filterNilTransforms(
 function separateTransformFormats(
   dataFormatMapRaw: Record<
     string,
-    SearchTransformKeyFn | undefined | DataFormatMapType
+    SearchTransformKeyFn | undefined | null | DataFormatMapType
   >,
 ): {
   dotPathTransforms: Record<string, SearchTransformKeyFn>;
-  objectTransforms: Record<string, any>;
+  objectTransforms: Record<string, unknown>;
 } {
   const dotPathTransforms: Record<string, SearchTransformKeyFn> = {};
-  const objectTransforms: Record<string, any> = {};
+  const objectTransforms: Record<string, unknown> = {};
 
   for (const key in dataFormatMapRaw) {
     const value = dataFormatMapRaw[key];
@@ -121,10 +121,12 @@ function separateTransformFormats(
  *
  * @param result - 要转换的数据对象
  * @param dotPathTransforms - 点号路径转换配置
+ * @param transformNil - when false, transform is not called for null / undefined values (#9802)
  */
 function processDotPathTransforms(
-  result: any,
+  result: Record<string, unknown>,
   dotPathTransforms: Record<string, SearchTransformKeyFn>,
+  transformNil: boolean,
 ): void {
   // 用 Object.keys 替代 for...in：
   //  - for...in 会遍历到原型链上的 enumerable 属性（虽然这里上游已经过滤过，但守门更稳）
@@ -140,6 +142,7 @@ function processDotPathTransforms(
     // 获取要转换的值
     const currentValue = get(result, pathArray);
     if (currentValue === undefined) continue;
+    if (!transformNil && isNil(currentValue)) continue;
 
     // 执行转换
     const transformed = transform(currentValue, pathArray.map(String), result);
@@ -200,7 +203,7 @@ function processDotPathTransforms(
  * @returns 找到的转换函数或 undefined
  */
 function findNestedTransformFunction(
-  currentTransforms: any,
+  currentTransforms: Record<string, unknown>,
   parentsKey: React.Key[],
   entityKey: string,
 ): SearchTransformKeyFn | undefined {
@@ -223,8 +226,8 @@ function findNestedTransformFunction(
  * 返回的对象被错误地合并到当前层而不是 root。这里改为按 `rootValues` 的真实形状逐段下钻，
  * 只要中途任意一段父节点本身是数组就返回 true。
  */
-function isInArrayPath(rootValues: any, parentsKey: React.Key[]): boolean {
-  let cursor: any = rootValues;
+function isInArrayPath(rootValues: unknown, parentsKey: React.Key[]): boolean {
+  let cursor: unknown = rootValues;
   for (const segment of parentsKey) {
     if (Array.isArray(cursor)) return true;
     if (cursor == null || typeof cursor !== 'object') return false;
@@ -243,24 +246,26 @@ function isInArrayPath(rootValues: any, parentsKey: React.Key[]): boolean {
  * @param rootAllValues - 根级表单对象（与 `SearchTransformKeyFn` 第三参一致），整次转换过程中保持不变引用
  * @param omitNil - false 时保留值为 null / undefined 的字段（#8044），
  *   默认 true 保持历史协议"ignore null"
+ * @param transformNil - when false, transform is not called for null / undefined values (#9802)
  * @returns 处理后的结果
  *
- * 设计说明：旧实现带有 `visited: Set<any>` 用于防止循环引用，但 `transformKeySubmitValue`
+ * 设计说明：旧实现带有 `visited: Set<unknown>` 用于防止循环引用，但 `transformKeySubmitValue`
  * 入口已经做过 `cloneDeep(values)`，且 antd Form 的 values 由用户输入序列化产生，必然
  * 是 DAG / 树结构（无循环引用），该 Set 是 dead code，已删除以减少递归参数数量。
  */
 function processNestedObjectTransforms(
-  currentValues: any,
+  currentValues: Record<string, unknown>,
   parentsKey: React.Key[] | undefined,
-  currentTransforms: any,
-  rootLevelMerges: any[],
-  rootAllValues: any,
-  omitNil?: boolean,
-): any {
+  currentTransforms: Record<string, unknown>,
+  rootLevelMerges: unknown[],
+  rootAllValues: Record<string, unknown>,
+  omitNil: boolean | undefined,
+  transformNil: boolean,
+): Record<string, unknown> {
   const isArrayValues = Array.isArray(currentValues);
-  const currentResult: any = isArrayValues ? [] : {};
+  const currentResult = (isArrayValues ? [] : {}) as Record<string, unknown>;
 
-  if (currentValues == null || currentValues === undefined) {
+  if (currentValues == null) {
     return currentResult;
   }
 
@@ -287,13 +292,13 @@ function processNestedObjectTransforms(
       );
     }
 
-    if (transformFunction && typeof transformFunction === 'function') {
+    if (
+      transformFunction &&
+      typeof transformFunction === 'function' &&
+      (transformNil || !isNil(itemValue))
+    ) {
       const namePath = nextParentsKey.map((k) => String(k));
-      const transformed = transformFunction(
-        itemValue,
-        namePath,
-        rootAllValues,
-      );
+      const transformed = transformFunction(itemValue, namePath, rootAllValues);
 
       if (
         typeof transformed === 'object' &&
@@ -321,11 +326,12 @@ function processNestedObjectTransforms(
       // 数组（如 ProFormList 的值）：逐元素递归。
       // transform 配置树可能是数组（namePathSet 按数字索引生成）或对象（'0' 作为 key），
       // 都按索引下钻，保持两种形态兼容（#9129/#9238）。
-      const arrayTransforms =
+      const arrayTransforms = (
         currentTransforms[entityKey] &&
         typeof currentTransforms[entityKey] === 'object'
           ? currentTransforms[entityKey]
-          : currentTransforms;
+          : currentTransforms
+      ) as Record<string, unknown>;
       const nestedArray = itemValue.map((arrayItem, arrayIndex) => {
         if (isNil(arrayItem)) {
           return omitNil === false ? arrayItem : undefined;
@@ -344,21 +350,23 @@ function processNestedObjectTransforms(
           rootLevelMerges,
           rootAllValues,
           omitNil,
+          transformNil,
         );
       });
       currentResult[entityKey] = nestedArray;
-    } else if (isPlainObj(itemValue) && !isNil(itemValue)) {
+    } else if (isPlainObj(itemValue) && itemValue != null) {
       // 递归处理嵌套对象（但跳过 null 值）
       const nestedTransforms = currentTransforms[entityKey];
       if (nestedTransforms && typeof nestedTransforms === 'object') {
         // 如果当前键有嵌套转换配置，传递嵌套配置
         const nested = processNestedObjectTransforms(
-          itemValue,
+          itemValue as Record<string, unknown>,
           nextParentsKey,
-          nestedTransforms,
+          nestedTransforms as Record<string, unknown>,
           rootLevelMerges,
           rootAllValues,
           omitNil,
+          transformNil,
         );
         // 检查是否有任何子属性被转换为对象（会被添加到 rootLevelMerges）
         // 如果 nested 为空或只包含被转换的属性，我们不保留这个对象
@@ -371,12 +379,13 @@ function processNestedObjectTransforms(
       } else {
         // 否则继续使用当前转换配置递归
         const nested = processNestedObjectTransforms(
-          itemValue,
+          itemValue as Record<string, unknown>,
           nextParentsKey,
           currentTransforms,
           rootLevelMerges,
           rootAllValues,
           omitNil,
+          transformNil,
         );
         currentResult[entityKey] = nested;
       }
@@ -405,15 +414,18 @@ function processNestedObjectTransforms(
  * @param dataFormatMapRaw - 转换配置映射
  * @param omitNil - false 时保留值为 null / undefined 的字段（#8044），
  *   默认保持历史协议"ignore null"
+ * @param transformNil - when false, transform is not called for null / undefined values;
+ *   the field is kept or dropped by omitNil instead (#9802). Defaults to true
  * @returns 转换后的值对象
  */
-export const transformKeySubmitValue = <T extends object = any>(
+export const transformKeySubmitValue = <T>(
   values: T,
   dataFormatMapRaw: Record<
     string,
-    SearchTransformKeyFn | undefined | DataFormatMapType
+    SearchTransformKeyFn | undefined | null | DataFormatMapType
   >,
   omitNil?: boolean,
+  transformNil = true,
 ): T => {
   // 过滤掉空值的转换配置
   const dataFormatMap = filterNilTransforms(dataFormatMapRaw);
@@ -431,22 +443,27 @@ export const transformKeySubmitValue = <T extends object = any>(
   // 如果 value 是 string | null | Array | Blob 类型其中之一，直接返回
   // 形如 {key: [File, File]} 的表单字段当进行第二次递归时会导致其直接越过 typeof value !== 'object' 这一判断
   // https://github.com/ant-design/pro-components/issues/2071
-  if (typeof values !== 'object' || isNil(values) || values instanceof Blob) {
+  if (
+    typeof values !== 'object' ||
+    values === null ||
+    isNil(values) ||
+    values instanceof Blob
+  ) {
     return values;
   }
 
   // 创建一个深拷贝来避免修改原始数据
-  let result = cloneDeep(values);
+  let result = cloneDeep(values) as Record<string, unknown>;
 
   // 分别处理不同格式的转换配置
   const { dotPathTransforms, objectTransforms } =
     separateTransformFormats(dataFormatMapRaw);
 
   // 处理点号路径格式的转换（如 'users.0.name'）
-  processDotPathTransforms(result, dotPathTransforms);
+  processDotPathTransforms(result, dotPathTransforms, transformNil);
 
   // 收集所有「应在 root 上合并」的 transform 返回对象
-  const rootLevelMerges: any[] = [];
+  const rootLevelMerges: unknown[] = [];
 
   // 处理传统的嵌套对象格式转换（向后兼容）
   if (Object.keys(objectTransforms).length > 0) {
@@ -457,6 +474,7 @@ export const transformKeySubmitValue = <T extends object = any>(
       rootLevelMerges,
       result,
       omitNil,
+      transformNil,
     );
   }
 
@@ -465,5 +483,5 @@ export const transformKeySubmitValue = <T extends object = any>(
     Object.assign(result, obj);
   }
 
-  return result;
+  return result as T;
 };

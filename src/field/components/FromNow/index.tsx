@@ -15,11 +15,14 @@ dayjs.extend(relativeTime);
 /**
  * 与当前的时间进行比较 http://momentjs.cn/docs/displaying/fromnow.html
  */
-const FieldFromNow: ProFieldFC<{
-  text: string;
-  format?: string;
-  variant?: 'outlined' | 'borderless' | 'filled' | 'underlined';
-}> = (props, ref) => {
+const FieldFromNow: ProFieldFC<
+  {
+    text: string;
+    format?: string;
+    variant?: 'outlined' | 'borderless' | 'filled' | 'underlined';
+  },
+  import('antd').DatePickerProps
+> = (props, ref) => {
   const intl = useIntl();
   const { mode } = props;
 

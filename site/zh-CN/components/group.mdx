@@ -57,7 +57,7 @@ ProFormList 与 [Form.List](https://ant.design/components/form-cn/#Form.List) AP
 | ------------------- | ------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------- | -------------------------------- |
 | itemRender          | 自定义 Item，可以用来将 action 放到别的地方                              | `(doms,listMeta)=> ReactNode`                                                                                                    | -                                |
 | itemContainerRender | 自定义 Item 容器，例如将每个 item 包在卡片中                             | `(doms,listMeta)=> ReactNode`                                                                                                    | -                                |
-| creatorRecord       | 新建一行的默认值                                                         | `Record<string, any> \| () => Record<string, any>`                                                                               | -                                |
+| creatorRecord       | 新建一行的默认值                                                         | `Record<string, unknown> \| () => Record<string, unknown>`                                                                               | -                                |
 | creatorButtonProps  | 新建一行按钮的配置，设为 `false` 可隐藏按钮                              | `false \| (ButtonProps & { creatorButtonText?: ReactNode, position?: "top"\|"bottom" })`                                         | `{creatorButtonText:"新建一行"}` |
 | label               | 与 From.Item 相同                                                        | `ReactNode`                                                                                                                      | -                                |
 | tooltip             | 标题旁边的提示信息                                                       | `LabelTooltipType`                                                                                                               | -                                |
@@ -67,16 +67,16 @@ ProFormList 与 [Form.List](https://ant.design/components/form-cn/#Form.List) AP
 | actionGuard         | FormItem 的拦截器，包含删除和添加的拦截，可以用 actionRef 拿到当前行的值 | `{beforeAddRow:(defaultValue,index,count)=>boolean\|Promise<boolean>, beforeRemoveRow:(index,count)=>boolean\|Promise<boolean>}` | -                                |
 | min                 | 最少条目，删除时如果当前数据条目少于该数则无法删除                       | `number`                                                                                                                         | -                                |
 | max                 | 最多条目，新增或复制时如果当前数据条目多于该数则无法新增或复制           | `number`                                                                                                                         | -                                |
-| copyIconProps       | 复制按钮的配置，false 可以取消                                           | `{ Icon?: React.FC<any>; tooltipText?: string; } \| false`                                                                       | -                                |
-| deleteIconProps     | 删除按钮的配置，false 可以取消                                           | `{ Icon?: React.FC<any>; tooltipText?: string; } \| false`                                                                       | -                                |
+| copyIconProps       | 复制按钮的配置，false 可以取消                                           | `{ Icon?: React.ElementType; tooltipText?: string; } \| false`                                                                       | -                                |
+| deleteIconProps     | 删除按钮的配置，false 可以取消                                           | `{ Icon?: React.ElementType; tooltipText?: string; } \| false`                                                                       | -                                |
 | actionRender        | 自定义操作按钮                                                           | `(field,action,defaultActionDom,count)=>React.ReactNode[]`                                                                       | -                                |
 | fieldExtraRender    | 在最后增加一个 dom，可用于自定义新增按钮                                 | `(fieldAction,meta)=> ReactNode`                                                                                                 | -                                |
 | onAfterAdd          | 新增数据后的钩子                                                         | `(defaultValue: StoreValue, insertIndex: number, count: number) => void`                                                         | -                                |
 | onAfterRemove       | 删除数据后的钩子                                                         | `(index: number, count: number) => void`                                                                                         | -                                |
 | arrowSort           | 是否开启箭头按钮排序                                                     | `boolean`                                                                                                                        | -                                |
-| upIconProps         | 向上排序按钮的配置，false 可以取消                                       | `{ Icon?: React.FC<any>; tooltipText?: string; } \| false`                                                                       | -                                |
-| downIconProps       | 向下排序按钮的配置，false 可以取消                                       | `{ Icon?: React.FC<any>; tooltipText?: string; } \| false`                                                                       | -                                |
-| transform           | 提交时转化值，一般用于将值转化为提交的数据                               | `(value, namePath, allValues) => any`                                                                                            | -                                |
+| upIconProps         | 向上排序按钮的配置，false 可以取消                                       | `{ Icon?: React.ElementType; tooltipText?: string; } \| false`                                                                       | -                                |
+| downIconProps       | 向下排序按钮的配置，false 可以取消                                       | `{ Icon?: React.ElementType; tooltipText?: string; } \| false`                                                                       | -                                |
+| transform           | 提交时转化值，一般用于将值转化为提交的数据                               | `(value, namePath, allValues) => unknown`                                                                                            | -                                |
 | isValidateList      | 是否同时校验列表是否为空                                                 | `boolean`                                                                                                                        | `false`                          |
 | emptyListMessage    | 当 isValidateList 为 true 时执行为空提示                                 | `string`                                                                                                                         | `列表不能为空`                   |
 | readonly            | 是否只读模式                                                             | `boolean`                                                                                                                        | -                                |
@@ -289,13 +289,13 @@ type RenderActionParams = {
      * @name 获取当前行的数据
      * @example getCurrentRowData -> {id:"xxx",name:'123',age:18}
      */
-    getCurrentRowData: () => any;
+    getCurrentRowData: () => Record<string, unknown>;
     /**
      * @name 设置当前行的数据
      * @example {id:"123",name:'123'} -> setCurrentRowData({name:'xxx'}) -> {id:"123",name:'123'}
      * @example {id:"123",name:'123'} -> setCurrentRowData({name:undefined}) -> {id:"123"}
      */
-    setCurrentRowData: (data: any) => void;
+    setCurrentRowData: (data: Record<string, unknown>) => void;
   };
   /**
    * @name 总行数
@@ -315,7 +315,7 @@ ProFormFieldSet 可以将内部的多个 children 的值组合并且存储在 Pr
   // 支持 两种方式，type="group" 会用input.group 包裹
   // 如果不配置 默认使用 space
   type="group"
-  transform={(value: any) => ({ startTime: value[0], endTime: value[1] })}
+  transform={(value: [string, string]) => ({ startTime: value[0], endTime: value[1] })}
 >
   <ProFormText width="md" />
   <ProFormText width="md" />

@@ -1,5 +1,8 @@
 ﻿import React from 'react';
-import { objectToMap, proFieldParsingText } from '../../../utils/proFieldParsingText';
+import {
+  objectToMap,
+  proFieldParsingText,
+} from '../../../utils/proFieldParsingText';
 import type { ProFieldFC } from '../../types';
 import type { FieldSelectProps } from '../Select';
 
@@ -8,10 +11,11 @@ type Props = Parameters<
     {
       text: string;
       emptyText?: React.ReactNode;
-    } & FieldSelectProps
+    } & FieldSelectProps,
+    Partial<import('antd').SegmentedProps>
   >
 >[0] & {
-  optionsValueEnum: Record<string, any> | undefined;
+  optionsValueEnum: Record<string, React.ReactNode> | undefined;
   emptyText: React.ReactNode;
 };
 
@@ -30,7 +34,7 @@ export function FieldSegmentedRead(props: Props) {
   );
 
   if (render) {
-    return render(text, { mode, ...fieldProps }, <>{dom}</>) ?? emptyText;
+    return render(text, { ...fieldProps, mode }, <>{dom}</>) ?? emptyText;
   }
   return dom;
 }

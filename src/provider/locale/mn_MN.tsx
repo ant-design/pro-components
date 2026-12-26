@@ -11,6 +11,16 @@ const mnMN: ProLocale = {
       confirm: 'Баталгаажуулах',
       itemUnit: 'Нэгжүүд',
     },
+    compactFilter: {
+      placeholder: 'Шүүлтүүрийн нөхцөл нэмэхийн тулд энд дарна уу',
+      add: 'Шүүлтүүр нэмэх',
+      expandAll: 'Бүгдийг харах',
+      noMore: 'Өөр шүүлтүүрийн нөхцөл байхгүй',
+      confirm: 'Баталгаажуулах',
+      cancel: 'Цуцлах',
+      selectAll: 'Бүгдийг сонгох',
+      clear: 'Цэвэрлэх',
+    },
   },
   field: {
     colorPicker: {

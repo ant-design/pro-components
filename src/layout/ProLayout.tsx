@@ -37,7 +37,6 @@ import { defaultSettings } from './defaultSettings';
 import type { GetPageTitleProps } from './getPageTitle';
 import { getPageTitleInfo } from './getPageTitle';
 import type { LocaleType } from './locales';
-import { gLocaleObject } from './locales';
 import { useStyle } from './style';
 import type {
   MenuDataItem,
@@ -48,7 +47,7 @@ import type {
 import type { BreadcrumbProLayoutProps } from './utils/getBreadcrumbProps';
 import { getBreadcrumbProps } from './utils/getBreadcrumbProps';
 import { getMenuData } from './utils/getMenuData';
-import { getMatchMenu } from './utils/routeUtils';
+import { createMenuMatcher } from './utils/routeUtils';
 import { useCurrentMenuLayoutProps } from './utils/useCurrentMenuLayoutProps';
 import { clearMenuItem } from './utils/utils';
 import { WrapContent } from './WrapContent';
@@ -126,11 +125,13 @@ export type ProLayoutProps = GlobalTypes & {
   loading?: boolean;
 
   /**
-   * @name layout
+   * @name 当前未生效：运行时不会读取这个属性。传入 formatMessage 时，菜单和标题优先使用该函数；
+   * 未传入时，菜单和标题使用自身的默认值（如路由的 name）。SettingDrawer 的内置消息表
+   * 按 localStorage.umi_locale → window.g_locale → navigator.language 的顺序自动探测，
+   * 与 LocaleType 的取值完全匹配才生效，未匹配时回退到 zh-CN。
    *
-   * @description "zh-CN" | "zh-TW" | "en-US" | "it-IT" | "ko-KR"
-   * @example 中文 layout="zh-CN"
-   * @example 英文 layout="en-US"
+   * @example SettingDrawer 使用中文 localStorage.setItem('umi_locale', 'zh-CN')
+   * @example SettingDrawer 使用英文 localStorage.setItem('umi_locale', 'en-US')
    */
   locale?: LocaleType;
 
@@ -209,7 +210,7 @@ export type ProLayoutProps = GlobalTypes & {
 
   /**
    * @name 处理每个面包屑的配置，需要直接返回 dom
-   * @description (route: Route, params: any, routes: Array<Route>, paths: Array<string>) => React.ReactNode
+   * @description (route: Route, params: unknown, routes: Array<Route>, paths: Array<string>) => React.ReactNode
    *
    * @example 设置 disabled： itemRender={(route, params, routes, paths) => { return <Button disabled>{route.breadcrumbName}</Button> }}
    * @example 拼接 path： itemRender={(route, params, routes, paths) => { return <a href={paths.join('/')}>{route.breadcrumbName}</a> }}
@@ -256,7 +257,7 @@ export type ProLayoutProps = GlobalTypes & {
    *
    * @example ErrorBoundary={MyErrorBoundary}
    */
-  ErrorBoundary?: React.ComponentClass<any, any> | boolean;
+  ErrorBoundary?: React.ComponentType<React.PropsWithChildren> | boolean;
 
   /**
    * @name  侧边菜单的类型, menu.type 的快捷方式
@@ -471,8 +472,9 @@ const BaseProLayout: React.FC<ProLayoutProps> = (props) => {
 
   /**
    * 处理国际化相关 formatMessage
-   * 如果有用户配置的以用户为主
-   * 如果没有用自己实现的
+   * 如果有用户配置的以用户为主。没有时使用调用方给出的默认值，
+   * 不在这里引入 SettingDrawer 的语言资源，未使用 SettingDrawer 的
+   * 应用因此不会打包这些文案。
    */
   const formatMessage = useCallback(
     ({
@@ -490,8 +492,8 @@ const BaseProLayout: React.FC<ProLayoutProps> = (props) => {
           ...restParams,
         });
       }
-      const locales = gLocaleObject();
-      return locales[id] ? locales[id] : (defaultMessage as string);
+      void id;
+      return defaultMessage as string;
     },
     [propsFormatMessage],
   );
@@ -529,7 +531,14 @@ const BaseProLayout: React.FC<ProLayoutProps> = (props) => {
         formatMessage,
         menuDataRender,
       ),
-    [formatMessage, menu, menuDataRender, data, route?.children],
+    [
+      formatMessage,
+      menu?.locale,
+      menuDataRender,
+      data,
+      route?.children,
+      route?.routes,
+    ],
   );
 
   const { breadcrumb, breadcrumbMap, menuData = [] } = menuInfoData || {};
@@ -541,9 +550,10 @@ const BaseProLayout: React.FC<ProLayoutProps> = (props) => {
       },
     };
   }
+  const matchMenu = useMemo(() => createMenuMatcher(menuData), [menuData]);
   const matchMenus = useMemo(() => {
-    return getMatchMenu(location.pathname || '/', menuData || [], true);
-  }, [location.pathname, menuData]);
+    return matchMenu(location.pathname || '/', true);
+  }, [location.pathname, matchMenu]);
 
   const matchMenuKeys = useMemo(
     () =>

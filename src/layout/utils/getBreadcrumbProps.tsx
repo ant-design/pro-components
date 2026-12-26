@@ -4,11 +4,11 @@ import type {
   ItemType,
 } from 'antd/lib/breadcrumb/Breadcrumb';
 import type { ReactNode } from 'react';
-import { match } from 'path-to-regexp';
 import type { ProSettings } from '../defaultSettings';
 import type { ProLayoutProps } from '../ProLayout';
 import type { MenuDataItem, MessageDescriptor, WithFalse } from '../typing';
 import { urlToList } from './pathTools';
+import { matchesRoute } from './routeUtils';
 
 export type BreadcrumbProLayoutProps = {
   breadcrumbList?: { title: string; href: string }[];
@@ -42,9 +42,7 @@ const defaultItemRender: BreadcrumbProps['itemRender'] = (route, _, routes) => {
   };
 
   const last =
-    routes.findIndex(
-      (i) => (i as BreadcrumbRoute).linkPath === route.path,
-    ) ===
+    routes.findIndex((i) => (i as BreadcrumbRoute).linkPath === route.path) ===
     routes.length - 1;
 
   return last ? (
@@ -80,7 +78,7 @@ export const getBreadcrumb = (
       (path) => {
         try {
           if (path?.startsWith('http')) return false;
-          return match(path.replace('?', ''))(url);
+          return matchesRoute(path.replace('?', ''), url);
         } catch (_error) {
           return false;
         }
@@ -174,8 +172,7 @@ export const getBreadcrumbProps = (
         ...item,
         // 如果item.linkPath存在，则使用item.linkPath，否则使用item.path
         path:
-          (item as BreadcrumbRoute).linkPath ||
-          (item as BreadcrumbRoute).path,
+          (item as BreadcrumbRoute).linkPath || (item as BreadcrumbRoute).path,
       },
       ...rest,
     );

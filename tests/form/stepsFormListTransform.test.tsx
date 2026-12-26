@@ -25,7 +25,7 @@ describe('#8480 transform fires inside StepsForm / ProFormList nesting', () => {
           <ProFormDateTimeRangePicker
             name="range"
             initialValue={[undefined, undefined]}
-            transform={(value: any) => ({
+            transform={(value: string[]) => ({
               startTime: value?.[0],
               endTime: value?.[1],
             })}
@@ -59,7 +59,7 @@ describe('#8480 transform fires inside StepsForm / ProFormList nesting', () => {
           <ProFormList name="users" initialValue={[{ first: 'a' }]}>
             <ProFormText
               name="first"
-              transform={(value: any) => ({ firstName: value })}
+              transform={(value: unknown) => ({ firstName: value })}
             />
           </ProFormList>
         </StepsForm.StepForm>
@@ -80,7 +80,9 @@ describe('#8480 transform fires inside StepsForm / ProFormList nesting', () => {
 
   it('nested ProFormList (two levels): inner field transform fires', async () => {
     const onFinish = vi.fn();
-    const formRef = { current: undefined as any };
+    const formRef: {
+      current: import('@ant-design/pro-components').ProFormInstance | undefined;
+    } = { current: undefined };
     render(
       <ProForm formRef={formRef} onFinish={onFinish}>
         <ProFormList name="items" initialValue={[{ groups: [{ name: 'a' }] }]}>
@@ -88,7 +90,7 @@ describe('#8480 transform fires inside StepsForm / ProFormList nesting', () => {
             <ProFormList name={[idx, 'groups']} initialValue={[{ name: 'a' }]}>
               <ProFormText
                 name="name"
-                transform={(value: any) => ({ innerName: value })}
+                transform={(value: unknown) => ({ innerName: value })}
               />
             </ProFormList>
           )}

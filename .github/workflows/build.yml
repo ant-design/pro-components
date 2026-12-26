@@ -22,8 +22,16 @@ jobs:
           node-version: 22
           cache: 'pnpm'
       - run: pnpm install
+      - name: Test the standalone MCP server
+        working-directory: mcp
+        run: |
+          npm ci --ignore-scripts
+          npm test
+      - run: pnpm run typecheck
       - run: pnpm run build
         env:
           PRO_COMPONENTS_CI: CI
+      - run: pnpm run check:declarations
+      - run: pnpm run check:published-types
       - run: pnpm exec rspress build
       - run: pnpm run lint

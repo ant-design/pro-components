@@ -29,11 +29,7 @@ describe('ProForm.Item', () => {
     const { container } = render(
       <ProForm layout="vertical">
         <ProFormText name="vertical" label="Vertical" />
-        <ProFormText
-          name="horizontal"
-          label="Horizontal"
-          layout="horizontal"
-        />
+        <ProFormText name="horizontal" label="Horizontal" layout="horizontal" />
       </ProForm>,
     );
 
@@ -112,7 +108,9 @@ describe('ProForm.Item', () => {
         <ProFormText name="primaryOrganizationName" hidden />
         <ProFormText name="affiliatedOrganizationIds" hidden />
 
-        <ProFormDependency name={['primaryOrganizationName', 'primaryOrganizationId']}>
+        <ProFormDependency
+          name={['primaryOrganizationName', 'primaryOrganizationId']}
+        >
           {({ primaryOrganizationName, primaryOrganizationId }) => (
             <ProFormText
               label="组织名称"
@@ -122,7 +120,7 @@ describe('ProForm.Item', () => {
             >
               <Space size={[0, 8]} wrap>
                 <Tag>
-                  {primaryOrganizationName}
+                  {primaryOrganizationName as React.ReactNode}
                   <span
                     style={{
                       color: '#1677ff',

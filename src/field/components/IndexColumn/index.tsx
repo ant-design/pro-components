@@ -9,7 +9,7 @@ import { useStyle } from '../../../provider/useStyle';
  * @param param0
  */
 const IndexColumn: React.ForwardRefRenderFunction<
-  any,
+  HTMLDivElement,
   { border?: boolean; children: number }
 > = ({ border = false, children }, ref) => {
   const { getPrefixCls } = useContext(ConfigProvider.ConfigContext);

@@ -1,0 +1,31 @@
+{
+  "name": "@ant-design/pro-components-mcp",
+  "version": "0.1.0",
+  "description": "Local MCP server for Ant Design Pro Components API documentation and demos",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ant-design/pro-components.git",
+    "directory": "mcp"
+  },
+  "type": "module",
+  "bin": {
+    "pro-components-mcp": "cli.mjs"
+  },
+  "files": [
+    "cli.mjs",
+    "dist/catalog.json"
+  ],
+  "scripts": {
+    "build": "node build.mjs",
+    "prepack": "npm run build",
+    "test": "npm run build && node --test test.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "zod": "^4.0.0"
+  }
+}

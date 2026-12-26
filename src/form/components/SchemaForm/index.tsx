@@ -4,10 +4,11 @@ import React, {
   useCallback,
   useContext,
   useImperativeHandle,
+  useMemo,
   useRef,
   useState,
 } from 'react';
-import ValueTypeToComponent from '../../../field/ValueTypeToComponent';
+import { mergeWithBuiltinValueTypeMap } from '../../../field/ValueTypeToComponent';
 import ProConfigContext, { ProConfigProvider } from '../../../provider';
 import {
   LabelIconTip,
@@ -21,6 +22,7 @@ import {
 } from '../../../utils';
 import type { ProFormInstance } from '../../BaseForm/typing';
 import type { ProFormProps } from '../../layouts';
+import { CompactFilter } from '../../layouts/CompactFilter';
 import { DrawerForm } from '../../layouts/DrawerForm';
 import LightFilter from '../../layouts/LightFilter';
 import { ModalForm } from '../../layouts/ModalForm';
@@ -36,16 +38,15 @@ import type {
 } from './typing';
 import { renderValueType } from './valueType';
 
-export * from './typing';
+export type * from './typing';
 
 const FormLayoutType = {
   DrawerForm,
   QueryFilter,
   LightFilter,
+  CompactFilter,
   StepForm: ProStepsForm.StepForm,
-  StepsForm: (props: any) => (
-    <StepsForm {...props} SchemaForm={BetaSchemaForm} />
-  ),
+  StepsForm,
   ModalForm,
   Embed,
   Form: ProForm,
@@ -70,7 +71,7 @@ function BetaSchemaForm<T, ValueType = 'text'>(
     ...restProps
   } = props;
 
-  const FormRenderComponents = (FormLayoutType[layoutType as 'Form'] ||
+  const FormRenderComponents = (FormLayoutType[layoutType] ||
     ProForm) as React.FC<ProFormProps<T>>;
 
   const [form] = Form.useForm();
@@ -79,7 +80,7 @@ function BetaSchemaForm<T, ValueType = 'text'>(
   const [, forceUpdate] = useState<[]>([]);
   const [formDomsVersion, updatedFormDoms] = useState(0);
 
-  const formRef = useReactiveRef<ProFormInstance | undefined>(
+  const formRef = useReactiveRef<ProFormInstance<T> | undefined>(
     props.form || formInstance || form,
   );
   const oldValuesRef = useRef<T>();
@@ -179,7 +180,7 @@ function BetaSchemaForm<T, ValueType = 'text'>(
                       ...originItem,
                       type,
                       rowIndex,
-                    } as any)
+                    })
                 : undefined,
               getFormItemProps: originItem.formItemProps
                 ? () =>
@@ -187,7 +188,7 @@ function BetaSchemaForm<T, ValueType = 'text'>(
                       ...originItem,
                       type,
                       rowIndex,
-                    } as any)
+                    })
                 : undefined,
               render: originItem.render,
               formItemRender: originItem.formItemRender,
@@ -198,7 +199,7 @@ function BetaSchemaForm<T, ValueType = 'text'>(
               convertValue: originItem.convertValue,
               debounceTime: originItem.debounceTime,
               defaultKeyWords: originItem.defaultKeyWords,
-            }) as ItemType<any, any>;
+            }) as ItemType<T, ValueType>;
 
             return renderValueType(item, {
               action,
@@ -215,7 +216,7 @@ function BetaSchemaForm<T, ValueType = 'text'>(
     );
 
   const onValuesChange: FormProps<T>['onValuesChange'] = useCallback(
-    (changedValues: any, values: T) => {
+    (changedValues: Partial<T>, values: T) => {
       const { onValuesChange: propsOnValuesChange } = propsRef.current;
       if (
         shouldUpdate === true ||
@@ -254,7 +255,8 @@ function BetaSchemaForm<T, ValueType = 'text'>(
   const specificProps = useDeepCompareMemo(() => {
     if (layoutType === 'StepsForm') {
       return {
-        forceUpdate: forceUpdate,
+        SchemaForm: BetaSchemaForm,
+        forceUpdate,
         columns: columns as ProFormColumnsType<T, ValueType>[][],
       };
     }
@@ -267,11 +269,15 @@ function BetaSchemaForm<T, ValueType = 'text'>(
   }, [formRef.current]);
 
   const context = useContext(ProConfigContext);
+  // Keep the merged map stable so nested ProField consumers are not remounted
+  // on every parent render (same as ProTable / ProDescriptions).
+  const valueTypeMap = useMemo(
+    () => mergeWithBuiltinValueTypeMap(context.valueTypeMap),
+    [context.valueTypeMap],
+  );
 
   return (
-    <ProConfigProvider
-      valueTypeMap={{ ...context.valueTypeMap, ...ValueTypeToComponent }}
-    >
+    <ProConfigProvider valueTypeMap={valueTypeMap}>
       <FormRenderComponents
         {...specificProps}
         {...restProps}

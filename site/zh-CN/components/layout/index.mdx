@@ -12,9 +12,9 @@ ProLayout 可以提供一个标准又不失灵活的中后台标准布局，同�
 
 页面中需要承载内容时，可以使用 ProLayout 来减少布局成本。
 
-## Issue 回归场景
+## 导航主题
 
-```tsx file="<root>/demos/layout/nav-theme.tsx" title="导航主题：ProLayout.navTheme" preview
+```tsx file="<root>/demos/layout/nav-theme.tsx" title="导航主题：ProLayout.navTheme" preview="iframe-follow" height="550"
 ```
 
 ## API
@@ -39,6 +39,7 @@ ProLayout 可以提供一个标准又不失灵活的中后台标准布局，同�
 | onTopMixMenuHeaderClick    | mix 模式下顶部栏的头部点击事件                                                                                                                                  | `(e: React.MouseEvent<HTMLDivElement>) => void`                                                                                                | -                                        | -    |
 | contentStyle               | layout 的内容区 style                                                                                                                                           | `CSSProperties`                                                                                                                                | -                                        | -    |
 | layout                     | layout 的菜单模式，side：右侧导航，top：顶部导航                                                                                                                | `'side'` \| `'top'` \| `'mix'`                                                                                                                 | `'side'`                                 | -    |
+| navTheme                   | 导航主题                                                                                                                                           | `'light'` \| `'realDark'`                                                                                                                      | `'light'`                                | -    |
 | contentWidth               | layout 的内容模式，Fluid：自适应，Fixed：定宽 1200px                                                                                                            | `'Fluid'` \| `'Fixed'`                                                                                                                         | `'Fluid'`                                | -    |
 | actionRef                  | layout 的常见操作，比如刷新菜单                                                                                                                                 | `React.MutableRefObject<{reload: () => void} \| undefined>`                                                                                    | -                                        | -    |
 | fixedHeader                | 是否固定 header 到顶部                                                                                                                                          | `boolean`                                                                                                                                      | `false`                                  | -    |
@@ -46,7 +47,7 @@ ProLayout 可以提供一个标准又不失灵活的中后台标准布局，同�
 | breakpoint                 | 触发响应式布局的[断点](https://ant.design/components/grid-cn/#Col)                                                                                              | `Enum { 'xs', 'sm', 'md', 'lg', 'xl', 'xxl' }`                                                                                                 | `lg`                                     | -    |
 | menu                       | 关于 [menu](#menu) 的配置，暂时只有 locale，locale 可以关闭 menu 的自带的全球化                                                                                 | [`menuConfig`](#menu)                                                                                                                          | `{ locale: true }`                       | -    |
 | iconfontUrl                | 使用 [IconFont](https://ant.design/components/icon-cn/#components-icon-demo-iconfont) 的图标配置                                                                | `URL`                                                                                                                                          | -                                        | -    |
-| locale                     | 当前 layout 的语言设置                                                                                                                                          | `LocaleType` (`'zh-CN'` \| `'zh-TW'` \| `'en-US'` \| `'it-IT'` \| `'ko-KR'`)                                                                   | navigator.language                       | -    |
+| locale                     | 当前不生效。传入 `formatMessage` 时，菜单和标题优先使用该函数；未传入时，菜单和标题使用自身的默认值（如路由的 `name`）。`SettingDrawer` 内置消息按 `localStorage.umi_locale` → `window.g_locale` → `navigator.language` 的顺序自动探测，未与某个 `LocaleType` 取值完全匹配时回退为 `zh-CN`。只引入 `ProLayout` 而不引入 `SettingDrawer` 时，不会打包 `SettingDrawer` 文案                                                                                                                                          | `LocaleType` (`'zh-CN'` \| `'zh-TW'` \| `'en-US'` \| `'it-IT'` \| `'ko-KR'` \| `'ar-EG'`)                                                                   | -                       | -    |
 | settings                   | layout 的设置                                                                                                                                                   | [`Settings`](#Settings)                                                                                                                        | -                                        | -    |
 | siderWidth                 | 侧边菜单宽度                                                                                                                                                    | `number`                                                                                                                                       | mix 模式: 215, 其他: 256                 | -    |
 | suppressSiderWhenMenuEmpty | 在菜单为空时隐藏 Sider                                                                                                                                          | `boolean`                                                                                                                                      | -                                        | -    |
@@ -72,7 +73,7 @@ ProLayout 可以提供一个标准又不失灵活的中后台标准布局，同�
 | itemRender                 | 处理每个面包屑的配置，需要直接返回 dom                                                                                                                          | `BreadcrumbProps['itemRender']`                                                                                                                | -                                        | -    |
 | route                      | 用于生成菜单和面包屑。Umi 的 Layout 会自动带有                                                                                                                  | [route](#route)                                                                                                                                | -                                        | -    |
 | disableMobile              | 是否禁用移动端模式                                                                                                                                              | `boolean`                                                                                                                                      | `false`                                  | -    |
-| ErrorBoundary              | 错误处理组件                                                                                                                                                    | `React.ComponentClass<any, any> \| boolean`                                                                                                    | 内置 ErrorBoundary                       | -    |
+| ErrorBoundary              | 错误处理组件                                                                                                                                                    | `React.ComponentType<React.PropsWithChildren> \| boolean`                                                                                                    | 内置 ErrorBoundary                       | -    |
 | links                      | 显示在菜单右下角的快捷操作                                                                                                                                      | `ReactNode[]`                                                                                                                                  | -                                        | -    |
 | menuProps                  | 传递到 antd menu 组件的 props, 参考 [导航菜单](https://ant.design/components/menu-cn/)                                                                          | `MenuProps`                                                                                                                                    | -                                        | -    |
 | waterMarkProps             | 水印的相关配置                                                                                                                                                  | `WatermarkProps`                                                                                                                               | -                                        | -    |
@@ -101,7 +102,7 @@ menu 中支持了部分常用的 menu 配置，可以帮助我们更好的管理
 | loading         | 菜单是否正在加载中                                                                             | `boolean`                                             | false    | -    |
 | locale          | menu 是否使用国际化，还需要 formatMessage 的配合                                               | `boolean`                                             | true     | -    |
 | onLoadingChange | 菜单的加载状态变更                                                                             | `(loading: boolean) => void`                          | -        | -    |
-| params          | 菜单远程请求时用的参数，只有 params 变化才会重新触发 request                                   | `Record<string, any>`                                 | -        | -    |
+| params          | 菜单远程请求时用的参数，只有 params 变化才会重新触发 request                                   | `Record<string, unknown>`                                 | -        | -    |
 | request         | 远程加载菜单的方法，会自动修改 loading 状态                                                    | `(params, defaultMenuData) => Promise<MenuDataItem[]>` | -        | -    |
 | type            | 菜单的类型                                                                                     | `'sub' \| 'group'`                                    | `'group'` | -    |
 
@@ -162,7 +163,7 @@ const { breadcrumb, menuData } = getMenuData(
 | routes         | 路由的配置信息                               | [route\[\]](#route)                                       | -      |
 | menu           | menu 的配置项，默认 `{locale: true}`         | `{ locale: boolean }`                                     | -      |
 | menuDataRender | menuData 的 render 方法，用来自定义 menuData | `(menuData: MenuDataItem[]) => MenuDataItem[]`            | -      |
-| formatMessage  | react-intl 的 formatMessage 方法             | `(data: { id: any; defaultMessage?: string }) => string;` | -      |
+| formatMessage  | react-intl 的 formatMessage 方法             | `(data: { id: string; defaultMessage?: string }) => string;` | -      |
 
 ### getPageTitle
 
@@ -186,7 +187,7 @@ const title = getPageTitle({
 | breadcrumb    | MenuDataItem 的合集                  | `{ [path: string]: MenuDataItem }`                        | -                |
 | menu          | menu 的配置项，默认 `{locale: true}` | `{ locale: boolean }`                                     | -                |
 | title         | title 的类型                         | string                                                    | 'Ant Design Pro' |
-| formatMessage | react-intl 的 formatMessage 方法     | `(data: { id: any; defaultMessage?: string }) => string;` | -                |
+| formatMessage | react-intl 的 formatMessage 方法     | `(data: { id: string; defaultMessage?: string }) => string;` | -                |
 
 ### Settings
 
@@ -219,9 +220,9 @@ export interface Settings {
     ignoreFlatMenu?: boolean;
     loading?: boolean;
     onLoadingChange?: (loading?: boolean) => void;
-    params?: Record<string, any>;
+    params?: Record<string, unknown>;
     request?: (
-      params: Record<string, any>,
+      params: Record<string, unknown>,
       defaultMenuData: MenuDataItem[],
     ) => Promise<MenuDataItem[]>;
     type?: 'sub' | 'group';
@@ -260,7 +261,7 @@ export interface MenuDataItem {
   name?: string;
   path: string;
 
-  [key: string]: any;
+  [key: string]: unknown;
 }
 ```
 
@@ -465,7 +466,7 @@ export interface MenuDataItem {
   /** @name 指定外链打开形式，同a标签 */
   target?: string;
 
-  [key: string]: any;
+  [key: string]: unknown;
 }
 ```
 
@@ -506,7 +507,7 @@ export interface MenuDataItem {
   locale?: string;
   name?: string;
   path: string;
-  [key: string]: any;
+  [key: string]: unknown;
 }
 ```
 

@@ -1,9 +1,10 @@
 import type { FormInstance } from 'antd';
 import type { ProFormInstanceType } from '../../utils/components/ProFormContext';
 
-export type ProFormInstance<T = any> = FormInstance<T> & ProFormInstanceType<T>;
+export type ProFormInstance<T = Record<string, unknown>> = FormInstance<T> &
+  ProFormInstanceType<T>;
 
-export type ProFormRef<T> = ProFormInstance<T> & {
+export type ProFormRef<T = Record<string, unknown>> = ProFormInstance<T> & {
   nativeElement?: HTMLElement;
   focus?: () => void;
 };

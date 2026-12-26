@@ -9,27 +9,27 @@ import { parseValueToDay } from '../../src/utils/parseValueToMoment';
  */
 describe('#8810 seconds timestamp from url', () => {
   it('parseValueToDay parses 10-digit seconds string', () => {
-    const d = parseValueToDay('1728403200') as any;
-    expect(d.isValid()).toBe(true);
-    expect(d.year()).toBe(2024);
-    expect(d.format('YYYY-MM-DD')).toBe('2024-10-08');
+    const d = parseValueToDay('1728403200');
+    expect(d?.isValid()).toBe(true);
+    expect(d?.year()).toBe(2024);
+    expect(d?.format('YYYY-MM-DD')).toBe('2024-10-08');
   });
 
   it('parseValueToDay parses 13-digit ms string as before', () => {
-    const d = parseValueToDay('1728403200000') as any;
-    expect(d.year()).toBe(2024);
+    const d = parseValueToDay('1728403200000');
+    expect(d?.year()).toBe(2024);
   });
 
   it('parseValueToDay keeps X formatter path', () => {
-    const d = parseValueToDay('1728403200', 'X') as any;
-    expect(d.isValid()).toBe(true);
-    expect(d.format('YYYY-MM-DD')).toBe('2024-10-08');
+    const d = parseValueToDay('1728403200', 'X');
+    expect(d?.isValid()).toBe(true);
+    expect(d?.format('YYYY-MM-DD')).toBe('2024-10-08');
   });
 
   it('non-timestamp numeric-looking date string unaffected', () => {
     // 8 位日期串仍按默认解析
-    const d = parseValueToDay('20241008') as any;
-    expect(d.isValid()).toBe(true);
+    const d = parseValueToDay('20241008');
+    expect(d?.isValid()).toBe(true);
   });
 
   it('dateTimeRange search field displays url seconds timestamps', async () => {
@@ -43,7 +43,7 @@ describe('#8810 seconds timestamp from url', () => {
             dataIndex: 'time',
             valueType: 'dateTimeRange',
             search: {
-              transform: (value: any) => ({
+              transform: (value: string[]) => ({
                 startTime: value?.[0],
                 endTime: value?.[1],
               }),

@@ -46,7 +46,6 @@ import { isBrowser } from './isBrowser';
 import { isDeepEqualReact } from './isDeepEqualReact';
 import { isDropdownValueType } from './isDropdownValueType';
 import { isImg } from './isImg';
-import { isNil } from './isNil';
 import { isUrl } from './isUrl';
 import { merge } from './merge';
 import { nanoid } from './nanoid';
@@ -91,6 +90,7 @@ import {
   useResponsiveScreens,
 } from './responsive';
 
+export { isNil } from 'es-toolkit/predicate';
 export * from './typing';
 export {
   autoFocusToFirstChild,
@@ -119,7 +119,6 @@ export {
   isDeepEqualReact,
   isDropdownValueType,
   isImg,
-  isNil,
   isUrl,
   LabelIconTip,
   lighten,

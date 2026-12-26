@@ -55,7 +55,9 @@ export type LoginFormProps<T> = {
   otherStyle?: React.CSSProperties;
 } & Omit<ProFormProps<T>, 'title'>;
 
-function LoginForm<T = Record<string, any>>(props: Partial<LoginFormProps<T>>) {
+function LoginForm<T = Record<string, unknown>>(
+  props: Partial<LoginFormProps<T>>,
+): React.JSX.Element {
   const {
     logo,
     message,
@@ -128,7 +130,10 @@ function LoginForm<T = Record<string, any>>(props: Partial<LoginFormProps<T>>) {
           {children}
         </ProForm>
         {actions ? (
-          <div className={clsx(getCls('main-other'), hashId)} style={otherStyle}>
+          <div
+            className={clsx(getCls('main-other'), hashId)}
+            style={otherStyle}
+          >
             {actions}
           </div>
         ) : null}

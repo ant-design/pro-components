@@ -7,13 +7,13 @@ export type InputNumberPopoverProps = InputNumberProps & {
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
   contentRender?: (props: InputNumberProps) => React.ReactNode;
-  numberFormatOptions?: any;
-  numberPopoverRender?: any;
+  numberFormatOptions?: unknown;
+  numberPopoverRender?: unknown;
 };
 
 const InputNumberPopover: React.ForwardRefExoticComponent<
-  InputNumberPopoverProps & React.RefAttributes<any>
-> = React.forwardRef<any, InputNumberPopoverProps>(
+  InputNumberPopoverProps & React.RefAttributes<unknown>
+> = React.forwardRef<unknown, InputNumberPopoverProps>(
   function InputNumberPopoverInner(
     {
       contentRender: content,
@@ -25,10 +25,9 @@ const InputNumberPopover: React.ForwardRefExoticComponent<
     },
     ref,
   ) {
-    const [value, setValueInner] = useControlledState<any>(
-      () => rest.defaultValue,
-      rest.value,
-    );
+    const [value, setValueInner] = useControlledState<
+      InputNumberProps['value']
+    >(() => rest.defaultValue, rest.value);
 
     // 使用本地状态管理 Popover 显示，同时支持受控模式
     const [localOpen, setLocalOpen] = useState(open ?? false);
@@ -50,13 +49,10 @@ const InputNumberPopover: React.ForwardRefExoticComponent<
     }, [open]);
 
     const onChange = useCallback(
-      (updater: any | ((prev: any) => any)) => {
-        setValueInner((prev: any) => {
-          const next =
-            typeof updater === 'function'
-              ? (updater as (p: any) => any)(prev)
-              : updater;
-          rest.onChange?.(next);
+      (updater: React.SetStateAction<InputNumberProps['value']>) => {
+        setValueInner((prev) => {
+          const next = typeof updater === 'function' ? updater(prev) : updater;
+          rest.onChange?.(next ?? null);
           return next;
         });
       },
@@ -94,7 +90,16 @@ const InputNumberPopover: React.ForwardRefExoticComponent<
     // 没有 dom 时不显示 Popover
     if (!dom) {
       return (
-        <InputNumber ref={ref} {...rest} value={value} onChange={onChange} />
+        <InputNumber
+          ref={
+            ref as React.Ref<
+              React.ComponentRef<typeof import('antd').InputNumber>
+            >
+          }
+          {...rest}
+          value={value}
+          onChange={onChange}
+        />
       );
     }
 
@@ -109,7 +114,16 @@ const InputNumberPopover: React.ForwardRefExoticComponent<
           return triggerNode?.parentElement || document.body;
         }}
       >
-        <InputNumber ref={ref} {...rest} value={value} onChange={onChange} />
+        <InputNumber
+          ref={
+            ref as React.Ref<
+              React.ComponentRef<typeof import('antd').InputNumber>
+            >
+          }
+          {...rest}
+          value={value}
+          onChange={onChange}
+        />
       </Popover>
     );
   },

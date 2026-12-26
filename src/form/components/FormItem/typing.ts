@@ -45,5 +45,5 @@ export type ProFormItemProps = Omit<FormItemProps, keyof WarpFormItemProps> & {
   transform?: SearchTransformKeyFn;
   dataFormat?: string;
   proFormFieldKey?: React.Key;
-  fieldProps?: Record<string, any>;
+  fieldProps?: Record<string, unknown>;
 } & WarpFormItemProps;

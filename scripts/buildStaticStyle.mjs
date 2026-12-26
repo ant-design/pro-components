@@ -11,12 +11,20 @@ const require = createRequire(import.meta.url);
 const { extractAllProStyle } = require(
   path.join(root, 'lib/static-style-extract.js'),
 );
+const { preloadAllProFieldValueTypes } = require(
+  path.join(root, 'lib/field/FieldLoaders.js'),
+);
+await preloadAllProFieldValueTypes();
 const css = extractAllProStyle();
 const invalidPattern = /NaN|undefined|\[object Object\]|var\([^)]*\)px/;
 if (invalidPattern.test(css)) {
   throw new Error('Generated static CSS contains invalid interpolated values.');
 }
-for (const selector of ['.ant-pro-layout-bg-list', '.ant-pro-table-search']) {
+for (const selector of [
+  '.ant-pro-layout-bg-list',
+  '.ant-pro-table-search',
+  '.ant-pro-form-compact-filter',
+]) {
   if (!css.includes(selector)) {
     throw new Error(`Generated static CSS is missing ${selector}.`);
   }

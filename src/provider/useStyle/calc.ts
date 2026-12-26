@@ -1,7 +1,6 @@
 import { token2CSSVar } from '@ant-design/cssinjs';
 import { genCalc } from '@ant-design/cssinjs-utils';
 
-const unitlessCssVar = new Set<string>();
 const unitless: Record<string, boolean> = {
   lineHeight: true,
   lineHeightSM: true,
@@ -24,6 +23,7 @@ const unitless: Record<string, boolean> = {
  */
 export const createStyleCalc = (cssVarPrefix?: string) => {
   if (cssVarPrefix === undefined) return undefined;
+  const unitlessCssVar = new Set<string>();
   Object.keys(unitless).forEach((key) => {
     unitlessCssVar.add(token2CSSVar(key, cssVarPrefix));
   });

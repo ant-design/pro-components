@@ -108,6 +108,51 @@ describe('StepsForm', () => {
     unmount();
   });
 
+  it('waits for the final step to accept its values before submitting the wizard', async () => {
+    let finishCheck!: (value: boolean) => void;
+    const check = vi.fn(
+      () =>
+        new Promise<boolean>((resolve) => {
+          finishCheck = resolve;
+        }),
+    );
+    const save = vi.fn(async () => true);
+    const view = render(
+      <StepsForm onFinish={save}>
+        <StepsForm.StepForm name="confirm" onFinish={check}>
+          <ProFormText name="reference" initialValue="invoice-7" />
+        </StepsForm.StepForm>
+      </StepsForm>,
+    );
+    const submit = await view.findByText('提 交');
+    fireEvent.click(submit);
+    await waitFor(() => expect(check).toHaveBeenCalledTimes(1));
+    expect(save).not.toHaveBeenCalled();
+    await act(async () => finishCheck(false));
+    expect(save).not.toHaveBeenCalled();
+
+    fireEvent.click(submit);
+    await waitFor(() => expect(check).toHaveBeenCalledTimes(2));
+    await act(async () => finishCheck(true));
+    expect(save).toHaveBeenCalledWith({ reference: 'invoice-7' });
+    expect(save).toHaveBeenCalledTimes(1);
+  });
+
+  it('submits the final step when its callback resolves without a value', async () => {
+    const save = vi.fn(async () => true);
+    const view = render(
+      <StepsForm onFinish={save}>
+        <StepsForm.StepForm name="confirm" onFinish={async () => {}}>
+          <ProFormText name="reference" initialValue="invoice-7" />
+        </StepsForm.StepForm>
+      </StepsForm>,
+    );
+    fireEvent.click(await view.findByText('提 交'));
+    await waitFor(() =>
+      expect(save).toHaveBeenCalledWith({ reference: 'invoice-7' }),
+    );
+  });
+
   it('🐲 async onFinish', async () => {
     const fn = vi.fn();
     const currentFn = vi.fn();
@@ -528,11 +573,17 @@ describe('StepsForm', () => {
     );
     await act(async () => {});
     // 各 StepForm 均挂载，仅非当前步隐藏，故一开始即可合并到两步字段
-    expect(stepsFormRef.current?.getAllFieldsValue()).toEqual({ x: '1', y: '2' });
+    expect(stepsFormRef.current?.getAllFieldsValue()).toEqual({
+      x: '1',
+      y: '2',
+    });
     await act(async () => {
       (await html.findByText('下一步')).click();
     });
-    expect(stepsFormRef.current?.getAllFieldsValue()).toEqual({ x: '1', y: '2' });
+    expect(stepsFormRef.current?.getAllFieldsValue()).toEqual({
+      x: '1',
+      y: '2',
+    });
     expect(stepsFormRef.current?.getCurrentStep()).toBe(1);
     await act(async () => {
       stepsFormRef.current?.setCurrentStep(0);
@@ -551,7 +602,7 @@ describe('StepsForm', () => {
           <StepsForm
             stepsFormRef={stepsFormRef}
             onFormChange={() => {
-              setX(stepsFormRef.current?.getAllFieldsValue().x);
+              setX(stepsFormRef.current?.getAllFieldsValue().x as string);
             }}
           >
             <StepsForm.StepForm name="x-set" title="XSet">

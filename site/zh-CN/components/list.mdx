@@ -275,7 +275,7 @@ ProList 基于 ProTable 封装，支持两种列配置方式：
 | manualRequest      | 是否需要手动触发首次请求                                                                                                                                        | `boolean`                                                                                                                                                                                                    | `false`            |
 | ghost              | 幽灵模式，即是否取消区域的 padding                                                                                                                              | `boolean`                                                                                                                                                                                                    | `false`            |
 | dateFormatter      | 转化 dayjs 格式数据为特定类型，false 不做转化                                                                                                                   | `"string"` \| `"number"` \| `((value: dayjs.Dayjs, valueType: string) => string \| number)` \| `false`                                                                                                       | `"string"`         |
-| ErrorBoundary      | 自带了错误处理功能，防止白屏，`ErrorBoundary=false` 关闭默认错误边界                                                                                            | `React.ComponentClass<any, any>` \| `false`                                                                                                                                                                  | 内置 ErrorBoundary |
+| ErrorBoundary      | 自带了错误处理功能，防止白屏，`ErrorBoundary=false` 关闭默认错误边界                                                                                            | `React.ComponentType<React.PropsWithChildren>` \| `false`                                                                                                                                                                  | 内置 ErrorBoundary |
 
 ### ActionRef 手动触发
 
@@ -384,8 +384,8 @@ Metas 使用对象的键名来映射列表项各个部分（标题、头像、�
 | valueType      | 值的类型，和 ProTable 一致，会生成不同的渲染器      | [`valueType`](/components/schema-form#valuetype)                                              | `'text'` |
 | render         | 自定义渲染函数                                      | `(text: ReactNode, record: T, index: number) => ReactNode \| ReactNode[]`                | -        |
 | valueEnum      | 值的枚举，会自动转化把值当成 key 来取出要显示的内容 | [valueEnum](/components/schema-form#valueenum)                                           | -        |
-| search         | 配置列的搜索相关，false 为隐藏                      | `boolean` \| `{ transform: (value: any) => any }`                                        | -        |
-| editable       | 在编辑列表中是否可编辑                              | `boolean` \| `(text: any, record: T, index: number) => boolean`                          | -        |
+| search         | 配置列的搜索相关，false 为隐藏                      | `boolean` \| `{ transform: (value: unknown) => unknown }`                                        | -        |
+| editable       | 在编辑列表中是否可编辑                              | `boolean` \| `(text: unknown, record: T, index: number) => boolean`                          | -        |
 | fieldProps     | 查询表单的 props，会透传给表单项                    | `(form, config) => Record \| Record`                                                     | -        |
 | formItemProps  | 传递给 Form.Item 的配置                             | `(form, config) => formItemProps` \| `formItemProps`                                     | -        |
 | formItemRender | 渲染查询表单的输入组件                              | `(item, { type, defaultRender, formItemProps, fieldProps, ...rest }, form) => ReactNode` | -        |

@@ -572,7 +572,7 @@ describe('DrawerForm', () => {
   });
 
   it('📦 drawerForm get formRef when destroyOnHidden', async () => {
-    const ref = React.createRef<any>();
+    const ref = React.createRef<import('../../src').ProFormInstance>();
 
     const html = render(
       <DrawerForm
@@ -620,7 +620,7 @@ describe('DrawerForm', () => {
   });
 
   it('📦 drawerForm support onResize', async () => {
-    const ref = React.createRef<any>();
+    const ref = React.createRef<import('../../src').ProFormInstance>();
 
     const html = render(
       <DrawerForm
@@ -732,7 +732,7 @@ describe('DrawerForm', () => {
     const { name, Comp, close, props } = item;
     it(`📦 ${name} resetFields when destroy`, async () => {
       const fn = vi.fn();
-      let formInstance: any = null;
+      let formInstance!: import('antd').FormInstance;
 
       const App = () => {
         const [form] = Form.useForm();

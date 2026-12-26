@@ -35,6 +35,25 @@ export default () => (
 Nested `ProConfigProvider` instances inherit their parent configuration and
 merge `token` values. The nearest explicit setting takes precedence.
 
+## Set clear buttons across a form
+
+Set `input.allowClear` and `select.allowClear` on the antd `ConfigProvider`. This example hides the clear buttons for the name and city fields and enables one for the nickname through `fieldProps`. Field settings take precedence. Without either setting, each component keeps its default behavior.
+
+```tsx | pure
+import { ProForm, ProFormSelect, ProFormText } from '@ant-design/pro-components';
+import { ConfigProvider } from 'antd';
+
+export default () => (
+  <ConfigProvider input={{ allowClear: false }} select={{ allowClear: false }}>
+    <ProForm>
+      <ProFormText name="name" />
+      <ProFormSelect name="city" options={[{ label: 'Shanghai', value: 'sh' }]} />
+      <ProFormText name="nickname" fieldProps={{ allowClear: true }} />
+    </ProForm>
+  </ConfigProvider>
+);
+```
+
 ## Zero runtime styles (antd 6)
 
 When the outer `ConfigProvider` sets `theme.zeroRuntime: true`, ProComponents
@@ -81,6 +100,8 @@ const css = extractAllProStyle({
 writeFileSync('src/pro-components.css', css);
 ```
 
+If a custom renderer uses lazy `ProField` components, import `preloadAllProFieldValueTypes` from `@ant-design/pro-components` and call `await preloadAllProFieldValueTypes()` before synchronous extraction.
+
 Run this script before the application build, for example with
 `npx tsx scripts/extract-pro-style.tsx`, and import the generated
 `src/pro-components.css` in your application entry (alongside your extracted
@@ -110,13 +131,13 @@ selected on the first mount; changing it requires remounting the styled subtree.
 such as ProTable, ProDescriptions, and ProFormField.
 
 ```tsx | pure
-import { ProConfigProvider, ProTable } from '@ant-design/pro-components';
+import { ProConfigProvider, ProTable, type ProRenderFieldPropsType } from '@ant-design/pro-components';
 import { Input, Tag } from 'antd';
 
-const valueTypeMap = {
+const valueTypeMap: Record<string, ProRenderFieldPropsType> = {
   badgeText: {
     render: (text: unknown) => <Tag color="blue">{String(text ?? '')}</Tag>,
-    formItemRender: (_text: unknown, props: any) => (
+    formItemRender: (_text, props) => (
       <Input {...props.fieldProps} />
     ),
   },
@@ -124,15 +145,35 @@ const valueTypeMap = {
 
 export default () => (
   <ProConfigProvider valueTypeMap={valueTypeMap}>
-    <ProTable
-      columns={[{ dataIndex: 'status', valueType: 'badgeText' as any }]}
+    <ProTable<{ status: string }, Record<string, unknown>, 'badgeText'>
+      columns={[{ dataIndex: 'status', valueType: 'badgeText' }]}
     />
   </ProConfigProvider>
 );
 ```
 
-Custom strings are outside the built in `ProFieldValueType` union, so the
-example uses a local type assertion on the column.
+The third type parameter of ProTable adds the custom value type `badgeText` to the column definitions.
+
+## Load one locale on demand
+
+The default entry automatically selects the complete ProComponents messages for `zh-CN`, `zh-TW`, `en-US`, `en-GB`, `it-IT`, `ko-KR` and `ru-RU` from the surrounding antd locale. It does not bundle the other complete locales.
+
+For another language, import that single intl instance from the locale entry and pass it through `intl`. The named import is tree shaken, so the remaining locales stay out of the application bundle:
+
+```tsx | pure
+import { ProConfigProvider } from '@ant-design/pro-components';
+import { frFRIntl } from '@ant-design/pro-components/locale';
+import { ConfigProvider } from 'antd';
+import frFR from 'antd/locale/fr_FR';
+
+export default () => (
+  <ConfigProvider locale={frFR}>
+    <ProConfigProvider intl={frFRIntl}>{/* application */}</ProConfigProvider>
+  </ConfigProvider>
+);
+```
+
+Without an explicit `intl`, field placeholders, switch text and money symbols still follow the antd locale through the small field message snapshot. Other ProComponents messages fall back to Chinese until the matching intl instance is passed in.
 
 ## API
 
@@ -144,7 +185,7 @@ example uses a local type assertion on the column.
 | `dark`           | Enables or disables the dark algorithm on top of the current antd theme             | `boolean`                                 | inherited                                        |
 | `hashed`         | Controls hashed class names for ProComponents styles                                | `boolean`                                 | `true` in production                             |
 | `prefixCls`      | CSS class prefix for ProComponents                                                  | `string`                                  | derived from antd `prefixCls`                    |
-| `intl`           | Explicit ProComponents messages; normally inferred from the surrounding antd locale | `IntlType`                                | inferred from antd locale, then Chinese fallback |
+| `intl`           | Explicit ProComponents messages; the common locales listed above are inferred from the surrounding antd locale | `IntlType`                                | inferred from antd locale, then Chinese fallback |
 | `autoClearCache` | Uses an isolated SWR cache and clears it when the provider unmounts                 | `boolean`                                 | `false`                                          |
 | `needDeps`       | Internal dependency marker used to avoid redundant providers                        | `boolean`                                 | `false`                                          |
 

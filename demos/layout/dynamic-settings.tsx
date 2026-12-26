@@ -26,7 +26,9 @@ export default () => {
       <SettingDrawer
         settings={settings}
         onSettingChange={setSettings}
-        getContainer={() => document.getElementById('setting-drawer-demo')}
+        getContainer={() =>
+          document.getElementById('setting-drawer-demo') ?? document.body
+        }
         disableUrlParams
       />
     </div>

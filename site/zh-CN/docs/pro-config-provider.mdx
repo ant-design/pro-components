@@ -34,6 +34,25 @@ export default () => (
 嵌套的 `ProConfigProvider` 会继承外层配置，并合并
 `token`。离组件最近的显式配置优先。
 
+## 统一设置表单清除按钮
+
+在 antd `ConfigProvider` 上分别配置 `input.allowClear` 和 `select.allowClear`。下面的示例隐藏了姓名和城市的清除按钮，昵称字段通过 `fieldProps` 单独开启。字段级配置优先，未配置时沿用组件默认行为。
+
+```tsx | pure
+import { ProForm, ProFormSelect, ProFormText } from '@ant-design/pro-components';
+import { ConfigProvider } from 'antd';
+
+export default () => (
+  <ConfigProvider input={{ allowClear: false }} select={{ allowClear: false }}>
+    <ProForm>
+      <ProFormText name="name" />
+      <ProFormSelect name="city" options={[{ label: 'Shanghai', value: 'sh' }]} />
+      <ProFormText name="nickname" fieldProps={{ allowClear: true }} />
+    </ProForm>
+  </ConfigProvider>
+);
+```
+
 ## 零运行时样式（antd 6）
 
 外层 `ConfigProvider` 设置 `theme.zeroRuntime: true`
@@ -78,6 +97,8 @@ const css = extractAllProStyle({
 writeFileSync('src/pro-components.css', css);
 ```
 
+如果自定义渲染函数使用了懒加载的 `ProField`，请从 `@ant-design/pro-components` 引入 `preloadAllProFieldValueTypes`，在同步抽取前执行 `await preloadAllProFieldValueTypes()`。
+
 先在应用构建前运行该脚本，例如
 `npx tsx scripts/extract-pro-style.tsx`，并在应用入口导入生成的
 `src/pro-components.css`（与按相同前缀抽取的 antd 样式一起引入）。应用中使用
@@ -102,13 +123,13 @@ writeFileSync('src/pro-components.css', css);
 可以为 ProTable、ProDescriptions、ProFormField 等基于 ProField 的组件注册展示态和编辑态渲染器。
 
 ```tsx | pure
-import { ProConfigProvider, ProTable } from '@ant-design/pro-components';
+import { ProConfigProvider, ProTable, type ProRenderFieldPropsType } from '@ant-design/pro-components';
 import { Input, Tag } from 'antd';
 
-const valueTypeMap = {
+const valueTypeMap: Record<string, ProRenderFieldPropsType> = {
   badgeText: {
     render: (text: unknown) => <Tag color="blue">{String(text ?? '')}</Tag>,
-    formItemRender: (_text: unknown, props: any) => (
+    formItemRender: (_text, props) => (
       <Input {...props.fieldProps} />
     ),
   },
@@ -116,15 +137,35 @@ const valueTypeMap = {
 
 export default () => (
   <ProConfigProvider valueTypeMap={valueTypeMap}>
-    <ProTable
-      columns={[{ dataIndex: 'status', valueType: 'badgeText' as any }]}
+    <ProTable<{ status: string }, Record<string, unknown>, 'badgeText'>
+      columns={[{ dataIndex: 'status', valueType: 'badgeText' }]}
     />
   </ProConfigProvider>
 );
 ```
 
-自定义字符串不在内置 `ProFieldValueType`
-联合类型中，因此示例在 column 上使用了局部类型断言。
+通过 ProTable 的第三个泛型参数声明自定义列类型 `badgeText`。
+
+## 按需加载单个语言包
+
+默认入口会根据外层 antd `locale` 自动选择 `zh-CN`、`zh-TW`、`en-US`、`en-GB`、`it-IT`、`ko-KR` 和 `ru-RU` 的完整 ProComponents 文案，不会打包其他完整语言包。
+
+使用其他语言时，从 locale 入口只引入对应的 intl 实例，并通过 `intl` 传入。具名引入可以被 tree shaking，未引入的语言不会进入应用产物：
+
+```tsx | pure
+import { ProConfigProvider } from '@ant-design/pro-components';
+import { frFRIntl } from '@ant-design/pro-components/locale';
+import { ConfigProvider } from 'antd';
+import frFR from 'antd/locale/fr_FR';
+
+export default () => (
+  <ConfigProvider locale={frFR}>
+    <ProConfigProvider intl={frFRIntl}>{/* application */}</ProConfigProvider>
+  </ConfigProvider>
+);
+```
+
+未显式传入 `intl` 时，字段占位文案、开关文案和货币符号仍会通过精简的字段文案快照跟随 antd `locale`。其他 ProComponents 文案会回退为中文，直到传入对应的 intl 实例。
 
 ## API
 
@@ -136,7 +177,7 @@ export default () => (
 | `dark`           | 在当前 antd 主题算法上启用或关闭深色算法                          | `boolean`                                 | 继承外层配置                        |
 | `hashed`         | 是否为 ProComponents 样式生成 hash 类名                           | `boolean`                                 | 生产环境为 `true`                   |
 | `prefixCls`      | ProComponents CSS 类名前缀                                        | `string`                                  | 基于 antd `prefixCls` 生成          |
-| `intl`           | 显式设置 ProComponents 文案；通常可由外层 antd `locale` 自动推导  | `IntlType`                                | 根据 antd locale 推导，最后回退中文 |
+| `intl`           | 显式设置 ProComponents 文案；上方列出的常用语言可由外层 antd `locale` 自动推导  | `IntlType`                                | 根据 antd locale 推导，最后回退中文 |
 | `autoClearCache` | 使用独立 SWR 缓存，并在 Provider 卸载时清空                       | `boolean`                                 | `false`                             |
 | `needDeps`       | ProComponents 内部用于避免重复 Provider 的依赖标记                | `boolean`                                 | `false`                             |
 

@@ -525,7 +525,7 @@ describe('BasicTable filter', () => {
                   { text: '运行中', value: '1' },
                 ],
                 filteredValue: filteredValue, // 用户直接设置 filteredValue
-                onFilter: (value: any, record: any) => {
+                onFilter: (value: unknown, record: Record<string, unknown>) => {
                   return record.status === value;
                 },
               },

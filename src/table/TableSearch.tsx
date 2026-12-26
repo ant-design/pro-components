@@ -3,28 +3,32 @@ import type { ParamsType } from '../provider';
 import FormRender from './components/Form';
 import type { ActionType, ProTableProps } from './typing';
 
-export type TableSearchProps<T extends Record<string, any>, U, ValueType> = {
+export type TableSearchProps<
+  T extends object,
+  U extends ParamsType,
+  ValueType,
+> = {
   search: ProTableProps<T, U, ValueType>['search'];
   type: ProTableProps<T, U, ValueType>['type'];
   pagination: ProTableProps<T, U, ValueType>['pagination'];
   beforeSearchSubmit: ProTableProps<T, U, ValueType>['beforeSearchSubmit'];
   actionRef: React.MutableRefObject<ActionType | undefined>;
   columns: ProTableProps<T, U, ValueType>['columns'];
-  onFormSearchSubmit: <Y extends ParamsType>(values: Y) => any;
+  onFormSearchSubmit: <Y extends ParamsType>(values: Y) => unknown;
   ghost: ProTableProps<T, U, ValueType>['ghost'];
   onReset: ProTableProps<T, U, ValueType>['onReset'];
   onSubmit: ProTableProps<T, U, ValueType>['onSubmit'];
   loading: boolean;
   manualRequest: ProTableProps<T, U, ValueType>['manualRequest'];
   form: ProTableProps<T, U, ValueType>['form'];
-  formRef: React.MutableRefObject<any>;
+  formRef: NonNullable<ProTableProps<T, U, ValueType>['formRef']>;
   cardBordered: ProTableProps<T, U, ValueType>['cardBordered'];
   dateFormatter: ProTableProps<T, U, ValueType>['dateFormatter'];
   searchFormRender: ProTableProps<T, U, ValueType>['searchFormRender'];
   proTableProps: ProTableProps<T, U, ValueType>;
 };
 
-export function TableSearch<T extends Record<string, any>, U, ValueType>(
+export function TableSearch<T extends object, U extends ParamsType, ValueType>(
   props: TableSearchProps<T, U, ValueType>,
 ): React.ReactNode {
   const {
@@ -54,9 +58,9 @@ export function TableSearch<T extends Record<string, any>, U, ValueType>(
         pagination={pagination}
         beforeSearchSubmit={beforeSearchSubmit}
         action={actionRef}
-        columns={columns}
+        columns={columns as ProTableProps<T, U, unknown>['columns']}
         onFormSearchSubmit={(values) => {
-          onFormSearchSubmit(values as any);
+          onFormSearchSubmit(values);
         }}
         ghost={ghost}
         onReset={onReset}

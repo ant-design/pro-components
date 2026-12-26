@@ -11,6 +11,16 @@ const ukUA: ProLocale = {
       confirm: 'Ок',
       itemUnit: 'Позиції',
     },
+    compactFilter: {
+      placeholder: 'Натисніть тут, щоб додати умови фільтра',
+      add: 'Додати фільтр',
+      expandAll: 'Показати все',
+      noMore: 'Більше немає умов фільтрації',
+      confirm: 'ОК',
+      cancel: 'Скасувати',
+      selectAll: 'Вибрати все',
+      clear: 'Очистити',
+    },
   },
   field: {
     colorPicker: {

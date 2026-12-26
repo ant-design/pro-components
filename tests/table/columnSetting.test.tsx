@@ -12,13 +12,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { waitForWaitTime } from '../util';
 import { columns } from './fixtures';
 
-function fireDragEvent(ele: HTMLElement, eventName: string, data: object) {
-  // @ts-ignore
+function fireDragEvent(
+  ele: HTMLElement,
+  eventName: keyof typeof createEvent,
+  data: object,
+) {
   const event = createEvent[eventName](ele);
-  Object.keys(data).forEach((key) => {
-    // @ts-ignore
-    event[key] = data[key];
-  });
+  Object.assign(event, data);
   fireEvent(ele, event);
 }
 
@@ -774,7 +774,7 @@ describe('Table ColumnSetting', () => {
 
     expect(onChange).toHaveBeenCalledTimes(2);
     // 重置后 onChange 回调收到的 columnsState 应反映：name/age 隐藏、option 显示
-    const lastCallArg = (onChange.mock as any).lastCall[0];
+    const lastCallArg = onChange.mock.lastCall![0];
     expect(lastCallArg).toEqual({
       age: { show: false },
       name: { show: false },
@@ -865,7 +865,7 @@ describe('Table ColumnSetting', () => {
     });
     // 重置后 onChange 回调收到的 columnsState 应包含 4 列（name/name2/name3/option-fallback-key="3"）
     // 每列均为显示状态，且 disable/fixed 字段为 undefined
-    const lastCallArg = (onChange.mock as any).lastCall[0];
+    const lastCallArg = onChange.mock.lastCall![0];
     expect(Object.keys(lastCallArg).sort()).toEqual([
       '3',
       'name',
@@ -1576,7 +1576,9 @@ describe('Table ColumnSetting', () => {
       '.ant-pro-table-column-setting-list .ant-pro-table-column-setting-list-item:first-child',
     );
     // 「不固定」图标可见说明该列已处于固定状态（fixed !== undefined）
-    const noPinIcon = nameListItem?.querySelector('.anticon-vertical-align-middle');
+    const noPinIcon = nameListItem?.querySelector(
+      '.anticon-vertical-align-middle',
+    );
     expect(noPinIcon).not.toBeNull();
   });
 
@@ -1609,7 +1611,9 @@ describe('Table ColumnSetting', () => {
 
     // 初始状态：不应该有「固定在左侧」分组 title（所有列都在「不固定」组）
     expect(
-      html.baseElement.querySelector('.ant-pro-table-column-setting-list-group'),
+      html.baseElement.querySelector(
+        '.ant-pro-table-column-setting-list-group',
+      ),
     ).toBeNull();
 
     // 点击 Name 列的「固定在左侧」图标
@@ -1626,7 +1630,9 @@ describe('Table ColumnSetting', () => {
 
     // pin 后应出现「固定在左侧」分组（list-group class 出现）
     expect(
-      html.baseElement.querySelector('.ant-pro-table-column-setting-list-group'),
+      html.baseElement.querySelector(
+        '.ant-pro-table-column-setting-list-group',
+      ),
     ).not.toBeNull();
   });
 
@@ -1677,20 +1683,26 @@ describe('Table ColumnSetting', () => {
 
     // 取消 Name2（index=1）
     act(() => {
-      getTreeNodes()[1]?.querySelector<HTMLElement>('.ant-tree-checkbox')?.click();
+      getTreeNodes()[1]
+        ?.querySelector<HTMLElement>('.ant-tree-checkbox')
+        ?.click();
     });
     await waitForWaitTime(200);
 
     // 取消 Name3（index=2）
     act(() => {
-      getTreeNodes()[2]?.querySelector<HTMLElement>('.ant-tree-checkbox')?.click();
+      getTreeNodes()[2]
+        ?.querySelector<HTMLElement>('.ant-tree-checkbox')
+        ?.click();
     });
     await waitForWaitTime(200);
 
     // 父节点（Name）应既不 checked 也不 indeterminate
     const parentNode = getTreeNodes()[0];
     expect(parentNode?.querySelector('.ant-tree-checkbox-checked')).toBeNull();
-    expect(parentNode?.querySelector('.ant-tree-checkbox-indeterminate')).toBeNull();
+    expect(
+      parentNode?.querySelector('.ant-tree-checkbox-indeterminate'),
+    ).toBeNull();
   });
 
   it('🐛 #9225 rechecking a nested child restores its parent column', async () => {
@@ -1784,17 +1796,21 @@ describe('Table ColumnSetting', () => {
 
     // 打开列设置 Popover
     act(() => {
-      document.querySelector<HTMLElement>(
-        '.ant-pro-table-list-toolbar-setting-item .anticon-setting',
-      )?.click();
+      document
+        .querySelector<HTMLElement>(
+          '.ant-pro-table-list-toolbar-setting-item .anticon-setting',
+        )
+        ?.click();
     });
     await waitForWaitTime(200);
 
     // 手动全选（改变 columnsMap）
     act(() => {
-      document.querySelector<HTMLInputElement>(
-        '.ant-pro-table-column-setting-title .ant-checkbox-input',
-      )?.click();
+      document
+        .querySelector<HTMLInputElement>(
+          '.ant-pro-table-column-setting-title .ant-checkbox-input',
+        )
+        ?.click();
     });
     await waitForWaitTime(200);
 
@@ -1802,15 +1818,17 @@ describe('Table ColumnSetting', () => {
 
     // 点重置
     act(() => {
-      document.querySelector<HTMLElement>(
-        '.ant-pro-table-column-setting-action-rest-button',
-      )?.click();
+      document
+        .querySelector<HTMLElement>(
+          '.ant-pro-table-column-setting-action-rest-button',
+        )
+        ?.click();
     });
     await waitForWaitTime(200);
 
     // 重置后应回到父组件最新传入的 value（name: show=false），而非 mount 时的旧值（name: show=true）
     expect(onChange).toHaveBeenCalled();
-    const lastCallArg = (onChange.mock as any).lastCall?.[0];
+    const lastCallArg = onChange.mock.lastCall?.[0];
     expect(lastCallArg?.name?.show).toBe(false);
   });
 
@@ -1862,7 +1880,7 @@ describe('Table ColumnSetting', () => {
     // - Col3 应为 order=0（左组第一个）
     // - Col1 应为 order=1
     // - Col2 应为 order=2
-    const lastCallArg = (onChange.mock as any).lastCall?.[0];
+    const lastCallArg = onChange.mock.lastCall?.[0];
     expect(lastCallArg?.col3?.fixed).toBe('left');
     expect(lastCallArg?.col3?.order).toBe(0);
     expect(lastCallArg?.col1?.order).toBe(1);

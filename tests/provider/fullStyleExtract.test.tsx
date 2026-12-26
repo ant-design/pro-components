@@ -13,6 +13,12 @@ import {
 } from '../../src/static-style-extract';
 
 describe('full ProComponents static style extraction', () => {
+  it('rejects inherited object properties as manifest names', () => {
+    expect(() => extractAllProStyle({ includes: ['constructor'] })).toThrow(
+      'Unknown Pro style component',
+    );
+  });
+
   it('extracts a component manifest while production zeroRuntime is enabled', () => {
     const css = extractAllProStyle({
       includes: ['ProLayout', 'ProTable'],
@@ -53,6 +59,7 @@ describe('full ProComponents static style extraction', () => {
       '.ant-pro-layout-bg-list',
       '.ant-pro-table-search',
       '.ant-pro-form',
+      '.ant-pro-form-compact-filter',
       '.ant-pro-card',
       '.ant-pro-checkcard',
       '.ant-pro-list',
@@ -88,6 +95,16 @@ describe('full ProComponents static style extraction', () => {
     expect(css).toContain('var(--topiam-color-bg-container)');
     expect(css).not.toContain('.topiam-pro-layout-bg-list');
     expect(css).not.toContain('.ant-pro-');
+    expect(css).not.toContain('var(--ant-');
+  });
+
+  it('covers both default and explicit SettingDrawer prefixes', () => {
+    const css = extractAllProStyle({
+      prefixCls: 'acme',
+      includes: ['SettingDrawer'],
+    });
+    expect(css).toContain('.ant-pro-setting-drawer');
+    expect(css).toContain('.acme-pro-setting-drawer');
     expect(css).not.toContain('var(--ant-');
   });
 

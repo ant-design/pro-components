@@ -8,14 +8,14 @@ import { useStyle } from './style';
 
 export type FieldLabelProps = {
   label?: React.ReactNode;
-  value?: any;
+  value?: unknown;
   disabled?: boolean;
   onClear?: () => void;
   size?: SizeType;
   ellipsis?: boolean;
   placeholder?: React.ReactNode;
   className?: string;
-  formatter?: (value: any) => React.ReactNode;
+  formatter?: (value: unknown) => React.ReactNode;
   style?: React.CSSProperties;
   variant?: 'outlined' | 'borderless' | 'filled' | 'underlined';
   allowClear?: boolean;
@@ -29,7 +29,7 @@ export type FieldLabelProps = {
 };
 
 const FieldLabelFunction: React.ForwardRefRenderFunction<
-  any,
+  unknown,
   FieldLabelProps
 > = (props, ref) => {
   const {
@@ -87,16 +87,18 @@ const FieldLabelFunction: React.ForwardRefRenderFunction<
     });
   };
 
-  const formatterText = (aValue: any) => {
+  const formatterText = (aValue: unknown) => {
     if (formatter) {
       return formatter(aValue);
     }
-    return Array.isArray(aValue) ? wrapElements(aValue) : aValue;
+    return Array.isArray(aValue)
+      ? wrapElements(aValue)
+      : (aValue as React.ReactNode);
   };
 
   const getTextByValue = (
     aLabel?: React.ReactNode | React.ReactNode[],
-    aValue?: string | string[],
+    aValue?: unknown,
   ): React.ReactNode => {
     if (
       aValue !== undefined &&

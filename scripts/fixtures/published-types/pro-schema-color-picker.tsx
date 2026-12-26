@@ -1,12 +1,12 @@
-import type { ProColumns, ProFormColumnsType } from '../../../src';
-import { BetaSchemaForm } from '../../../src';
-import type { AggregationColor } from '../../../src/utils/antdTypes';
+import type { ProColumns, ProFormColumnsType } from '../../../es';
+import { BetaSchemaForm } from '../../../es';
+import type { AggregationColor } from '../../../es/utils/antdTypes';
 
 /**
  * #8740:valueType="color" 路径(ProColumns / BetaSchemaForm columns)
  * 的 fieldProps.onChange 也应兼容 AggregationColor 签名。
  */
-const columns: ProFormColumnsType<any>[] = [
+const columns: ProFormColumnsType[] = [
   {
     title: '颜色',
     dataIndex: 'color',
@@ -24,7 +24,7 @@ export function SchemaColorTyped() {
   return <BetaSchemaForm columns={columns} />;
 }
 
-const tableColumns: ProColumns<any>[] = [
+const tableColumns: ProColumns[] = [
   {
     title: '颜色',
     dataIndex: 'color',

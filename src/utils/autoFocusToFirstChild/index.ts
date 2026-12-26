@@ -17,7 +17,7 @@ export function autoFocusToFirstChild(
     return React.cloneElement(node, {}, ...newChildren);
   }
   return React.cloneElement(node, {
-    ...(node.props as any),
+    ...node.props,
     autoFocus,
   });
 }

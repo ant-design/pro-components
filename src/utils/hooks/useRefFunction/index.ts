@@ -1,11 +1,9 @@
-﻿import { useCallback, useRef } from 'react';
+import { useCallback, useRef } from 'react';
 
-const useRefFunction = <T extends (...args: any) => any>(reFunction: T) => {
-  const ref = useRef<any>(null);
+export function useRefFunction<Args extends unknown[], Result>(
+  reFunction: (...args: Args) => Result,
+) {
+  const ref = useRef(reFunction);
   ref.current = reFunction;
-  return useCallback((...rest: Parameters<T>): ReturnType<T> => {
-    return ref.current?.(...(rest as any));
-  }, []);
-};
-
-export { useRefFunction };
+  return useCallback((...args: Args): Result => ref.current?.(...args), []);
+}

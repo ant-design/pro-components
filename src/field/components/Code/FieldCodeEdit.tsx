@@ -3,7 +3,10 @@ import React from 'react';
 import type { ProFieldFC } from '../../types';
 
 type FieldCodeEditProps = Parameters<
-  ProFieldFC<{ text: string; language?: 'json' | 'text' }>
+  ProFieldFC<
+    { text: string; language?: 'json' | 'text' },
+    import('antd/es/input').TextAreaProps
+  >
 >[0] & {
   code: string;
 };
@@ -14,7 +17,17 @@ export function FieldCodeEdit(
 ) {
   const { code, mode, formItemRender, fieldProps } = props;
   const fp = { ...(fieldProps || {}), value: code };
-  const dom = <Input.TextArea rows={5} {...fp} ref={ref as React.Ref<any>} />;
+  const dom = (
+    <Input.TextArea
+      rows={5}
+      {...fp}
+      ref={
+        ref as React.Ref<
+          React.ComponentRef<typeof import('antd').Input.TextArea>
+        >
+      }
+    />
+  );
   if (formItemRender) {
     return formItemRender(code, { mode, ...fp, ref }, dom) ?? null;
   }

@@ -6,7 +6,7 @@ export default () => {
 
   return (
     <div style={{ padding: 24 }}>
-      <ProForm
+      <ProForm<{ pictures?: { name: string }[] }>
         onFinish={async (values) => {
           setResult(
             (values.pictures || [])

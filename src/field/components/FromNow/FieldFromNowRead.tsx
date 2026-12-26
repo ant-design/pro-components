@@ -3,11 +3,14 @@ import dayjs from 'dayjs';
 import type { ProFieldFC } from '../../types';
 
 type Props = Parameters<
-  ProFieldFC<{
-    text: string;
-    format?: string;
-    variant?: 'outlined' | 'borderless' | 'filled' | 'underlined';
-  }>
+  ProFieldFC<
+    {
+      text: string;
+      format?: string;
+      variant?: 'outlined' | 'borderless' | 'filled' | 'underlined';
+    },
+    import('antd').DatePickerProps
+  >
 >[0];
 
 export function FieldFromNowRead(props: Props) {
@@ -15,14 +18,14 @@ export function FieldFromNowRead(props: Props) {
   const dom = (
     <Tooltip
       title={dayjs(text).format(
-        fieldProps?.format || format || 'YYYY-MM-DD HH:mm:ss',
+        (fieldProps?.format as string) || format || 'YYYY-MM-DD HH:mm:ss',
       )}
     >
       {dayjs(text).fromNow()}
     </Tooltip>
   );
   if (render) {
-    return render(text, { mode, ...fieldProps }, <>{dom}</>);
+    return render(text, { ...fieldProps, mode }, <>{dom}</>);
   }
   return <>{dom}</>;
 }

@@ -28,9 +28,9 @@ describe('#8561 SchemaForm formList title 拿不到 index', () => {
               {
                 // #8561 期望 title 函数可以拿到 schema + 第四个参数 rowIndex
                 title: (
-                  schema: any,
-                  type: any,
-                  dom: any,
+                  schema: unknown,
+                  type: unknown,
+                  dom: unknown,
                   rowIndex?: number,
                 ) => <div>{`院区名称${rowIndex ?? '-'}`}</div>,
                 dataIndex: 'displayName',
@@ -43,7 +43,7 @@ describe('#8561 SchemaForm formList title 拿不到 index', () => {
     ];
 
     const { container, getAllByText } = render(
-      <BetaSchemaForm columns={columns as any} />,
+      <BetaSchemaForm columns={columns} />,
     );
 
     // 两行数据，title 应携带各自的行号
@@ -67,12 +67,12 @@ describe('#8561 SchemaForm formList title 拿不到 index', () => {
           {
             dataIndex: 'name',
             title: '名称',
-            fieldProps: (_form: any, config: any) => {
-              fieldPropsRowIndexes.push(config.rowIndex);
+            fieldProps: (_form: unknown, config: { rowIndex?: number }) => {
+              fieldPropsRowIndexes.push(config.rowIndex!);
               return { placeholder: `第${config.rowIndex}行` };
             },
-            formItemProps: (_form: any, config: any) => {
-              formItemPropsRowIndexes.push(config.rowIndex);
+            formItemProps: (_form: unknown, config: { rowIndex?: number }) => {
+              formItemPropsRowIndexes.push(config.rowIndex!);
               return {};
             },
           },
@@ -81,7 +81,7 @@ describe('#8561 SchemaForm formList title 拿不到 index', () => {
     ];
 
     const { getAllByPlaceholderText } = render(
-      <BetaSchemaForm columns={columns as any} />,
+      <BetaSchemaForm columns={columns} />,
     );
 
     // 三行数据，placeholder 按行号生成
@@ -107,9 +107,9 @@ describe('#8561 SchemaForm formList title 拿不到 index', () => {
               {
                 dataIndex: 'name',
                 title: (
-                  _schema: any,
-                  _type: any,
-                  _dom: any,
+                  _schema: unknown,
+                  _type: unknown,
+                  _dom: unknown,
                   rowIndex?: number,
                 ) => `成员${rowIndex}`,
               },
@@ -119,9 +119,7 @@ describe('#8561 SchemaForm formList title 拿不到 index', () => {
       },
     ];
 
-    const { getAllByText } = render(
-      <BetaSchemaForm columns={columns as any} />,
-    );
+    const { getAllByText } = render(<BetaSchemaForm columns={columns} />);
     expect(getAllByText('成员0')).toHaveLength(1);
     expect(getAllByText('成员1')).toHaveLength(1);
   });

@@ -170,9 +170,7 @@ describe('BasicTable', () => {
         }
       });
 
-    vi.spyOn(document, 'visibilityState' as any, 'get').mockReturnValue(
-      'visible',
-    );
+    vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible');
 
     const html = render(
       <ProTable
@@ -180,7 +178,7 @@ describe('BasicTable', () => {
         columns={columns}
         request={async () => {
           requestFfn();
-          return request;
+          return request();
         }}
         rowKey="key"
         revalidateOnFocus
@@ -926,7 +924,8 @@ describe('BasicTable', () => {
   it('🎏 receives two parameters when options.(reload | fullScreen) is passed the function', async () => {
     const reloadFn = vi.fn();
     const fullScreenFn = vi.fn();
-    const actionRef = React.createRef<any>();
+    const actionRef =
+      React.createRef<import('@ant-design/pro-components').ActionType>();
     const html = render(
       <ProTable
         size="small"
@@ -1081,7 +1080,7 @@ describe('BasicTable', () => {
     const html = render(
       <ProTable
         size="small"
-        // @ts-ignore
+
         actionRef={actionRef}
         columns={[
           {
@@ -1095,7 +1094,7 @@ describe('BasicTable', () => {
           fn();
           return new Promise((resolve) => {
             setTimeout(() => {
-              resolve([]);
+              resolve({ data: [] });
             }, 1000);
           });
         }}
@@ -1190,8 +1189,11 @@ describe('BasicTable', () => {
 
   it('🎏 fullscreen icon test when fullscreenEnabled', async () => {
     const fn = vi.fn();
-    // @ts-ignore
-    document.fullscreenEnabled = false;
+
+    Object.defineProperty(document, 'fullscreenEnabled', {
+      configurable: true,
+      value: false,
+    });
     const html = render(
       <ProTable
         size="small"
@@ -1231,7 +1233,6 @@ describe('BasicTable', () => {
   // it('🎏 fullscreen icon mock function', async () => {
   //   const exitFullscreen = vi.fn();
   //   document.exitFullscreen = async () => {
-  //     // @ts-ignore
   //     document.fullscreenElement = null;
   //     exitFullscreen();
   //   };
@@ -1241,10 +1242,8 @@ describe('BasicTable', () => {
 
   //   Object.defineProperty(HTMLElement.prototype, 'requestFullscreen', {
   //     value: () => {
-  //       // @ts-ignore
   //       document.fullscreenElement = document.createElement('div');
 
-  //       // @ts-ignore
   //       document.onfullscreenchange?.();
   //     },
   //   });
@@ -1441,7 +1440,7 @@ describe('BasicTable', () => {
     const fn = vi.fn();
     const html = render(
       <ProTable<
-        Record<string, any>,
+        Record<string, unknown>,
         {
           test: string;
         }
@@ -1494,7 +1493,7 @@ describe('BasicTable', () => {
     const fn = vi.fn();
     const html = render(
       <ProTable<
-        Record<string, any>,
+        Record<string, unknown>,
         {
           test: string;
         }
@@ -1513,11 +1512,10 @@ describe('BasicTable', () => {
         rowKey="key"
       />,
     );
-    const input = await waitFor(
-      () =>
-        html.baseElement.querySelector(
-          '.ant-pro-table-list-toolbar-search input',
-        )!,
+    const input = await waitFor(() =>
+      html.baseElement.querySelector(
+        '.ant-pro-table-list-toolbar-search input',
+      )!,
     );
     await html.findByText('查 询');
 
@@ -1627,7 +1625,7 @@ describe('BasicTable', () => {
 
     const html = render(
       <ProTable
-        actionRef={ref as any}
+        actionRef={ref}
         size="small"
         cardBordered
         columns={[
@@ -1682,7 +1680,7 @@ describe('BasicTable', () => {
     const fn = vi.fn();
     const html = render(
       <ProTable
-        actionRef={ref as any}
+        actionRef={ref}
         size="small"
         cardBordered
         columns={columns}
@@ -1710,7 +1708,9 @@ describe('BasicTable', () => {
 
   it('🐛 title function should not show duplicate popover layers in ProTable', async () => {
     const TitleWithPopover: React.FC<{
-      schema: any;
+      schema: {
+        title?: React.ReactNode | ((...args: never[]) => React.ReactNode);
+      };
       type?: string;
       dom: React.ReactNode;
     }> = ({ schema, type: _type, dom: _dom }) => {
@@ -1738,7 +1738,13 @@ describe('BasicTable', () => {
 
     const columnsWithTitleFunction = [
       {
-        title: (schema: any, type?: string, dom?: React.ReactNode) => (
+        title: (
+          schema: {
+            title?: React.ReactNode | ((...args: never[]) => React.ReactNode);
+          },
+          type?: string,
+          dom?: React.ReactNode,
+        ) => (
           <TitleWithPopover
             schema={schema}
             type={type ?? 'text'}

@@ -11,6 +11,16 @@ const roRO: ProLocale = {
       confirm: 'Confirmă',
       itemUnit: 'elemente',
     },
+    compactFilter: {
+      placeholder: 'Faceți clic aici pentru a adăuga condiții de filtrare',
+      add: 'Adaugă filtru',
+      expandAll: 'Vezi tot',
+      noMore: 'Nu mai există condiții de filtrare',
+      confirm: 'Confirmă',
+      cancel: 'Anulează',
+      selectAll: 'Selectează tot',
+      clear: 'Șterge',
+    },
   },
   field: {
     colorPicker: {

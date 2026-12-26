@@ -9,7 +9,7 @@ import { describe, expect, it } from 'vitest';
 const valueTypeMap: Record<string, ProRenderFieldPropsType> = {
   lookup: {
     formItemRender: (text, props) => (
-      <input data-testid="lookup-input" {...(props.fieldProps as any)} />
+      <input data-testid="lookup-input" {...props.fieldProps} />
     ),
     render: (text) => <span data-testid="lookup-read">{String(text)}</span>,
   },
@@ -20,7 +20,11 @@ describe('custom valueType via ProConfigProvider (#8366)', () => {
     const { getByTestId } = render(
       <ProConfigProvider valueTypeMap={valueTypeMap}>
         {/* 自定义 valueType 不在内置类型中，断言运行时行为即可 */}
-        <ProField mode="edit" valueType={'lookup' as any} text="A-01" />
+        <ProField
+          mode="edit"
+          valueType={'lookup' as import('../../src').ProFieldValueType}
+          text="A-01"
+        />
       </ProConfigProvider>,
     );
     expect(getByTestId('lookup-input')).toBeTruthy();

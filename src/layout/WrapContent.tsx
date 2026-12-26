@@ -10,9 +10,9 @@ const WrapContent: React.FC<{
   isChildrenLayout?: boolean;
   prefixCls?: string;
   style?: CSSProperties;
-  location?: any;
+  location?: unknown;
   contentHeight?: number | string;
-  ErrorBoundary?: any;
+  ErrorBoundary?: boolean | React.ComponentType<React.PropsWithChildren>;
   children?: React.ReactNode;
   hasHeader: boolean;
 }> = (props) => {
@@ -24,7 +24,10 @@ const WrapContent: React.FC<{
     [`${prefixCls}-content-has-page-container`]: hasPageContainer > 0,
   });
 
-  const ErrorComponent = props.ErrorBoundary || ErrorBoundary;
+  const ErrorComponent =
+    typeof props.ErrorBoundary === 'boolean' || props.ErrorBoundary == null
+      ? ErrorBoundary
+      : props.ErrorBoundary;
   return props.ErrorBoundary === false ? (
     <Layout.Content
       className={contentClassName}

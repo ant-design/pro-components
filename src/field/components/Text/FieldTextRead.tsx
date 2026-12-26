@@ -5,7 +5,10 @@ import { useStyle } from '../../../provider/useStyle';
 import type { ProFieldFC } from '../../types';
 
 type FieldTextReadProps = Parameters<
-  ProFieldFC<{ text: string; emptyText?: React.ReactNode }>
+  ProFieldFC<
+    { text: string; emptyText?: React.ReactNode },
+    import('antd').InputProps
+  >
 >[0] & {
   emptyText: React.ReactNode;
 };
@@ -30,7 +33,7 @@ export function FieldTextRead(props: FieldTextReadProps) {
   );
 
   if (render) {
-    return render(text, { mode, ...fieldProps }, dom) ?? emptyText;
+    return render(text, { ...fieldProps, mode }, dom) ?? emptyText;
   }
   return wrapSSR(dom);
 }

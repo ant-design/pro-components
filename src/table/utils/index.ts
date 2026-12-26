@@ -6,8 +6,8 @@ import type {
 } from 'antd/lib/table/interface';
 import type React from 'react';
 import { type ReactElement, Key } from 'react';
+import type { ProCardProps } from '../../card';
 import type { IntlType } from '../../provider';
-import type { UseEditableUtilType } from '../../utils';
 import type {
   ActionType,
   Bordered,
@@ -21,14 +21,6 @@ import type {
 } from '../typing';
 
 /**
- * 检查值是否存在 为了 避开 0 和 false
- *
- * @param value
- */
-export const checkUndefinedOrNull = (value: any) =>
-  value !== undefined && value !== null;
-
-/**
  * 合并用户 props 和 预设的 props
  *
  * @param pagination
@@ -38,7 +30,7 @@ export const checkUndefinedOrNull = (value: any) =>
 export function mergePagination<T>(
   pagination: ProTablePaginationConfig | boolean | undefined,
   pageInfo: UseFetchDataAction<T>['pageInfo'] & {
-    setPageInfo: any;
+    setPageInfo: UseFetchDataAction<T>['setPageInfo'];
   },
   intl: IntlType,
 ): TablePaginationConfig | false | undefined {
@@ -113,7 +105,7 @@ export function mergePagination<T>(
  * @param counter
  * @param onCleanSelected
  */
-export function useActionType<T>(
+export function useActionType<T extends object>(
   ref: React.MutableRefObject<ActionType | undefined>,
   action: UseFetchDataAction<T>,
   props: {
@@ -122,7 +114,7 @@ export function useActionType<T>(
     fullScreen: () => void;
     onCleanSelected: () => void;
     resetAll: () => void;
-    editableUtils: UseEditableUtilType;
+    editableUtils: ReturnType<typeof import('../../utils').useEditableArray<T>>;
     getSortFilter: NonNullable<ActionType['getSortFilter']>;
     /** 透传给 ActionType 的滚动能力 */
     scrollTo?: ActionType['scrollTo'];
@@ -185,6 +177,9 @@ export function postDataPipeline<T>(data: T, pipeline: PostDataType<T>[]) {
   }, data);
 }
 
+// isBordered 随产物对外发布（可经包路径深层导入 table/utils），
+// 「未传 cardBordered」时的返回值需保持为 false；
+// ProTable 内部改用下面的 getCardBordered / resolveTableCardVariant
 export const isBordered = (borderType: BorderedType, border?: Bordered) => {
   if (border === undefined) {
     return false;
@@ -195,9 +190,64 @@ export const isBordered = (borderType: BorderedType, border?: Bordered) => {
   return border[borderType];
 };
 
+type TableCardVariant = NonNullable<ProCardProps['variant']>;
+
+/** ProTable 内部卡片未做任何配置时的历史默认值：无边框 */
+const DEFAULT_TABLE_CARD_VARIANT: TableCardVariant = 'borderless';
+
+/**
+ * 读取 cardBordered 对某个区域（search / table）的配置
+ *
+ * 与 isBordered 的区别：未传 cardBordered 时返回 undefined 而不是 false，
+ * 调用方因此能区分「没有配置」和「配置为 false」，前者要继续向下回退
+ *
+ * @param borderType 卡片区域
+ * @param border ProTable 的 cardBordered
+ */
+export const getCardBordered = (
+  borderType: BorderedType,
+  border?: Bordered,
+): boolean | undefined => {
+  if (typeof border === 'boolean') {
+    return border;
+  }
+  return border?.[borderType];
+};
+
+/**
+ * 解析 ProTable 内部 ProCard 的 variant，优先级从高到低：
+ * 1. cardBordered：布尔值，或对象中对应区域有定义的值
+ * 2. cardVariant：cardProps.variant
+ * 3. configCardVariant：ConfigProvider 的 card.variant
+ * 4. 历史默认 borderless
+ *
+ * 结果总是显式传给 ProCard：未配置时不能传 undefined 交给 ProCard 自己解析，
+ * ProCard 的兜底是 outlined，会让存量页面从无边框变成有边框
+ *
+ * @param borderType 卡片区域
+ * @param cardBordered ProTable 的 cardBordered
+ * @param cardVariant cardProps.variant
+ * @param configCardVariant ConfigProvider.ConfigContext 中的 card?.variant
+ */
+export function resolveTableCardVariant(
+  borderType: BorderedType,
+  cardBordered: Bordered | undefined,
+  cardVariant: TableCardVariant | undefined,
+  configCardVariant: TableCardVariant | undefined,
+): TableCardVariant {
+  const bordered = getCardBordered(borderType, cardBordered);
+  if (bordered !== undefined) {
+    return bordered ? 'outlined' : 'borderless';
+  }
+  return cardVariant ?? configCardVariant ?? DEFAULT_TABLE_CARD_VARIANT;
+}
+
 export const isMergeCell = (
-  dom: any, // 如果是合并单元格的，直接返回对象
-) => dom && typeof dom === 'object' && dom?.props?.colSpan;
+  dom: unknown, // 如果是合并单元格的，直接返回对象
+) =>
+  dom &&
+  typeof dom === 'object' &&
+  (dom as { props?: { colSpan?: number } })?.props?.colSpan;
 
 /**
  * 根据 key 和 dataIndex 生成唯一 id
@@ -235,11 +285,15 @@ export const parseDataIndex = (
  * @param data 列配置
  * @returns 平铺后的列配置
  */
-export const flattenColumns = (data: any[]) => {
-  const _columns: any[] = [];
+type LeafColumn<T> = T extends { children: readonly (infer Child)[] }
+  ? LeafColumn<Child>
+  : T;
+export function flattenColumns<T>(data: readonly T[]): LeafColumn<T>[];
+export function flattenColumns(data: readonly unknown[]): unknown[] {
+  const _columns: unknown[] = [];
 
   for (let i = 0; i < data.length; i++) {
-    const _curItem = data[i];
+    const _curItem = data[i] as { children?: readonly unknown[] };
     if (_curItem.children) {
       _columns.push(...flattenColumns(_curItem.children));
     } else {
@@ -248,7 +302,7 @@ export const flattenColumns = (data: any[]) => {
   }
 
   return _columns;
-};
+}
 
 /**
  * 判断是否为本地筛选
@@ -283,7 +337,7 @@ export const isLocalSorter = <T>(sorter: ProSorter<T>) => {
  */
 export const getServerFilterResult = <T>(
   filters: Record<string, AntFilterValue | null>,
-  columns: ProColumnType<T>[],
+  columns: Pick<ProColumnType<T>, 'filters' | 'onFilter' | 'dataIndex'>[],
 ) => {
   // 过滤掉本地筛选的列
   return Object.entries(filters).reduce<Record<string, FilterValue>>(
@@ -449,13 +503,13 @@ export function resolveTableViewDefaultDom(
  *   string | number | symbol | GetRowKey<DataType>
  * number / symbol 类型在运行时作为属性名使用（通过 String() 转换）。
  */
-export function buildEditableTableRowKey<DataType extends Record<string, any>>(
+export function buildEditableTableRowKey<DataType extends object>(
   rowKey:
     | string
     | number
     | symbol
     | import('antd/lib/table/interface').GetRowKey<DataType>,
-  name: any,
+  name: unknown,
 ): import('antd/lib/table/interface').GetRowKey<DataType> {
   if (typeof rowKey === 'function') {
     return rowKey as import('antd/lib/table/interface').GetRowKey<DataType>;
@@ -463,12 +517,16 @@ export function buildEditableTableRowKey<DataType extends Record<string, any>>(
   const rowKeyStr = String(rowKey);
   return (record: DataType, index?: number): React.Key => {
     if (index === -1) {
-      return (record as any)?.[rowKeyStr];
+      return (record as Record<string, React.Key>)?.[rowKeyStr];
     }
     if (name) {
       return index?.toString() ?? '';
     }
-    return (record as any)?.[rowKeyStr] ?? index?.toString() ?? '';
+    return (
+      (record as Record<string, React.Key>)?.[rowKeyStr] ??
+      index?.toString() ??
+      ''
+    );
   };
 }
 
@@ -477,7 +535,7 @@ export function buildEditableTableRowKey<DataType extends Record<string, any>>(
  * 与 useEditableArray 内 setEditableRowKeys 一致：single 为单条（可为空场景下的 undefined），multiple 为数组。
  */
 export function resolveEditingPayloadForRowEditableOnChange<
-  DataType extends Record<string, any>,
+  DataType extends object,
 >(
   keys: Key[],
   dataSource: readonly DataType[] | undefined,
@@ -496,7 +554,10 @@ export function resolveEditingPayloadForRowEditableOnChange<
         typeof record === 'object' &&
         childrenColumnName in record
       ) {
-        dig(((record as any)[childrenColumnName] || []) as DataType[]);
+        dig(
+          ((record as Record<string, unknown>)[childrenColumnName] ||
+            []) as DataType[],
+        );
       }
     });
   };

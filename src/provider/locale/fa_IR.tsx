@@ -11,6 +11,16 @@ const faIR: ProLocale = {
       confirm: 'تایید',
       itemUnit: 'مورد',
     },
+    compactFilter: {
+      placeholder: 'برای افزودن شرایط فیلتر اینجا کلیک کنید',
+      add: 'افزودن فیلتر',
+      expandAll: 'مشاهده همه',
+      noMore: 'شرط فیلتر دیگری وجود ندارد',
+      confirm: 'تأیید',
+      cancel: 'لغو',
+      selectAll: 'انتخاب همه',
+      clear: 'پاک کردن',
+    },
   },
   field: {
     colorPicker: {

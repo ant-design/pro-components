@@ -3,7 +3,9 @@ import React from 'react';
 import type { ProFieldFC } from '../../types';
 import type { FieldSecondProps } from './types';
 
-type Props = Parameters<ProFieldFC<FieldSecondProps>>[0] & {
+type Props = Parameters<
+  ProFieldFC<FieldSecondProps, import('antd').InputNumberProps<string | number>>
+>[0] & {
   placeholderValue: string;
 };
 
@@ -17,7 +19,9 @@ export function FieldSecondEdit(props: Props, ref: React.Ref<unknown>) {
   } = props;
   const dom = (
     <InputNumber
-      ref={ref as React.Ref<any>}
+      ref={
+        ref as React.Ref<React.ComponentRef<typeof import('antd').InputNumber>>
+      }
       min={0}
       style={{
         width: '100%',
@@ -27,7 +31,7 @@ export function FieldSecondEdit(props: Props, ref: React.Ref<unknown>) {
     />
   );
   if (formItemRender) {
-    return formItemRender(text, { mode: type, ...fieldProps }, dom);
+    return formItemRender(text, { ...fieldProps, mode: type }, dom);
   }
   return dom;
 }

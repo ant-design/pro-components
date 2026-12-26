@@ -18,7 +18,9 @@ afterEach(async () => {
   await new Promise((resolve) => setTimeout(resolve, 200));
 });
 
-const requiredColumns = (formItemProps: any): ProColumns<DataSourceType>[] => [
+const requiredColumns = (
+  formItemProps: ProColumns<DataSourceType>['formItemProps'],
+): ProColumns<DataSourceType>[] => [
   {
     title: '标题',
     dataIndex: 'title',
@@ -32,7 +34,8 @@ const requiredColumns = (formItemProps: any): ProColumns<DataSourceType>[] => [
 
 describe('EditableProTable cell errorType (#8786)', () => {
   it('🐛 formItemProps.errorType=default shows antd inline error instead of popover', async () => {
-    const editableFormRef = React.createRef<EditableFormInstance>();
+    const editableFormRef =
+      React.createRef<EditableFormInstance<DataSourceType>>();
     const wrapper = render(
       <EditableProTable<DataSourceType>
         editableFormRef={editableFormRef}
@@ -69,7 +72,8 @@ describe('EditableProTable cell errorType (#8786)', () => {
   });
 
   it('✅ default remains popover error and popoverProps passes placement through', async () => {
-    const editableFormRef = React.createRef<EditableFormInstance>();
+    const editableFormRef =
+      React.createRef<EditableFormInstance<DataSourceType>>();
     const wrapper = render(
       <EditableProTable<DataSourceType>
         editableFormRef={editableFormRef}
@@ -104,9 +108,7 @@ describe('EditableProTable cell errorType (#8786)', () => {
         wrapper.container.querySelector(
           '.ant-popover .ant-form-item-explain-error',
         ) ??
-          document.querySelector(
-            '.ant-popover .ant-form-item-explain-error',
-          ),
+          document.querySelector('.ant-popover .ant-form-item-explain-error'),
       ).toBeTruthy();
       expect(popover || document.querySelector('.ant-popover')).toBeTruthy();
     });

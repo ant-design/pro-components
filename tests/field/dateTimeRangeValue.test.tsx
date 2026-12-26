@@ -13,13 +13,13 @@ import type { ProFormInstance } from '../../src';
 describe('#7813 DateTimeRangePicker submit value format', () => {
   it('onFinish receives formatted string array', async () => {
     const onFinish = vi.fn();
-    let formRef: React.MutableRefObject<ProFormInstance<any> | undefined>;
+    let formRef: React.MutableRefObject<ProFormInstance | undefined>;
 
     const Demo = () => {
-      const ref = React.useRef<ProFormInstance<any>>();
+      const ref = React.useRef<ProFormInstance>();
       formRef = ref;
       return (
-        <QueryFilter formRef={ref} onFinish={onFinish as any}>
+        <QueryFilter formRef={ref} onFinish={onFinish}>
           <ProFormDateTimeRangePicker label="时间" name="date" />
         </QueryFilter>
       );
@@ -54,4 +54,3 @@ describe('#7813 DateTimeRangePicker submit value format', () => {
     });
   });
 });
-

@@ -2,7 +2,7 @@ import { render, waitFor } from '@testing-library/react';
 import React from 'react';
 import { describe, expect, it } from 'vitest';
 import { ProTable } from '../../src';
-import { isNeedTranText } from '../../src/utils/genCopyable';
+import { genCopyable, isNeedTranText } from '../../src/utils/genCopyable';
 
 /**
  * #8542:ellipsis + valueType(select/cascader 等)时,
@@ -54,5 +54,51 @@ describe('#8542 ellipsis cell renders valueType label', () => {
       const row = container.querySelector('.ant-table-row');
       expect(row?.textContent).toContain('平安保险');
     });
+  });
+});
+
+describe('genCopyable with class instances', () => {
+  it('respects tooltip=false', () => {
+    class Ellipsis {
+      tooltip = false;
+    }
+    const ellipsis = new Ellipsis();
+    expect(genCopyable('A', { ellipsis }, 'A')).toHaveProperty(
+      'props.ellipsis',
+      { tooltip: false },
+    );
+  });
+
+  it('respects showTitle=false', () => {
+    class Ellipsis {
+      showTitle = false;
+    }
+    const ellipsis = new Ellipsis();
+    expect(genCopyable('A', { ellipsis }, 'A')).toHaveProperty(
+      'props.ellipsis',
+      false,
+    );
+  });
+
+  it.each(['text', 'select'])('merges own tooltip props for %s', (valueType) => {
+    class Tooltip {
+      placement = 'bottom' as const;
+      get title() {
+        return 'inherited';
+      }
+    }
+    const ellipsis = { tooltip: new Tooltip() };
+    expect(genCopyable('A', { ellipsis, valueType }, 'A')).toHaveProperty(
+      'props.ellipsis.tooltip',
+      {
+        placement: 'bottom',
+        title:
+          valueType === 'text' ? (
+            'A'
+          ) : (
+            <div className="pro-table-tooltip-text">A</div>
+          ),
+      },
+    );
   });
 });

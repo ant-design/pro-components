@@ -8,7 +8,11 @@ import type {
 import type { NamePath } from '../utils/antdTypes';
 import type { ProFieldValueType } from '../utils/typing';
 import type { ProFormRef } from './BaseForm/typing';
-import type { FieldProps, ProFormGridConfig, ProFormGroupProps } from './typing';
+import type {
+  FieldProps,
+  ProFormGridConfig,
+  ProFormGroupProps,
+} from './typing';
 
 export type FieldContextProps = {
   fieldProps?: FieldProps<unknown>;
@@ -28,7 +32,12 @@ export type FieldContextProps = {
   ) => void;
   /** Form 组件的类型 */
   formComponentType?:
-    'DrawerForm' | 'ModalForm' | 'QueryFilter' | 'LightFilter' | (string & {});
+    | 'DrawerForm'
+    | 'ModalForm'
+    | 'QueryFilter'
+    | 'LightFilter'
+    | 'CompactFilter'
+    | (string & {});
   /** 获取表单实例计数器 */
   formKey?: string;
 
@@ -42,8 +51,8 @@ export type FieldContextProps = {
    */
   skipFieldRules?: boolean;
   formRef?:
-    | React.MutableRefObject<ProFormRef<Record<string, any>> | undefined>
-    | React.RefObject<ProFormRef<Record<string, any>> | undefined>;
+    | React.MutableRefObject<ProFormRef<Record<string, unknown>> | undefined>
+    | React.RefObject<ProFormRef<Record<string, unknown>> | undefined>;
   grid?: ProFormGridConfig['grid'];
 };
 

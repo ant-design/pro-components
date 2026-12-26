@@ -7,7 +7,7 @@ type Currency = 'rmb' | 'dollar';
 type Price = { number: number; currency: Currency };
 type Values = { price: Price };
 
-function PriceInput(props: WithControlPropsType<{}>) {
+function PriceInput(props: WithControlPropsType<{ value?: Price }>) {
   const model = useControlModel(props, ['number', 'currency']);
 
   return (

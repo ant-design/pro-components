@@ -9,6 +9,7 @@ type DataSourceType = {
   id: number | string;
   title?: string;
   children?: DataSourceType[];
+  map_row_key?: React.Key;
 };
 
 const columns: ProColumns<DataSourceType>[] = [
@@ -24,12 +25,12 @@ async function renderNameModeTable(props: {
   rowKey: 'id' | ((record: DataSourceType) => string);
   expandAll?: boolean;
 }) {
-  let submittedValues: any = null;
+  let submittedValues: { list: DataSourceType[] } | undefined;
   // addEditRecord / startEditable live on actionRef (useActionType spreads editableUtils)
   const actionRef = React.createRef<ActionType>();
 
   const wrapper = render(
-    <ProForm
+    <ProForm<{ list: DataSourceType[] }>
       initialValues={{ list: defaultData }}
       onFinish={(values) => {
         submittedValues = values;
@@ -60,6 +61,7 @@ async function renderNameModeTable(props: {
       )?.click();
     });
     await waitForWaitTime(150);
+    if (!submittedValues) throw new Error('Expected the table to submit');
     return submittedValues;
   };
 
@@ -70,8 +72,8 @@ async function renderNameModeTable(props: {
       addEditRecord?: (
         record: DataSourceType,
         config?: { parentKey?: React.Key; newRecordType?: string },
-      ) => Promise<any>;
-      startEditable?: (key: React.Key) => boolean | Promise<any>;
+      ) => Promise<unknown>;
+      startEditable?: (key: React.Key) => boolean | Promise<unknown>;
     },
     submit,
   };
@@ -95,7 +97,7 @@ describe('#8893 EditableProTable name mode child record', () => {
     });
 
     const before = await submit();
-    expect(before.list[0].children?.map((c: any) => c.id)).toEqual(['c1']);
+    expect(before.list[0].children?.map((c) => c.id)).toEqual(['c1']);
 
     await act(async () => {
       editable.addEditRecord?.(
@@ -107,13 +109,13 @@ describe('#8893 EditableProTable name mode child record', () => {
 
     const after = await submit();
     // existing children of p1 kept
-    expect(after.list[0].children?.map((c: any) => c.id)).toEqual(['c1']);
+    expect(after.list[0].children?.map((c) => c.id)).toEqual(['c1']);
     // p2 gets the new child
-    expect(after.list[1].children?.map((c: any) => c.id)).toEqual(['c2']);
-    expect(after.list[1].children[0].title).toBe('Child of p2');
+    expect(after.list[1].children?.map((c) => c.id)).toEqual(['c2']);
+    expect(after.list[1].children![0].title).toBe('Child of p2');
     // internal fields do not leak into submitted values
-    expect(after.list[0].children[0].map_row_key).toBeUndefined();
-    expect(after.list[1].children[0].map_row_key).toBeUndefined();
+    expect(after.list[0].children![0].map_row_key).toBeUndefined();
+    expect(after.list[1].children![0].map_row_key).toBeUndefined();
 
     wrapper.unmount();
   });
@@ -133,10 +135,10 @@ describe('#8893 EditableProTable name mode child record', () => {
 
     const after = await submit();
     expect(after.list[0].children).toHaveLength(1);
-    expect(after.list[0].children[0].id).toBe('c1');
-    expect(
-      after.list[0].children[0].children?.map((row: any) => row.id),
-    ).toEqual(['g1']);
+    expect(after.list[0].children![0].id).toBe('c1');
+    expect(after.list[0].children![0].children?.map((row) => row.id)).toEqual([
+      'g1',
+    ]);
     wrapper.unmount();
   });
 
@@ -146,7 +148,7 @@ describe('#8893 EditableProTable name mode child record', () => {
     });
 
     const before = await submit();
-    expect(before.list[0].children?.map((c: any) => c.id)).toEqual(['c1']);
+    expect(before.list[0].children?.map((c) => c.id)).toEqual(['c1']);
 
     await act(async () => {
       editable.addEditRecord?.(
@@ -157,10 +159,10 @@ describe('#8893 EditableProTable name mode child record', () => {
     await waitForWaitTime(300);
 
     const after = await submit();
-    expect(after.list[0].children?.map((c: any) => c.id)).toEqual(['c1']);
-    expect(after.list[1].children?.map((c: any) => c.id)).toEqual(['c2']);
-    expect(after.list[1].children[0].title).toBe('Child of p2');
-    expect(after.list[0].children[0].map_row_key).toBeUndefined();
+    expect(after.list[0].children?.map((c) => c.id)).toEqual(['c1']);
+    expect(after.list[1].children?.map((c) => c.id)).toEqual(['c2']);
+    expect(after.list[1].children![0].title).toBe('Child of p2');
+    expect(after.list[0].children![0].map_row_key).toBeUndefined();
 
     wrapper.unmount();
   });
@@ -186,15 +188,15 @@ describe('#8893 EditableProTable name mode child record', () => {
     expect(input).toBeTruthy();
     expect(input.value).toBe('Child of p2');
 
-    // editing writes to the correct form path (list[1].children[0].title)
+    // editing writes to the correct form path (list[1].children![0].title)
     await act(async () => {
       fireEvent.change(input, { target: { value: 'edited-c2' } });
     });
     await waitForWaitTime(150);
 
     const after = await submit();
-    expect(after.list[1].children[0].title).toBe('edited-c2');
-    expect(after.list[0].children[0].title).toBe('Child 1');
+    expect(after.list[1].children![0].title).toBe('edited-c2');
+    expect(after.list[0].children![0].title).toBe('Child 1');
 
     wrapper.unmount();
   });
@@ -211,7 +213,7 @@ describe('#8893 EditableProTable name mode child record', () => {
     });
     await waitForWaitTime(300);
 
-    // c1 edit input shows original value (subName registered -> path list[0].children[0].title)
+    // c1 edit input shows original value (subName registered -> path list[0].children![0].title)
     const rowInputs = wrapper.container.querySelectorAll(
       'tr.ant-table-row-level-1 input',
     );
@@ -224,7 +226,7 @@ describe('#8893 EditableProTable name mode child record', () => {
     await waitForWaitTime(150);
 
     const after = await submit();
-    expect(after.list[0].children[0].title).toBe('edited-c1');
+    expect(after.list[0].children![0].title).toBe('edited-c1');
 
     wrapper.unmount();
   });

@@ -12,7 +12,11 @@ export default () => (
       label="用户"
       initialValue={[{ name: '林青' }]}
       itemRender={({ listDom, action }, { record }) => (
-        <ProCard title={record?.name} extra={action} variant="outlined">
+        <ProCard
+          title={record?.name as string}
+          extra={action}
+          variant="outlined"
+        >
           {listDom}
         </ProCard>
       )}

@@ -30,7 +30,7 @@ const ProTableSpinDemo = () => {
   const ref = useRef<ProFormInstance>();
   const [collapsed, setCollapsed] = useState(false);
   const [loading, setLoading] = useState({ spinning: true, delay: 1000 });
-  const [polling, setPolling] = useState<any>(undefined);
+  const [polling, setPolling] = useState<number | undefined>(undefined);
   return (
     <ProTable<TableListItem>
       columns={columns}
@@ -81,7 +81,7 @@ const ProTableSpinDemo = () => {
           提交
         </Button>,
       ]}
-      postData={(data: any) => {
+      postData={(data) => {
         setTimeout(() => {
           setLoading({
             ...loading,

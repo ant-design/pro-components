@@ -11,6 +11,16 @@ const msMY: ProLocale = {
       confirm: 'Mengesahkan',
       itemUnit: 'Item',
     },
+    compactFilter: {
+      placeholder: 'Klik di sini untuk menambah syarat penapis',
+      add: 'Tambah penapis',
+      expandAll: 'Lihat semua',
+      noMore: 'Tiada lagi syarat penapis',
+      confirm: 'OK',
+      cancel: 'Batal',
+      selectAll: 'Pilih semua',
+      clear: 'Kosongkan',
+    },
   },
   field: {
     colorPicker: {

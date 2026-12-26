@@ -1,6 +1,6 @@
 import { ConfigProvider, Descriptions, Space } from 'antd';
 import { useContext, useEffect, useMemo } from 'react';
-import ValueTypeToComponent from '../field/ValueTypeToComponent';
+import { mergeWithBuiltinValueTypeMap } from '../field/ValueTypeToComponent';
 import ProForm from '../form';
 import ProConfigContext, { ProConfigProvider } from '../provider';
 import ProSkeleton from '../skeleton';
@@ -16,12 +16,10 @@ import type { ProDescriptionsActionType, ProDescriptionsProps } from './typing';
 import type { ProDescriptionsRequestResult } from './useFetchData';
 import useFetchData from './useFetchData';
 
-const DefaultProDescriptionsDom = (dom: { children: any }) => dom.children;
+const DefaultProDescriptionsDom = (dom: { children: React.ReactNode }) =>
+  dom.children;
 
-const ProDescriptions = <
-  RecordType extends Record<string, any>,
-  ValueType = 'text',
->(
+const ProDescriptions = <RecordType extends object, ValueType = 'text'>(
   props: ProDescriptionsProps<RecordType, ValueType>,
 ) => {
   const {
@@ -54,7 +52,7 @@ const ProDescriptions = <
     },
     {
       onRequestError,
-      effects: [stringify(params)],
+      paramsKey: stringify(params),
       manual: !request,
       dataSource,
       loading,
@@ -71,10 +69,7 @@ const ProDescriptions = <
   });
 
   const valueTypeMap = useMemo(
-    () => ({
-      ...proContext.valueTypeMap,
-      ...ValueTypeToComponent,
-    }),
+    () => mergeWithBuiltinValueTypeMap(proContext.valueTypeMap),
     [proContext.valueTypeMap],
   );
 
@@ -127,8 +122,8 @@ const ProDescriptions = <
       });
 
     return schemaToDescriptionsItem(
-      resolvedColumns,
-      action.dataSource,
+      resolvedColumns as import('./typing').ProDescriptionsColumn[],
+      action.dataSource as Record<string, unknown> | undefined,
       coreAction,
       editable ? editableUtils : undefined,
       props.emptyText,

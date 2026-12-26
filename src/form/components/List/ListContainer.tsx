@@ -1,6 +1,7 @@
 import { PlusOutlined } from '@ant-design/icons';
+import { FieldContext, ListContext } from '@rc-component/form';
 import { omit } from '@rc-component/util';
-import { Button } from 'antd';
+import { Button, Form } from 'antd';
 import type { FormListOperation } from 'antd/lib/form/FormList';
 import { clsx } from 'clsx';
 import type { CSSProperties } from 'react';
@@ -16,28 +17,29 @@ import { ProFormListItem } from './ListItem';
  * 用 guard 函数包装 action 方法：
  * - 有 guard 时先执行 guard，返回 true 才执行 action 并触发回调
  * - 无 guard 时直接执行 action 并触发回调
+ * - guard 与回调拿到的都是当前列表的实际行数，不基于上一次渲染推算
  */
-async function wrapWithGuard<TArgs extends any[]>(
+async function wrapWithGuard<TArgs extends unknown[]>(
   args: TArgs,
   guard:
     ((...params: [...TArgs, number]) => boolean | Promise<boolean>) | undefined,
   countRef: React.MutableRefObject<number>,
-  doAction: (...args: TArgs) => any,
-  getNextCount: (count: number, args: TArgs) => number,
+  doAction: (...args: TArgs) => unknown,
+  getCount: () => number,
   afterCallback?: (...params: [...TArgs, number]) => void,
-): Promise<any> {
+): Promise<unknown> {
+  countRef.current = getCount();
   if (guard) {
     const success = await guard(...args, countRef.current);
     if (!success) return false;
   }
-  const count = getNextCount(countRef.current, args);
   const res = doAction(...args);
-  countRef.current = count;
-  afterCallback?.(...args, count);
+  countRef.current = getCount();
+  afterCallback?.(...args, countRef.current);
   return res;
 }
 
-const ProFormListContainer: React.FC<ProFormListItemProps> = (props) => {
+const ProFormListContainer = <T,>(props: ProFormListItemProps<T>) => {
   const intl = useIntl();
   const {
     creatorButtonProps,
@@ -58,6 +60,13 @@ const ProFormListContainer: React.FC<ProFormListItemProps> = (props) => {
   } = props;
   const { hashId } = useContext(ProProvider);
   const fieldKeyMap = useRef(new Map<string, string>());
+  const { getKey } = useContext(ListContext);
+  const { getFieldValue, prefixName = [] } = useContext(FieldContext);
+  const formInstance = Form.useFormInstance();
+  const rowTokensRef = useRef<(string | number)[]>(
+    fields.map((field) => field.key),
+  );
+  const nextRowTokenRef = useRef(0);
   const countRef = useRef(fields.length);
   countRef.current = fields.length;
   const [loading, setLoading] = useState(false);
@@ -75,11 +84,41 @@ const ProFormListContainer: React.FC<ProFormListItemProps> = (props) => {
     });
   }, [fields]);
 
-  /**
-   * 根据行为守卫包装 action 函数，复用 wrapWithGuard 消除 add/remove 分支重复
-   */
   const wrapperAction = useMemo(() => {
     const wrapAction = { ...action };
+    // 与 Form.List 一致：非数组值（如后端返回的空字符串）按空列表处理。
+    const getListValue = (): unknown[] => {
+      const value = getFieldValue(prefixName);
+      return Array.isArray(value) ? value : [];
+    };
+    // falsy 值由 Form.List 自行按空列表处理；其余非数组值先写回为空数组，
+    // 避免底层把字符串展开成单字符或抛出 TypeError。
+    const normalizeListValue = () => {
+      const value = getFieldValue(prefixName);
+      if (value && !Array.isArray(value)) {
+        formInstance.setFieldValue(prefixName, []);
+      }
+      return getListValue();
+    };
+    const getRowTokens = () => {
+      const currentValues = getListValue();
+      const previousTokens = rowTokensRef.current;
+      rowTokensRef.current = currentValues.map(
+        (_, index) =>
+          previousTokens[index] ??
+          getKey([...prefixName, index])[0] ??
+          `pro-form-list-${nextRowTokenRef.current++}`,
+      );
+      return rowTokensRef.current;
+    };
+    const addRow: typeof action.add = (defaultValue, insertIndex) => {
+      normalizeListValue();
+      const tokens = getRowTokens();
+      const token = `pro-form-list-${nextRowTokenRef.current++}`;
+      const insertAt = insertIndex === undefined ? tokens.length : insertIndex;
+      tokens.splice(insertAt, 0, token);
+      action.add(defaultValue, insertIndex);
+    };
     wrapAction.add = (...args) => {
       // 固定可选 insertIndex 的参数槽，确保末尾追加的 count 始终是第三参。
       const normalizedArgs: Parameters<FormListOperation['add']> = [
@@ -90,29 +129,64 @@ const ProFormListContainer: React.FC<ProFormListItemProps> = (props) => {
         normalizedArgs,
         actionGuard?.beforeAddRow,
         countRef,
-        action.add,
-        (count) => count + 1,
+        addRow,
+        () => getListValue().length,
         onAfterAdd,
       );
     };
+    wrapAction.move = (from, to) => {
+      normalizeListValue();
+      const tokens = getRowTokens();
+      const result = action.move(from, to);
+      if (
+        from !== to &&
+        from >= 0 &&
+        to >= 0 &&
+        from < tokens.length &&
+        to < tokens.length
+      ) {
+        const [token] = tokens.splice(from, 1);
+        tokens.splice(to, 0, token);
+      }
+      return result;
+    };
 
-    wrapAction.remove = (...args) =>
-      wrapWithGuard(
-        args,
-        actionGuard?.beforeRemoveRow,
-        countRef,
-        action.remove,
-        (count, [index]) => {
-          const indexes = Array.isArray(index) ? index : [index];
-          const removedCount = new Set(
-            indexes.filter(
-              (item) => Number.isInteger(item) && item >= 0 && item < count,
-            ),
-          ).size;
-          return Math.max(0, count - removedCount);
-        },
-        onAfterRemove,
+    wrapAction.remove = async (index) => {
+      let removeIndex = index;
+      if (actionGuard?.beforeRemoveRow) {
+        const indexes = Array.isArray(index) ? index : [index];
+        const initialTokens = getRowTokens();
+        countRef.current = initialTokens.length;
+        const targetIndexes = [...new Set(indexes)].filter(
+          (i) => Number.isInteger(i) && i >= 0 && i < initialTokens.length,
+        );
+        const targetTokens = new Set(
+          targetIndexes.map((i) => initialTokens[i]),
+        );
+        if (!(await actionGuard.beforeRemoveRow(index, countRef.current))) {
+          return false;
+        }
+
+        // 行身份独立于 key 和值引用，移动或补 key 后仍指向原确认行。
+        const currentTokens = getRowTokens();
+        const currentIndexes = currentTokens.flatMap((token, i) =>
+          targetTokens.has(token) ? [i] : [],
+        );
+        if (!currentIndexes.length) return false;
+        removeIndex = Array.isArray(index) ? currentIndexes : currentIndexes[0];
+      }
+
+      const removeIndexes = new Set(
+        Array.isArray(removeIndex) ? removeIndex : [removeIndex],
       );
+      normalizeListValue();
+      const tokens = getRowTokens();
+      const result = action.remove(removeIndex);
+      rowTokensRef.current = tokens.filter((_, i) => !removeIndexes.has(i));
+      countRef.current = getListValue().length;
+      onAfterRemove?.(index, countRef.current);
+      return result;
+    };
 
     // 同步给外层 ProFormList 的 actionRef，保证 actionRef.add/remove
     // 与内置按钮走同一套 guard 与回调（#8939）
@@ -131,6 +205,10 @@ const ProFormListContainer: React.FC<ProFormListItemProps> = (props) => {
     action,
     actionGuard?.beforeAddRow,
     actionGuard?.beforeRemoveRow,
+    getKey,
+    formInstance,
+    getFieldValue,
+    prefixName,
     onAfterAdd,
     onAfterRemove,
     uuidFields.length,

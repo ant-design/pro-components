@@ -17,7 +17,7 @@ export default () => (
       initialValues={{ tasks: initialTasks }}
       submitter={false}
     >
-      <ProFormDependency name={['tasks']}>
+      <ProFormDependency<{ tasks: Task[] }> name={['tasks']}>
         {({ tasks }) => (
           <output>
             合计工时：

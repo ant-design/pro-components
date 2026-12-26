@@ -1,11 +1,12 @@
-import { Button } from 'antd';
-import type React from 'react';
+import { Button, ConfigProvider } from 'antd';
+import React from 'react';
 import { CheckCard, ProCard, Statistic, StatisticCard } from './card';
 import { ProDescriptions } from './descriptions';
 import { ProField } from './field';
 import FieldTextAreaReadonly from './field/components/TextArea/readonly';
 import {
   BetaSchemaForm,
+  CompactFilter,
   DrawerForm,
   LightFilter,
   LoginForm,
@@ -185,6 +186,26 @@ const valueTypes = [
   'option',
 ] as const;
 
+function SettingDrawerStyles() {
+  const { getPrefixCls } = React.useContext(ConfigProvider.ConfigContext);
+  const prefix = getPrefixCls('pro');
+  // SettingDrawer defaults to ant-pro even in a custom ConfigProvider.
+  const prefixes = prefix === 'ant-pro' ? [prefix] : ['ant-pro', prefix];
+  return (
+    <>
+      {prefixes.map((prefixCls) => (
+        <SettingDrawer
+          key={prefixCls}
+          prefixCls={prefixCls}
+          collapse={false}
+          disableUrlParams
+          drawerProps={{ open: true, getContainer: false }}
+        />
+      ))}
+    </>
+  );
+}
+
 /**
  * SSR-safe representatives for every public styled family. Keep this manifest
  * explicit: root exports also contain hooks and providers, which are not
@@ -224,13 +245,7 @@ export const proStyleRenderers: Record<string, ProStyleRender> = {
       <GridContent>Content</GridContent>
     </>
   ),
-  SettingDrawer: () => (
-    <SettingDrawer
-      collapse={false}
-      disableUrlParams
-      drawerProps={{ open: true, getContainer: false }}
-    />
-  ),
+  SettingDrawer: () => <SettingDrawerStyles />,
   ProHelp: () => (
     <ProHelp dataSource={helpDataSource}>
       {helpPanel}
@@ -295,6 +310,11 @@ export const proStyleRenderers: Record<string, ProStyleRender> = {
   ),
   QueryFilter: () => (
     <QueryFilter defaultCollapsed={false}>{formFields}</QueryFilter>
+  ),
+  CompactFilter: () => (
+    <CompactFilter>
+      <ProFormText name="keyword" label="Keyword" />
+    </CompactFilter>
   ),
   LightFilter: () => <LightFilter>{formFields}</LightFilter>,
   LoginForm: () => (

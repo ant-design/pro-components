@@ -1,11 +1,15 @@
-﻿import { objectToMap, proFieldParsingText } from '../../../utils/proFieldParsingText';
+﻿import {
+  objectToMap,
+  proFieldParsingText,
+} from '../../../utils/proFieldParsingText';
 import type { ProFieldFC } from '../../types';
 import type { FieldSelectProps } from '../Select';
 
 export function FieldTreeSelectRead(
   props: Parameters<ProFieldFC<{} & FieldSelectProps>>[0] & {
-    optionsValueEnum: Map<any, any> | undefined;
-    options: any[];
+    optionsValueEnum:
+      import('../../../utils/typing').ProSchemaValueEnumMap | undefined;
+    options: unknown[];
   },
 ) {
   const { mode, render, fieldProps, optionsValueEnum, options, ...rest } =
@@ -21,11 +25,7 @@ export function FieldTreeSelectRead(
 
   if (render) {
     return (
-      render(
-        rest.text,
-        { mode, ...(fieldProps as any), treeData: options },
-        dom,
-      ) ?? null
+      render(rest.text, { ...fieldProps, mode, treeData: options }, dom) ?? null
     );
   }
   return dom;

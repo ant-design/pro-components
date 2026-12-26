@@ -14,7 +14,9 @@ export default () => (
     pagination={false}
     search={{ optionRender: false, collapsed: false }}
     request={async ({ title }) => {
-      const data = tasks.filter((task) => !title || task.title.includes(title));
+      const data = tasks.filter(
+        (task) => !title || task.title.includes(String(title)),
+      );
       return { data, total: data.length, success: true };
     }}
   />

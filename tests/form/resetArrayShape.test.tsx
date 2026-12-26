@@ -18,10 +18,12 @@ describe('#8973 reset 后数组字段保持数组形状', () => {
       if (value !== undefined) spy.push(value);
       return null;
     };
-    const formRef: { current?: ProFormInstance } = {};
+    const formRef: { current: ProFormInstance | undefined } = {
+      current: undefined,
+    };
 
     const { getByText } = render(
-      <ProForm formRef={formRef as any} onFinish={() => {}}>
+      <ProForm formRef={formRef} onFinish={() => {}}>
         <Watcher />
         <ProFormList name="list" initialValue={[{ name: 'a' }]}>
           <ProFormText name="name" />
