@@ -2,7 +2,7 @@ name: NPMscan
 
 on:
   pull_request:
-    types: [opened, synchronize, reopened]
+    types: [opened, synchronize, reopened, edited]
     paths: [package.json, pnpm-lock.yaml, .github/workflows/npmscan.yml]
 
 permissions: {}
@@ -14,7 +14,6 @@ jobs:
     timeout-minutes: 15
     permissions:
       contents: read
-      pull-requests: write
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
@@ -26,5 +25,5 @@ jobs:
             pnpm-lock.yaml
             package.json
           mode: warn
-          comment: on-findings
+          comment: never
           fail-on-error: false
