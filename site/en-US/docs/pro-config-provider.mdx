@@ -209,6 +209,8 @@ module.exports = {
 The plugin applies to ProComponents ESM builds. Omitting it preserves the default locale behavior. `menu.locale: false` only controls menu translation. Configure antd and Day.js locales separately.
 
 - `ProConfigProvider`, fields and `intlMap` share the selected locales. Resolution tries the region, then the language, then Simplified Chinese if selected, or the first entry otherwise.
+- Type declarations list every supported locale, but `intlMap` contains only the selected ones. Check `intlMapKeys` before direct access or use `intlMap['fr-FR']?.getMessage(...)`.
+- Money fields with an explicit region outside the selection omit the currency symbol to avoid displaying another region’s currency. Include that locale or set `customSymbol`.
 - `SettingDrawer` retains available translations from this list. It uses inline defaults when none are available.
 - Explicit imports of individual locales remain available and add those resources to the bundle. Use the same configuration on the server and client.
 

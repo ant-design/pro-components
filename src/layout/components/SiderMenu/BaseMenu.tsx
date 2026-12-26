@@ -317,8 +317,6 @@ class MenuUtil {
           label: title,
           onClick: isGroup ? undefined : item.onTitleClick,
           children: childrenList,
-          popupClassName:
-            menuType === 'group' ? undefined : `${baseClassName}-popup`,
           className: clsx({
             [`${baseClassName}-group`]: menuType === 'group',
             [`${baseClassName}-submenu`]: menuType !== 'group',
@@ -782,6 +780,20 @@ const BaseMenu: React.FC<BaseMenuProps & PrivateSiderMenuProps> = (props) => {
         }
       }}
       {...props.menuProps}
+      classNames={(info) => {
+        const names = props.menuProps?.classNames;
+        const classes = typeof names === 'function' ? names(info) : names;
+        const popup = classes?.popup;
+        return {
+          ...classes,
+          popup: {
+            root: clsx(
+              `${baseClassName}-popup`,
+              typeof popup === 'string' ? popup : popup?.root,
+            ),
+          },
+        };
+      }}
     />,
   );
 };

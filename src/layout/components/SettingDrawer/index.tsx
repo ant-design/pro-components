@@ -429,14 +429,14 @@ export const SettingDrawer: React.FC<SettingDrawerProps> = (props) => {
                   key: 'light',
                   title: formatMessage({
                     id: 'app.setting.pagestyle.light',
-                    defaultMessage: '亮色菜单风格',
+                    defaultMessage: 'Light Menu',
                   }),
                 },
                 {
                   key: 'realDark',
                   title: formatMessage({
                     id: 'app.setting.pagestyle.realdark',
-                    defaultMessage: '暗色菜单风格',
+                    defaultMessage: 'Dark Menu',
                   }),
                 },
               ].filter((item) => {
@@ -476,7 +476,10 @@ export const SettingDrawer: React.FC<SettingDrawerProps> = (props) => {
               <Body
                 hashId={hashId}
                 prefixCls={baseClassName}
-                title={formatMessage({ id: 'app.setting.navigationmode' })}
+                title={formatMessage({
+                  id: 'app.setting.navigationmode',
+                  defaultMessage: 'Navigation Mode',
+                })}
               >
                 <BlockCheckbox
                   prefixCls={baseClassName}
@@ -487,15 +490,24 @@ export const SettingDrawer: React.FC<SettingDrawerProps> = (props) => {
                   list={[
                     {
                       key: 'side',
-                      title: formatMessage({ id: 'app.setting.sidemenu' }),
+                      title: formatMessage({
+                        id: 'app.setting.sidemenu',
+                        defaultMessage: 'Side Menu Layout',
+                      }),
                     },
                     {
                       key: 'top',
-                      title: formatMessage({ id: 'app.setting.topmenu' }),
+                      title: formatMessage({
+                        id: 'app.setting.topmenu',
+                        defaultMessage: 'Top Menu Layout',
+                      }),
                     },
                     {
                       key: 'mix',
-                      title: formatMessage({ id: 'app.setting.mixmenu' }),
+                      title: formatMessage({
+                        id: 'app.setting.mixmenu',
+                        defaultMessage: 'Mixed Layout',
+                      }),
                     },
                   ]}
                   onChange={(value) => changeSetting('layout', value)}
@@ -505,7 +517,10 @@ export const SettingDrawer: React.FC<SettingDrawerProps> = (props) => {
                 <Body
                   hashId={hashId}
                   prefixCls={baseClassName}
-                  title={formatMessage({ id: 'app.setting.sidermenutype' })}
+                  title={formatMessage({
+                    id: 'app.setting.sidermenutype',
+                    defaultMessage: 'Side Menu Type',
+                  })}
                 >
                   <BlockCheckbox
                     prefixCls={baseClassName}
@@ -519,6 +534,7 @@ export const SettingDrawer: React.FC<SettingDrawerProps> = (props) => {
                         icon: <SubIcon />,
                         title: formatMessage({
                           id: 'app.setting.sidermenutype-sub',
+                          defaultMessage: 'Classic',
                         }),
                       },
                       {
@@ -526,6 +542,7 @@ export const SettingDrawer: React.FC<SettingDrawerProps> = (props) => {
                         icon: <GroupIcon />,
                         title: formatMessage({
                           id: 'app.setting.sidermenutype-group',
+                          defaultMessage: 'Grouped',
                         }),
                       },
                     ]}
@@ -544,7 +561,10 @@ export const SettingDrawer: React.FC<SettingDrawerProps> = (props) => {
               <Body
                 hashId={hashId}
                 prefixCls={baseClassName}
-                title={formatMessage({ id: 'app.setting.regionalsettings' })}
+                title={formatMessage({
+                  id: 'app.setting.regionalsettings',
+                  defaultMessage: 'Regional Settings',
+                })}
               >
                 <RegionalSetting
                   hashId={hashId}
@@ -559,7 +579,10 @@ export const SettingDrawer: React.FC<SettingDrawerProps> = (props) => {
               <Body
                 hashId={hashId}
                 prefixCls={baseClassName}
-                title={formatMessage({ id: 'app.setting.othersettings' })}
+                title={formatMessage({
+                  id: 'app.setting.othersettings',
+                  defaultMessage: 'Other Settings',
+                })}
               >
                 <List
                   className={clsx(`${baseClassName}-list`, hashId)}
@@ -568,7 +591,10 @@ export const SettingDrawer: React.FC<SettingDrawerProps> = (props) => {
                   renderItem={renderLayoutSettingItem}
                   dataSource={[
                     {
-                      title: formatMessage({ id: 'app.setting.weakmode' }),
+                      title: formatMessage({
+                        id: 'app.setting.weakmode',
+                        defaultMessage: 'Color Weakness Mode',
+                      }),
                       action: (
                         <Switch
                           size="small"
@@ -590,6 +616,8 @@ export const SettingDrawer: React.FC<SettingDrawerProps> = (props) => {
                   type="warning"
                   title={formatMessage({
                     id: 'app.setting.production.hint',
+                    defaultMessage:
+                      'This panel is for development only. Copy your settings to the configuration file before deploying.',
                   })}
                   icon={<NotificationOutlined />}
                   showIcon
@@ -608,14 +636,21 @@ export const SettingDrawer: React.FC<SettingDrawerProps> = (props) => {
                         genCopySettingJson(settingState),
                       );
                       message.success(
-                        formatMessage({ id: 'app.setting.copyinfo' }),
+                        formatMessage({
+                          id: 'app.setting.copyinfo',
+                          defaultMessage:
+                            'Settings copied. Paste them into your configuration file.',
+                        }),
                       );
                     } catch {
                       // Clipboard access may be disabled by the browser.
                     }
                   }}
                 >
-                  {formatMessage({ id: 'app.setting.copy' })}
+                  {formatMessage({
+                    id: 'app.setting.copy',
+                    defaultMessage: 'Copy Settings',
+                  })}
                 </Button>
               )}
             </>

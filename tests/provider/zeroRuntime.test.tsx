@@ -92,11 +92,46 @@ describe('Pro zeroRuntime', () => {
     view.unmount();
   });
 
-  it('sizes the static top navigation menu from the header token', () => {
+  it('keeps stylish overrides alongside the fixed layout defaults', () => {
     const view = render(
       <ConfigProvider theme={{ zeroRuntime: true }}>
         <ProLayout
+          layout="mix"
+          disableMobile
+          fixSiderbar
+          token={{ header: { heightLayoutHeader: 0 } }}
+          stylish={{
+            header: () => ({ background: 'red', padding: 8, opacity: 0.9 }),
+            sider: () => ({ backgroundColor: 'blue', height: '80%' }),
+          }}
+          route={{ routes: [{ path: '/', name: 'Home' }] }}
+        />
+      </ConfigProvider>,
+    );
+    const header = view.getByTestId('pro-layout-header');
+    const sider = view.getByTestId('pro-layout-sider');
+    expect(header.style.height).toBe('56px');
+    expect(header.style.background).toBe('red');
+    expect(header.style.padding).toBe('8px');
+    expect(sider.style.height).toBe('80%');
+    expect(sider.style.backgroundColor).toBe('blue');
+    expect(sider.style.insetBlockStart).toBe('56px');
+    expect(sider.style.position).toBe('fixed');
+    view.unmount();
+  });
+
+  it('sizes the static top navigation menu from the header token', () => {
+    const view = render(
+      <ConfigProvider
+        theme={{ zeroRuntime: true }}
+        menu={{
+          classNames: { root: 'parent-menu' },
+          styles: () => ({ root: { opacity: 0.75 } }),
+        }}
+      >
+        <ProLayout
           layout="top"
+          menuProps={{ classNames: () => ({ popup: 'custom-popup' }) }}
           disableMobile
           token={{ header: { heightLayoutHeader: 68 } }}
           route={{ routes: [{ path: '/', name: 'Home' }] }}
@@ -106,6 +141,9 @@ describe('Pro zeroRuntime', () => {
     const menu = view.container.querySelector<HTMLElement>(
       '.ant-pro-top-nav-header-menu',
     );
+    expect(
+      menu?.querySelector<HTMLElement>('.parent-menu')?.style.opacity,
+    ).toBe('0.75');
     expect(menu?.style.lineHeight).toBe('56px');
     view.unmount();
   });

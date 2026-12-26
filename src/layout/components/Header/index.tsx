@@ -7,6 +7,7 @@ import type { WithFalse } from '../../typing';
 import { clearMenuItem } from '../../utils/utils';
 import type { GlobalHeaderProps } from '../GlobalHeader';
 import { GlobalHeader } from '../GlobalHeader';
+import { getLayoutStyle } from '../layoutStyle';
 import type { PrivateSiderMenuProps } from '../SiderMenu/SiderMenu';
 import { TopNavHeader } from '../TopNavHeader';
 import { useStyle } from './style/header';
@@ -49,11 +50,11 @@ const DefaultHeader: React.FC<HeaderViewProps & PrivateSiderMenuProps> = (
     headerRender,
     headerContentRender,
   } = props;
-  const { token } = useContext(ProProvider);
+  const { token, styleToken } = useContext(ProProvider);
   const context = useContext(ConfigProvider.ConfigContext);
   const { layer } = useContext(StyleContext);
   const header = token.layout?.header;
-  const height = header?.heightLayoutHeader ?? 56;
+  const height = header?.heightLayoutHeader || 56;
   const [isFixedHeaderScroll, setIsFixedHeaderScroll] = useState(false);
   const needFixedHeader = fixedHeader || layout === 'mix';
 
@@ -151,12 +152,20 @@ const DefaultHeader: React.FC<HeaderViewProps & PrivateSiderMenuProps> = (
             style={
               layer || context.theme?.zeroRuntime
                 ? {
-                    height,
-                    lineHeight: `${height}px`,
-                    padding: 0,
-                    backgroundColor: isFixedHeaderScroll
-                      ? header?.colorBgScrollHeader
-                      : header?.colorBgHeader,
+                    ...getLayoutStyle(
+                      {
+                        height,
+                        lineHeight: `${height}px`,
+                        padding: 0,
+                        backgroundColor: isFixedHeaderScroll
+                          ? header?.colorBgScrollHeader
+                          : header?.colorBgHeader,
+                      },
+                      props.stylish,
+                      styleToken ?? token,
+                      baseClassName,
+                      64,
+                    ),
                     ...style,
                   }
                 : style

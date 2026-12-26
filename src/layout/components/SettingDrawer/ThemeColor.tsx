@@ -50,6 +50,7 @@ const ThemeColor: React.ForwardRefRenderFunction<
               title ??
               formatMessage({
                 id: `app.setting.themecolor.${key}`,
+                defaultMessage: key,
               })
             }
           >

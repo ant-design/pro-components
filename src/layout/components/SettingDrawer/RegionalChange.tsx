@@ -16,33 +16,43 @@ const RegionalSetting: React.FC<{
   prefixCls: string;
 }> = ({ settings, prefixCls, changeSetting, hashId }) => {
   const formatMessage = getFormatMessage();
-  const regionalSetting = ['header', 'footer', 'menu', 'menuHeader'];
+  const regionalSetting = {
+    header: 'Header',
+    footer: 'Footer',
+    menu: 'Menu',
+    menuHeader: 'Menu Header',
+  };
   return (
     <List
       className={clsx(`${prefixCls}-list`, hashId)}
       split={false}
       renderItem={renderLayoutSettingItem}
-      dataSource={regionalSetting.map((key) => {
-        return {
-          title: formatMessage({ id: `app.setting.regionalsettings.${key}` }),
-          action: (
-            <Switch
-              size="small"
-              className={clsx(`regional-${key}`, hashId)}
-              checked={
-                settings[`${key}Render` as 'headerRender'] ||
-                settings[`${key}Render` as 'headerRender'] === undefined
-              }
-              onChange={(checked) =>
-                changeSetting(
-                  `${key}Render`,
-                  checked === true ? undefined : false,
-                )
-              }
-            />
-          ),
-        };
-      })}
+      dataSource={Object.entries(regionalSetting).map(
+        ([key, defaultMessage]) => {
+          return {
+            title: formatMessage({
+              id: `app.setting.regionalsettings.${key}`,
+              defaultMessage,
+            }),
+            action: (
+              <Switch
+                size="small"
+                className={clsx(`regional-${key}`, hashId)}
+                checked={
+                  settings[`${key}Render` as 'headerRender'] ||
+                  settings[`${key}Render` as 'headerRender'] === undefined
+                }
+                onChange={(checked) =>
+                  changeSetting(
+                    `${key}Render`,
+                    checked === true ? undefined : false,
+                  )
+                }
+              />
+            ),
+          };
+        },
+      )}
     />
   );
 };

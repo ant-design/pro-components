@@ -11,6 +11,7 @@ import { AppsLogoComponents, defaultRenderLogo } from '../AppsLogoComponents';
 import type { AppItemProps, AppListProps } from '../AppsLogoComponents/types';
 import { CollapsedIcon } from '../CollapsedIcon';
 import type { HeaderViewProps } from '../Header';
+import { getLayoutStyle } from '../layoutStyle';
 import type { BaseMenuProps } from './BaseMenu';
 import { BaseMenu } from './BaseMenu';
 import type { SiderMenuToken } from './style/stylish';
@@ -220,12 +221,12 @@ const SiderMenu: React.FC<SiderMenuProps & PrivateSiderMenuProps> = (props) => {
     stylish,
     logoStyle,
   } = props;
-  const { hashId, token } = useContext(ProProvider);
+  const { hashId, token, styleToken } = useContext(ProProvider);
   const { layer } = useContext(StyleContext);
   const { theme: themeConfig } = useContext(ConfigProvider.ConfigContext);
   const fixed = fixSiderbar && !isMobile;
   const offset =
-    layout === 'mix' ? (token.layout?.header?.heightLayoutHeader ?? 56) : 0;
+    layout === 'mix' ? token.layout?.header?.heightLayoutHeader || 56 : 0;
   const showSiderExtraDom = useMemo(() => {
     if (isMobile) return false;
     if (layout === 'mix') return false;
@@ -499,14 +500,22 @@ const SiderMenu: React.FC<SiderMenuProps & PrivateSiderMenuProps> = (props) => {
         style={
           layer || themeConfig?.zeroRuntime
             ? {
-                background: token.layout?.sider?.colorMenuBackground,
-                ...(fixed
-                  ? {
-                      position: 'fixed',
-                      insetBlockStart: offset,
-                      height: offset ? `calc(100% - ${offset}px)` : '100%',
-                    }
-                  : {}),
+                ...getLayoutStyle(
+                  {
+                    background: token.layout?.sider?.colorMenuBackground,
+                    ...(fixed
+                      ? {
+                          position: 'fixed',
+                          insetBlockStart: offset,
+                          height: offset ? `calc(100% - ${offset}px)` : '100%',
+                        }
+                      : {}),
+                  },
+                  stylish,
+                  styleToken ?? token,
+                  baseClassName,
+                  collapsedWidth,
+                ),
                 ...style,
               }
             : style

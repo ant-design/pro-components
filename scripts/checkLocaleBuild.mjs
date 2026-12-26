@@ -69,6 +69,10 @@ for (const locale of [false, 'zh-CN', ['zh-CN', 'en-US'], 'en-US', 'fr-FR']) {
     app.findFieldLocaleKey('en_US'),
     expected.includes('en-US') ? 'en-US' : expected[0],
   );
+  const fallback = app.getRuntimeIntl();
+  assert.equal(app.getMoneyIntl(fallback), fallback);
+  assert.equal(app.getMoneyIntl(fallback, 'fr-FR'), app.fieldIntlMap['fr-FR']);
+  assert.equal(app.getMoneyIntl(fallback, 'en_US'), app.fieldIntlMap['en-US']);
   const drawer = resources
     .filter((id) => id.includes('/layout/locales/'))
     .map((id) => id.split('/').at(-2));

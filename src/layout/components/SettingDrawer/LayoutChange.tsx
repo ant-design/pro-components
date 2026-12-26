@@ -105,7 +105,10 @@ const LayoutSetting: React.FC<{
           ),
         },
         {
-          title: formatMessage({ id: 'app.setting.splitMenus' }),
+          title: formatMessage({
+            id: 'app.setting.splitMenus',
+            defaultMessage: 'Split Menus',
+          }),
           disabled: layout !== 'mix',
           action: (
             <Switch
