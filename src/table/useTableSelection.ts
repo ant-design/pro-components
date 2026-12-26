@@ -32,7 +32,10 @@ export function useTableSelection<T extends object>(
   );
   // Retain only selected records across pages. Always prefer a fresh row
   // from the current page and keep the caller's key order (including 0).
-  const pending = React.useRef<Map<React.Key, T>>();
+  const pending = React.useRef<{
+    before: readonly React.Key[];
+    rows: Map<React.Key, T>;
+  }>();
   const previous = React.useRef<Map<React.Key, T>>();
   const { selectedRows, records } = useMemo(() => {
     const rows: T[] = [];
@@ -41,7 +44,7 @@ export function useTableSelection<T extends object>(
       selectedRowKeys?.forEach((key) => {
         const row =
           getRecordByKey(key) ??
-          pending.current?.get(key) ??
+          pending.current?.rows.get(key) ??
           previous.current?.get(key);
         if (row !== undefined) {
           rows.push(row);
@@ -55,12 +58,22 @@ export function useTableSelection<T extends object>(
   useEffect(() => {
     if (selectionEnabled) {
       previous.current = records;
-      pending.current = undefined;
+      // A controlled parent may change the page and commit its selected
+      // keys later. A page-only render does not acknowledge the event.
+      const before = pending.current?.before;
+      if (
+        before &&
+        (before.length !== (selectedRowKeys?.length ?? 0) ||
+          before.some((key, index) => key !== selectedRowKeys?.[index]))
+      ) {
+        pending.current = undefined;
+      }
     }
-  }, [records, selectionEnabled]);
+  }, [records, selectionEnabled, selectedRowKeys]);
 
   /** 清空所有的选中项 */
   const onCleanSelected = useRefFunction(() => {
+    pending.current = undefined;
     if (propsRowSelection && propsRowSelection.onChange) {
       propsRowSelection.onChange([], [], {
         type: 'none',
@@ -86,13 +99,13 @@ export function useTableSelection<T extends object>(
         const row = getRecordByKey(key);
         if (row !== undefined) snapshot.set(key, row);
       }
-      pending.current = snapshot;
+      pending.current = { before: selectedRowKeys ?? [], rows: snapshot };
       if (propsRowSelection && propsRowSelection.onChange) {
         propsRowSelection.onChange(keys, rows, info);
       }
       setSelectedRowKeys(keys);
     },
-    [propsRowSelection, setSelectedRowKeys, getRecordByKey],
+    [propsRowSelection, setSelectedRowKeys, getRecordByKey, selectedRowKeys],
   );
 
   const rowSelection = useMemo((): TableRowSelection<T> | undefined => {

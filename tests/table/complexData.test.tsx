@@ -192,6 +192,30 @@ describe('ProTable with grouped columns and tree data', () => {
     expect(result.current.selectedRows).toEqual(first);
   });
 
+  it('keeps a pending selection across a separate controlled page commit', () => {
+    const first = [{ key: 1, title: 'first' }];
+    const second = [{ key: 2, title: 'second' }];
+    const { result, rerender } = renderHook(
+      ({ data, keys }: { data: Row[]; keys: number[] }) =>
+        useTableSelection(
+          { selectedRowKeys: keys, preserveSelectedRowKeys: true },
+          data,
+          (row) => row.key,
+        ),
+      { initialProps: { data: first, keys: [] as number[] } },
+    );
+    act(() =>
+      result.current.rowSelection?.onChange?.([1], first, { type: 'single' }),
+    );
+    rerender({ data: second, keys: [] });
+    expect(result.current.selectedRows).toEqual([]);
+    rerender({ data: second, keys: [1] });
+    expect(result.current.selectedRows).toEqual(first);
+    rerender({ data: second, keys: [] });
+    rerender({ data: second, keys: [1] });
+    expect(result.current.selectedRows).toEqual([]);
+  });
+
   it('lazily indexes a page once, preserving only selected records in key order', () => {
     const rows: Row[] = Array.from({ length: 10000 }, (_, key) => ({
       key,
@@ -266,6 +290,24 @@ describe('ProTable with grouped columns and tree data', () => {
     expect(
       getServerFilterResult({ status: null, alias: [2] }, columns),
     ).toEqual({ status: [2] });
+  });
+
+  it('keeps resets and changes on aliases regardless of the order returned by antd', () => {
+    const columns = ['status', 'alias'].map((key) => ({
+      key,
+      dataIndex: 'status',
+      filters: true,
+      filteredValue: [1],
+    }));
+    expect(
+      getServerFilterResult({ status: null, alias: [1] }, columns),
+    ).toEqual({ status: null });
+    expect(
+      getServerFilterResult({ status: [1], alias: null }, columns),
+    ).toEqual({ status: null });
+    expect(getServerFilterResult({ alias: [2], status: [1] }, columns)).toEqual(
+      { status: [2] },
+    );
   });
 
   it('reads every merged field and editable boundary once per row', () => {

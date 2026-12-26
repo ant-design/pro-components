@@ -4,6 +4,7 @@ import type {
   SorterResult,
   SortOrder,
 } from 'antd/lib/table/interface';
+import { isEqual } from 'es-toolkit/predicate';
 import type React from 'react';
 import { type ReactElement, Key } from 'react';
 import type { ProCardProps } from '../../card';
@@ -331,21 +332,26 @@ export const isLocalSorter = <T>(sorter: ProSorter<T>) => {
 
 type FilterColumn<T> = Pick<
   ProColumnType<T>,
-  'key' | 'filters' | 'onFilter' | 'dataIndex'
+  'key' | 'filters' | 'onFilter' | 'dataIndex' | 'filteredValue'
 >;
 
 // antd reports filters by column.key, while ProTable request/defaults use
 // dataIndex (including comma-joined paths). Keep local keys in the index
 // so a matching dataIndex alias cannot turn a local filter into a request.
 export function indexFilterColumns<T>(columns: readonly FilterColumn<T>[]) {
-  const index = new Map<string, string | undefined>();
+  const index = new Map<
+    string,
+    { field: string; previous: AntFilterValue | null } | undefined
+  >();
   for (const column of columns) {
     const field = parseDataIndex(column.dataIndex);
     const key = column.key == null ? field : String(column.key);
     if (key === undefined || index.has(key)) continue;
     index.set(
       key,
-      isLocalFilter(column.filters, column.onFilter) ? undefined : field,
+      field === undefined || isLocalFilter(column.filters, column.onFilter)
+        ? undefined
+        : { field, previous: column.filteredValue ?? null },
     );
   }
   return index;
@@ -356,21 +362,24 @@ export function getServerFilterResult<T>(
   columns: FilterColumn<T>[] | ReturnType<typeof indexFilterColumns>,
 ) {
   const index = Array.isArray(columns) ? indexFilterColumns(columns) : columns;
-  const entries = new Map<string, FilterValue>();
+  const chosen = new Map<string, string>();
   for (const [key, value] of Object.entries(filters)) {
-    const field = index.get(key);
-    if (field === undefined) continue;
-    // Multiple UI columns may target one request field. Prefer an active
-    // filter on the original key over aliases, independent of column order.
-    if (
-      !entries.has(field) ||
-      !entries.get(field)?.length ||
-      (key === field && value?.length)
-    ) {
-      entries.set(field, value as FilterValue);
+    const column = index.get(key);
+    if (!column) continue;
+    const { field } = column;
+    const other = chosen.get(field);
+    if (other !== undefined) {
+      // Aliases share a request field. Only the changed column reflects
+      // a reset, while its siblings still report the old controlled value.
+      const changed = !isEqual(value, column.previous);
+      const otherChanged = !isEqual(filters[other], index.get(other)?.previous);
+      if (changed !== otherChanged ? !changed : key !== field) continue;
     }
+    chosen.set(field, key);
   }
-  return Object.fromEntries(entries);
+  return Object.fromEntries(
+    Array.from(chosen, ([field, key]) => [field, filters[key] as FilterValue]),
+  );
 }
 
 /**
