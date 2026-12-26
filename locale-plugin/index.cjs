@@ -69,8 +69,10 @@ function proComponentsLocales({ locale } = {}) {
       // Don't attach the fallback locale's currency to a different region.
       export function getMoneyIntl(intl, locale) {
         if (!locale) return intl;
+        const requested = locale.replace('_', '-').toLowerCase();
+        if (intl.locale.replace('_', '-').toLowerCase() === requested) return intl;
         const key = findIntlKeyByAntdLocaleKey(locale);
-        return key.toLowerCase() === locale.replace('_', '-').toLowerCase() ? intlMap[key] : undefined;
+        return key.toLowerCase() === requested ? intlMap[key] : undefined;
       }`,
     ],
     ['layout/locales/messages.js', messages(layoutKeys, true)],

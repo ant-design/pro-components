@@ -71,6 +71,8 @@ for (const locale of [false, 'zh-CN', ['zh-CN', 'en-US'], 'en-US', 'fr-FR']) {
   );
   const fallback = app.getRuntimeIntl();
   assert.equal(app.getMoneyIntl(fallback), fallback);
+  const explicit = { ...fallback, locale: 'fr_FR' };
+  assert.equal(app.getMoneyIntl(explicit, 'fr-FR'), explicit);
   assert.equal(app.getMoneyIntl(fallback, 'fr-FR'), app.fieldIntlMap['fr-FR']);
   assert.equal(app.getMoneyIntl(fallback, 'en_US'), app.fieldIntlMap['en-US']);
   const drawer = resources
