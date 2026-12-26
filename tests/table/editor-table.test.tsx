@@ -2584,7 +2584,11 @@ describe('EditorProTable', () => {
 
     await waitFor(
       () => {
-        expect(requestFn).toHaveBeenCalled();
+        expect(
+          requestFn.mock.calls.some(
+            ([params]) => params?.title === 'new title',
+          ),
+        ).toBe(true);
       },
       { timeout: 2000 },
     );

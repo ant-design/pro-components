@@ -12,6 +12,7 @@ import React, {
 import type { ProFieldEmptyText } from '../../field';
 import type { ProFormFieldProps } from '../../form';
 import { FieldContext, ProForm, ProFormField } from '../../form';
+import ProFormDependency from '../../form/components/Dependency';
 import type {
   ProFieldValueType,
   ProSchemaComponentTypes,
@@ -413,6 +414,30 @@ function cellRenderToFromItem<T extends AnyObject>(
     },
   };
 
+  // Table already includes the subscription through its search form. Resolve
+  // row values synchronously so editing never waits for a lazy field chunk.
+  if (proFieldProps.dependencies) {
+    return (
+      <ProFormDependency
+        key={config.recordKey ?? config.index}
+        name={proFieldProps.dependencies}
+        originDependencies={proFieldProps.originDependencies}
+      >
+        {(dependenciesValues) =>
+          renderCellField(config, { ...proFieldProps, dependenciesValues })
+        }
+      </ProFormDependency>
+    );
+  }
+
+  return renderCellField(config, proFieldProps);
+}
+
+function renderCellField<T extends AnyObject>(
+  config: CellRenderFromItemProps<T>,
+  proFieldProps: ProFormFieldProps,
+) {
+  const { columnProps } = config;
   /** 只读模式直接返回就好了，不需要处理 formItem */
   if (config.mode !== 'edit') {
     return (
