@@ -42,6 +42,8 @@ export type {
   ProRenderFieldPropsType,
 } from './typing/config';
 
+export const { Consumer: ConfigConsumer } = ProConfigContext;
+
 /**
  * 组件解除挂载后清空一下 cache
  * @date 2022-11-28

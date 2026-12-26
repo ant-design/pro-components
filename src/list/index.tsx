@@ -281,6 +281,23 @@ function InternalProList<
   );
 }
 
+/** BaseProList 默认隐藏卡片、搜索和工具栏 */
+function BaseProList<
+  RecordType extends object,
+  U extends object = Record<string, unknown>,
+>(props: ProListProps<RecordType, U>) {
+  return (
+    <ProConfigProvider needDeps>
+      <InternalProList
+        cardProps={false}
+        search={false}
+        toolBarRender={false}
+        {...props}
+      />
+    </ProConfigProvider>
+  );
+}
+
 function ProList<
   RecordType extends object,
   U extends object = Record<string, unknown>,
@@ -294,6 +311,6 @@ function ProList<
 
 export type { ProListItemRender } from './ListView';
 
-export { ProList };
+export { BaseProList, ProList };
 
 export default ProList;

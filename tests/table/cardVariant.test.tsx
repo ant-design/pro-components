@@ -1,5 +1,5 @@
 import type { ProTableProps } from '@ant-design/pro-components';
-import { ProList, ProTable } from '@ant-design/pro-components';
+import { BaseProList, ProList, ProTable } from '@ant-design/pro-components';
 import { cleanup, render } from '@testing-library/react';
 import { ConfigProvider } from 'antd';
 import type { ReactElement } from 'react';
@@ -405,6 +405,25 @@ describe('ProList card variant', () => {
         ),
       ),
     ).toBe('outlined');
+  });
+
+  it('BaseProList 默认不包卡片，显式传 cardProps 后同样继承 ConfigProvider.card.variant', () => {
+    // 用展开透传：显式传 cardProps={undefined} 会覆盖 BaseProList 默认的 false
+    const BaseList = (props: CardProps) => (
+      <BaseProList<RecordType>
+        rowKey="key"
+        dataSource={rows}
+        columns={listColumns}
+        {...props}
+      />
+    );
+    const renderBase = (props: CardProps) =>
+      render(withCardVariant('outlined', <BaseList {...props} />)).container;
+
+    expect(getListCard(renderBase({}))).toBeNull();
+    expect(getRenderedVariant(getListCard(renderBase({ cardProps: {} })))).toBe(
+      'outlined',
+    );
   });
 });
 

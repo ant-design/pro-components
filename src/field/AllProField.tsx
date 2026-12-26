@@ -548,6 +548,19 @@ export const defaultRenderEdit: ProFieldRenderText = (
   );
 };
 
+/** 按 mode 调度（直接调用 defaultRenderText 时与旧行为一致） */
+export const defaultRenderText: ProFieldRenderText = (
+  dataValue,
+  valueType,
+  props,
+  valueTypeMap,
+) => {
+  const m = props.mode ?? 'read';
+  return m === 'edit' || m === 'update'
+    ? defaultRenderEdit(dataValue, valueType, props, valueTypeMap)
+    : defaultRenderRead(dataValue, valueType, props, valueTypeMap);
+};
+
 export const ProField = createProField({
   renderRead: defaultRenderRead,
   renderEdit: defaultRenderEdit,

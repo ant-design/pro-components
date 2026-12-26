@@ -1,5 +1,6 @@
 import type { CSSInterpolation, CSSObject } from '@ant-design/cssinjs';
 import { StyleContext, useStyleRegister } from '@ant-design/cssinjs';
+import { TinyColor } from '@ctrl/tinycolor';
 import type { GlobalToken } from 'antd';
 import { ConfigProvider as AntdConfigProvider, theme as antdTheme } from 'antd';
 import type React from 'react';
@@ -27,6 +28,18 @@ const liveStyleConsumers = new WeakMap<object, Map<string, number>>();
  */
 export { setAlpha } from '../utils/setAlpha';
 
+/**
+ * 把一个颜色修改一些明度
+ * @example (#000, 50) => #808080
+ * @param baseColor {string}
+ * @param brightness {0-100}
+ * @returns hexColor {string}
+ */
+export const lighten = (baseColor: string, brightness: number) => {
+  const instance = new TinyColor(baseColor);
+  return instance.lighten(brightness).toHexString();
+};
+
 export type GenerateStyle<
   ComponentToken extends object = GlobalToken,
   ReturnType = CSSInterpolation,
@@ -49,6 +62,23 @@ export const resetComponent = (token: ProAliasToken): CSSObject => ({
   listStyle: 'none',
   '*, *::before, *::after': {
     boxSizing: 'border-box',
+  },
+});
+
+export const operationUnit = (token: ProAliasToken): CSSObject => ({
+  // FIXME: This use link but is a operation unit. Seems should be a colorPrimary.
+  // And Typography use this to generate link style which should not do this.
+  color: token.colorLink,
+  outline: 'none',
+  cursor: 'pointer',
+  transition: `color ${token.motionDurationSlow}`,
+
+  '&:focus, &:hover': {
+    color: token.colorLinkHover,
+  },
+
+  '&:active': {
+    color: token.colorLinkActive,
   },
 });
 

@@ -1,3 +1,4 @@
+import type { ProFieldValueTypeInput } from '../utils/typing';
 import { loadableField } from './internal/loadableField';
 
 export const FieldCascader = loadableField(
@@ -145,6 +146,11 @@ const byValueType: Record<string, { preload: () => Promise<void> }> = {
   color: FieldColorPicker,
   segmented: FieldSegmented,
 };
+
+export function preloadProFieldValueType(valueType: ProFieldValueTypeInput) {
+  const type = typeof valueType === 'object' ? valueType.type : valueType;
+  return byValueType[type]?.preload() ?? Promise.resolve();
+}
 
 /** Useful for SSR and tests that require an entirely synchronous first render. */
 export async function preloadAllProFieldValueTypes() {

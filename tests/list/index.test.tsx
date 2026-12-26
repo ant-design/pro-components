@@ -1,5 +1,5 @@
 import type { ProColumns } from '@ant-design/pro-components';
-import { ProList } from '@ant-design/pro-components';
+import { BaseProList, ProList } from '@ant-design/pro-components';
 import {
   cleanup,
   fireEvent,
@@ -67,6 +67,34 @@ describe('List', () => {
     expect(
       container.querySelector('.ant-pro-list-row-description')!.innerHTML,
     ).toEqual('desc text');
+  });
+
+  it('🚏 BaseList', async () => {
+    const { container } = reactRender(
+      <BaseProList
+        dataSource={[
+          {
+            name: '我是名称',
+            desc: {
+              text: 'desc text',
+            },
+          },
+        ]}
+        columns={[
+          { dataIndex: 'name', listSlot: 'title' },
+          { dataIndex: ['desc', 'text'], listSlot: 'description' },
+          { dataIndex: ['desc', 'text'], listSlot: 'xxx' },
+          { title: 'desc text', listSlot: 'subTitle' },
+        ]}
+      />,
+    );
+    expect(
+      container.querySelector('.ant-pro-list-row-title')!.innerHTML,
+    ).toEqual('我是名称');
+    expect(
+      container.querySelector('.ant-pro-list-row-description')!.innerHTML,
+    ).toEqual('desc text');
+    expect(container.querySelectorAll('.ant-pro-card')!.length).toBe(0);
   });
 
   it('🚏 show loading state', async () => {
@@ -1255,6 +1283,26 @@ describe('List', () => {
     expect(
       html.baseElement.textContent?.includes('渲染标题:标题名称'),
     ).toBeTruthy();
+  });
+
+  it('🚏 columns API: BaseProList works', async () => {
+    const { container } = reactRender(
+      <BaseProList
+        dataSource={[{ name: '基础列表', desc: '描述文本' }]}
+        columns={[
+          { dataIndex: 'name', listSlot: 'title' },
+          { dataIndex: 'desc', listSlot: 'description' },
+        ]}
+      />,
+    );
+    expect(
+      container.querySelector('.ant-pro-list-row-title')!.innerHTML,
+    ).toEqual('基础列表');
+    expect(
+      container.querySelector('.ant-pro-list-row-description')!.innerHTML,
+    ).toEqual('描述文本');
+    // BaseProList 不显示卡片
+    expect(container.querySelectorAll('.ant-pro-card')!.length).toBe(0);
   });
 
   it('🚏 columns API: empty state', async () => {
