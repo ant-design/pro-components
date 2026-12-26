@@ -20,6 +20,9 @@ describe('on demand locale resources', () => {
     expect(resolveIntl(undefined, undefined, 'zh-CN').locale).toBe('zh_CN');
     expect(resolveIntl(undefined, undefined, 'en-US').locale).toBe('en_US');
     expect(resolveIntl(undefined, undefined, 'EN-GB').locale).toBe('en_GB');
+    expect(getRuntimeIntl('en_AU')?.locale).toBe('en_US');
+    expect(getRuntimeIntl('zh_HK')).toBeUndefined();
+    expect(getRuntimeIntl('constructor')).toBeUndefined();
     expect(resolveIntl(undefined, undefined, 'en').locale).toBe('en_US');
     expect(resolveIntl(undefined, undefined, undefined).locale).toBe('zh_CN');
     expect(
