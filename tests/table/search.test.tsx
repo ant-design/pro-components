@@ -40,6 +40,70 @@ describe('BasicTable Search', () => {
     return style;
   };
 
+  it('honors formItemProps labels and tooltips in search without changing column titles', () => {
+    const { getByLabelText, getByRole } = render(
+      <ProTable
+        rowKey="id"
+        search={{ defaultCollapsed: false }}
+        columns={[
+          {
+            title: 'Last location',
+            dataIndex: 'lastLocation',
+            formItemProps: {
+              label: 'Last active',
+              tooltip: {
+                title: 'Time of last activity',
+                icon: <span aria-label="Activity help" />,
+              },
+            },
+          },
+          {
+            title: 'Device ID',
+            dataIndex: 'device',
+            formItemProps: () => ({ label: 'Find device' }),
+          },
+          { title: 'Owner', dataIndex: 'owner' },
+        ]}
+      />,
+    );
+
+    expect(getByLabelText('Last active')).toBeInTheDocument();
+    expect(getByLabelText('Activity help')).toBeInTheDocument();
+    expect(getByLabelText('Find device')).toBeInTheDocument();
+    expect(getByLabelText('Owner')).toBeInTheDocument();
+    expect(
+      getByRole('columnheader', { name: 'Last location' }),
+    ).toBeInTheDocument();
+    expect(
+      getByRole('columnheader', { name: 'Device ID' }),
+    ).toBeInTheDocument();
+  });
+
+  it('uses the form label on light select triggers and falls back to the title', async () => {
+    const { container } = render(
+      <ProTable
+        rowKey="id"
+        search={{ filterType: 'light' }}
+        columns={[
+          {
+            title: 'Device ID',
+            dataIndex: 'device',
+            valueType: 'select',
+            formItemProps: () => ({ label: 'Find device' }),
+          },
+          { title: 'Owner', dataIndex: 'owner', valueType: 'select' },
+        ]}
+      />,
+    );
+
+    await waitFor(() => {
+      const filters = container.querySelector('.ant-pro-form-light-filter');
+      expect(filters).toHaveTextContent('Find device');
+      expect(filters).toHaveTextContent('Owner');
+      expect(filters).not.toHaveTextContent('Device ID');
+    });
+  });
+
   it('🎏 submit test', async () => {
     const fn = vi.fn();
     const paramsFn = vi.fn();
