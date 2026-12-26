@@ -44,8 +44,8 @@ export function useTableSelection<T extends object>(
       selectedRowKeys?.forEach((key) => {
         const row =
           getRecordByKey(key) ??
-          pending.current?.rows.get(key) ??
-          previous.current?.get(key);
+          previous.current?.get(key) ??
+          pending.current?.rows.get(key);
         if (row !== undefined) {
           rows.push(row);
           next.set(key, row);
@@ -67,9 +67,16 @@ export function useTableSelection<T extends object>(
           before.some((key, index) => key !== selectedRowKeys?.[index]))
       ) {
         pending.current = undefined;
+      } else if (pending.current) {
+        // Pending rows can themselves refresh before the keys arrive.
+        const snapshot = pending.current.rows;
+        for (const key of snapshot.keys()) {
+          const row = getRecordByKey(key);
+          if (row !== undefined) snapshot.set(key, row);
+        }
       }
     }
-  }, [records, selectionEnabled, selectedRowKeys]);
+  }, [records, selectionEnabled, selectedRowKeys, getRecordByKey]);
 
   /** 清空所有的选中项 */
   const onCleanSelected = useRefFunction(() => {
@@ -96,6 +103,7 @@ export function useTableSelection<T extends object>(
       // without discarding the previous controlled selection.
       const snapshot = new Map<React.Key, T>();
       for (const key of keys) {
+        if (previous.current?.has(key)) continue;
         const row = getRecordByKey(key);
         if (row !== undefined) snapshot.set(key, row);
       }

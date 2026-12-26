@@ -216,6 +216,36 @@ describe('ProTable with grouped columns and tree data', () => {
     expect(result.current.selectedRows).toEqual([]);
   });
 
+  it('retains refreshed versions of selected and pending rows after a page switch', () => {
+    const first = [
+      { key: 0, title: 'old' },
+      { key: 1, title: 'pending' },
+    ];
+    const updated = first.map((row) => ({
+      ...row,
+      title: row.title + ' updated',
+    }));
+    const { result, rerender } = renderHook(
+      ({ data, keys }: { data: Row[]; keys: number[] }) =>
+        useTableSelection(
+          { selectedRowKeys: keys, preserveSelectedRowKeys: true },
+          data,
+          (row) => row.key,
+        ),
+      { initialProps: { data: first, keys: [0] } },
+    );
+    act(() =>
+      result.current.rowSelection?.onChange?.([0, 1], first, {
+        type: 'single',
+      }),
+    );
+    rerender({ data: updated, keys: [0] });
+    rerender({ data: [], keys: [0] });
+    expect(result.current.selectedRows).toEqual([updated[0]]);
+    rerender({ data: [], keys: [0, 1] });
+    expect(result.current.selectedRows).toEqual(updated);
+  });
+
   it('lazily indexes a page once, preserving only selected records in key order', () => {
     const rows: Row[] = Array.from({ length: 10000 }, (_, key) => ({
       key,
@@ -308,6 +338,32 @@ describe('ProTable with grouped columns and tree data', () => {
     expect(getServerFilterResult({ alias: [2], status: [1] }, columns)).toEqual(
       { status: [2] },
     );
+  });
+
+  it('keeps active filters and their original value types on unrelated page changes', () => {
+    const direct = {
+      key: 'status',
+      dataIndex: 'status',
+      filters: true,
+      filteredValue: [1],
+    };
+    const alias = { ...direct, key: 'alias' };
+    const columns = [direct, alias];
+    expect(
+      getServerFilterResult({ status: [1], alias: ['1'] }, columns),
+    ).toEqual({ status: [1] });
+    expect(
+      getServerFilterResult({ alias: [1], status: null }, [
+        { ...direct, filteredValue: null },
+        alias,
+      ]),
+    ).toEqual({ status: [1] });
+    expect(
+      getServerFilterResult({ status: null, alias: [1] }, [
+        { ...direct, filteredValue: null },
+        alias,
+      ]),
+    ).toEqual({ status: [1] });
   });
 
   it('reads every merged field and editable boundary once per row', () => {

@@ -371,9 +371,22 @@ export function getServerFilterResult<T>(
     if (other !== undefined) {
       // Aliases share a request field. Only the changed column reflects
       // a reset, while its siblings still report the old controlled value.
-      const changed = !isEqual(value, column.previous);
-      const otherChanged = !isEqual(filters[other], index.get(other)?.previous);
-      if (changed !== otherChanged ? !changed : key !== field) continue;
+      // antd restores filter menu keys to each column's option types.
+      // Compare their string forms, but pass the original values to request.
+      const changed = !isEqual(
+        value?.map(String),
+        column.previous?.map(String),
+      );
+      const otherValue = filters[other];
+      const otherChanged = !isEqual(
+        otherValue?.map(String),
+        index.get(other)?.previous?.map(String),
+      );
+      if (changed !== otherChanged) {
+        if (!changed) continue;
+      } else if (!!value?.length !== !!otherValue?.length) {
+        if (!value?.length) continue;
+      } else if (key !== field) continue;
     }
     chosen.set(field, key);
   }
