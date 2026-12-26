@@ -9,13 +9,38 @@ import {
   useProFormFieldShell,
 } from './useProFormFieldShell';
 
+import type { ProFormFieldDependencyBranchProps } from './proFormFieldDependencyBranch';
+
 export const TYPE = Symbol('ProFormComponent');
 
-const DependencyBranch = React.lazy(() =>
-  import('./proFormFieldDependencyBranch').then((module) => ({
-    default: module.ProFormFieldDependencyBranch,
-  })),
-);
+type DependencyModule = typeof import('./proFormFieldDependencyBranch');
+let loadedDependency: DependencyModule | undefined;
+
+// Only dependent fields subscribe to the load. Keep a successful module for
+// synchronous remounts and let a later mount retry a failed chunk in isolation.
+function DependencyBranch(props: ProFormFieldDependencyBranchProps) {
+  const [branch, setBranch] = React.useState(loadedDependency);
+  React.useEffect(() => {
+    if (branch) return;
+    let active = true;
+    import('./proFormFieldDependencyBranch').then(
+      (module) => {
+        loadedDependency = module;
+        if (active) setBranch(module);
+      },
+      (error) => {
+        if (active)
+          console.error('Failed to load ProForm field dependencies', error);
+      },
+    );
+    return () => {
+      active = false;
+    };
+  }, [branch]);
+
+  if (!branch) return null;
+  return <branch.ProFormFieldDependencyBranch {...props} />;
+}
 
 type ProFormComponent<P, Extends> = React.ForwardRefExoticComponent<
   React.PropsWithoutRef<P & Extends> & React.RefAttributes<unknown>
@@ -69,14 +94,12 @@ export function createProFormField<
     if (!dependencies || props.dependenciesValues !== undefined) return field;
 
     return (
-      <React.Suspense fallback={null}>
-        <DependencyBranch
-          dependencies={dependencies}
-          originDependencies={originDependencies}
-        >
-          {field}
-        </DependencyBranch>
-      </React.Suspense>
+      <DependencyBranch
+        dependencies={dependencies}
+        originDependencies={originDependencies}
+      >
+        {field}
+      </DependencyBranch>
     );
   });
   DependencyWrapper.displayName = 'ProFormComponent';

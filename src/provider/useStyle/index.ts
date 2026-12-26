@@ -15,7 +15,7 @@ import { ProConfigContext as ProProvider } from '../context';
 import type { ProAliasToken } from '../typing/aliasToken';
 import { mergeComponentTokens } from '../utils/merge';
 import { createStyleCalc } from './calc';
-import { useAntdCssVar } from './useAntdCssVar';
+import { useAntdCssVarConfig } from './useAntdCssVar';
 export type { ProAliasToken } from '../typing/aliasToken';
 
 // Style tags can be shared by separate cssinjs caches in the same container.
@@ -171,7 +171,7 @@ export function useStyle(
   const zeroRuntime = useMemo(() => !!antdThemeConfig?.zeroRuntime, []);
 
   const componentTokens = antdThemeConfig?.components;
-  const cssVarStyle = useAntdCssVar(tokenContext);
+  const cssVarStyle = useAntdCssVarConfig(tokenContext);
   // Standalone Pro roots need the same variable scope as antd components.
   const rootClassName = [hashed && hashId, cssVarStyle.scope]
     .filter(Boolean)

@@ -17,7 +17,6 @@ import type { ProAliasToken } from './typing/aliasToken';
 import type { ProRenderFieldPropsType } from './typing/config';
 import type { DeepPartial, ProTokenType } from './typing/layoutToken';
 import { getLayoutDesignToken } from './typing/layoutToken';
-import { createStyleCalc } from './useStyle/calc';
 import { useAntdCssVar } from './useStyle/useAntdCssVar';
 import {
   omitUndefined,
@@ -136,10 +135,10 @@ const ConfigProviderContainer: React.FC<ProConfigProviderProps> = (props) => {
       cssVar: { key: 'pro' },
     },
   );
-  const { token: antdStyleToken, prefix } = useAntdCssVar(tokenContext);
+  const { token: antdStyleToken, calc } = useAntdCssVar(tokenContext);
   const styleToken = useMemo(
-    () => ({ ...createToken(antdStyleToken), calc: createStyleCalc(prefix) }),
-    [createToken, antdStyleToken, prefix],
+    () => ({ ...createToken(antdStyleToken), calc }),
+    [createToken, antdStyleToken, calc],
   );
 
   const hashed = resolveProConfigHashed(

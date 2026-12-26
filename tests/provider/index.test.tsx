@@ -9,10 +9,11 @@ import {
   zhTWIntl,
 } from '@ant-design/pro-components';
 import { cleanup, render } from '@testing-library/react';
-import { ConfigProvider } from 'antd';
+import { ConfigProvider, theme } from 'antd';
 import { useContext } from 'react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { resolveProConfigHashed } from '../../src/provider';
+import { useAntdCssVar } from '../../src/provider/useStyle/useAntdCssVar';
 
 afterEach(() => {
   cleanup();
@@ -115,6 +116,19 @@ describe('ProConfigProvider', () => {
       expect(container.querySelector('.ant-pro-checkcard')).toHaveClass('demo');
     },
   );
+
+  it('preserves the CSS calculator for useAntdCssVar consumers', () => {
+    const ReadCalc = () => {
+      const { calc } = useAntdCssVar(theme.useToken());
+      expect(calc).toBeTypeOf('function');
+      return null;
+    };
+    render(
+      <ConfigProvider theme={{ cssVar: { key: 'deep' } }}>
+        <ReadCalc />
+      </ConfigProvider>,
+    );
+  });
 
   it('reuses style calculations without leaking nested component tokens', () => {
     const seen: { padding: unknown; calc: unknown }[] = [];
