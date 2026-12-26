@@ -32,27 +32,20 @@ const runtimeIntlMap: Record<string, IntlType> = {
   'ru-RU': createIntl('ru_RU', ruRU),
 };
 
-const preferredPrefix: Record<string, string> = {
-  en: 'en-US',
-  it: 'it-IT',
-  ko: 'ko-KR',
-  ru: 'ru-RU',
-  zh: 'zh-CN',
-};
+// Put the preferred regional variant first for language-only lookups.
+const byLocale = new Map<string, IntlType>();
+for (const [key, intl] of Object.entries(runtimeIntlMap)) {
+  const normalized = key.toLowerCase();
+  const language = normalized.split('-')[0];
+  byLocale.set(normalized, intl);
+  if (!byLocale.has(language)) byLocale.set(language, intl);
+}
 
 export const getRuntimeIntl = (locale?: string): IntlType | undefined => {
-  if (!locale) return runtimeIntlMap['zh-CN'];
-  const normalized = locale.replace(/_/g, '-').toLowerCase();
-  const exactKey = Object.keys(runtimeIntlMap).find(
-    (key) => key.toLowerCase() === normalized,
-  );
-  if (exactKey) return runtimeIntlMap[exactKey];
-
-  if (!normalized.includes('-')) {
-    const preferredKey = preferredPrefix[normalized];
-    if (preferredKey) return runtimeIntlMap[preferredKey];
-  }
-  return undefined;
+  const normalized = (locale || 'zh-CN').replace(/_/g, '-').toLowerCase();
+  // Keep the field message snapshot for Hong Kong, including its HK$ symbol.
+  if (normalized === 'zh-hk') return undefined;
+  return byLocale.get(normalized) ?? byLocale.get(normalized.split('-')[0]);
 };
 
 export const zhCNIntlRuntime = runtimeIntlMap['zh-CN'];
