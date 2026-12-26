@@ -5,7 +5,7 @@ import type { ReactNode } from 'react';
 import React, { useContext, useEffect, useMemo } from 'react';
 import { createPortal } from 'react-dom';
 import type { GenerateStyle } from '../../../provider';
-import { isBrowser } from '../../../utils';
+import { isBrowser } from '../../../utils/isBrowser';
 import {
   RouteContext,
   type RouteContextType,

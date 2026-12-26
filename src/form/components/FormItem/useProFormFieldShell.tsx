@@ -3,15 +3,15 @@ import { useComposeRef } from '@rc-component/util';
 import type { FormItemProps } from 'antd';
 import { clsx } from 'clsx';
 import React, { useContext, useMemo, useState } from 'react';
+import useDeepCompareMemo from '../../../utils/hooks/useDeepCompareMemo';
+import { useRefFunction } from '../../../utils/hooks/useRefFunction';
+import { isDropdownValueType } from '../../../utils/isDropdownValueType';
+import { omitUndefined } from '../../../utils/omitUndefined';
 import {
-  isDropdownValueType,
   omitProFormItemProps,
-  omitUndefined,
   pickProFormItemProps,
-  stringify,
-  useDeepCompareMemo,
-  useRefFunction,
-} from '../../../utils';
+} from '../../../utils/pickProFormItemProps';
+import stringify from '../../../utils/stringify';
 import FieldContext from '../../FieldContext';
 import { useGridHelpers } from '../../helpers';
 import { LightFilterFieldContext } from '../../layouts/LightFilter/LightFilterFieldContext';

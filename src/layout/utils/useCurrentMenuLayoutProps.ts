@@ -1,5 +1,5 @@
 ﻿import { useEffect, useState } from 'react';
-import { omitUndefined } from '../../utils';
+import { omitUndefined } from '../../utils/omitUndefined';
 import type { ProSettings } from '../defaultSettings';
 
 const useCurrentMenuLayoutProps = (currentMenu: ProSettings) => {

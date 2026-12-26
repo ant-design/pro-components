@@ -12,6 +12,7 @@ export * from './list';
 export * from './provider';
 export * from './skeleton';
 export * from './table';
-export * from './utils';
+export * from './utils/core';
+export * from './utils/exports';
 
-export { version } from './version';
+export * from './version';

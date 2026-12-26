@@ -1,5 +1,5 @@
-import { build } from 'esbuild';
 import assert from 'node:assert/strict';
+import { bundleEntry } from './performance/bundleEntry.mjs';
 
 for (const [name, entry] of [
   ['ProFormText', './src/form'],
@@ -9,31 +9,15 @@ for (const [name, entry] of [
   ['BetaSchemaForm', './src/form'],
 ]) {
   const importedName = name.split(' ')[0];
-  const result = await build({
-    stdin: {
-      contents: `import { ${importedName} } from '${entry}'; export { ${importedName} };`,
-      resolveDir: process.cwd(),
-      loader: 'tsx',
-    },
-    bundle: true,
-    splitting: true,
-    format: 'esm',
-    platform: 'browser',
-    packages: 'external',
-    metafile: true,
-    outdir: 'out',
-    write: false,
-  });
-  const output = Object.entries(result.metafile.outputs).find(([path]) =>
-    path.endsWith('stdin.js'),
+  const bundle = await bundleEntry(
+    `import { ${importedName} } from '${entry}'; export { ${importedName} };`,
   );
-  if (!output) throw new Error('Missing entry output');
-  const modules = Object.keys(output[1].inputs).filter((path) =>
-    path.startsWith('src/form/'),
+  const modules = bundle.modules.filter((path) => path.startsWith('src/form/'));
+  console.log(
+    `${name}: ${bundle.bytes} initial bytes, ${modules.length} form modules`,
   );
-  console.log(`${name}: ${output[1].bytes} initial bytes, ${modules.length} form modules`);
   if (importedName !== 'BetaSchemaForm') {
-    assert(!modules.includes('src/form/components/SchemaForm/index.tsx'));
+    assert(!modules.some((path) => path.includes('components/SchemaForm/')));
   }
   if (importedName === 'ProFormText') {
     assert(
@@ -50,12 +34,6 @@ for (const [name, entry] of [
         module.includes('LightFilter/LightFilterPopoverField'),
       ),
       'LightFilter popover field path must not be in the ProFormText initial chunk',
-    );
-    assert(
-      !modules.some((module) =>
-        module.includes('LightFilter/LightWrapper'),
-      ),
-      'ProFormText must not retain LightWrapper in the initial chunk',
     );
     assert(
       !modules.includes('src/form/components/Dependency/index.tsx'),

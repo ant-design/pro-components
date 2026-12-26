@@ -1,6 +1,5 @@
 import { ConfigProvider, theme as antdTheme } from 'antd';
-import { useContext, useMemo } from 'react';
-import { createStyleCalc } from './calc';
+import { useContext } from 'react';
 
 /**
  * antd's public useToken returns real values in `token` and the CSS-variable
@@ -14,13 +13,9 @@ export function useAntdCssVar(
   const { getPrefixCls } = useContext(ConfigProvider.ConfigContext);
   const prefix = cssVar?.prefix ?? getPrefixCls();
   const enabled = cssVar !== undefined;
-  const calc = useMemo(
-    () => (enabled ? createStyleCalc(prefix) : undefined),
-    [enabled, prefix],
-  );
   return {
     token: enabled ? tokenContext.cssVar : tokenContext.token,
     scope: cssVar?.key,
-    calc,
+    prefix: enabled ? prefix : undefined,
   };
 }

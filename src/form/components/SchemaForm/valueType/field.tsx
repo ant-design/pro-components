@@ -102,7 +102,7 @@ export const field: ProSchemaRenderValueTypeFunction = (
       }
     : undefined;
 
-  const getField = () => {
+  const getField = (dependenciesValues?: Record<string, unknown>) => {
     if (item?.formItemRender) {
       const dom = formItemRender?.(null, {});
       if (!dom || item.ignoreFormItem) return dom;
@@ -111,6 +111,7 @@ export const field: ProSchemaRenderValueTypeFunction = (
     return (
       <ProFormField
         {...formFieldProps}
+        dependenciesValues={dependenciesValues}
         key={[item.key, item.index || 0].join('-')}
         formItemRender={formItemRender}
       />

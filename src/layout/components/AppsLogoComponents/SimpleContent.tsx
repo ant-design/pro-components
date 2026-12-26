@@ -1,6 +1,6 @@
 import { clsx } from 'clsx';
 import React from 'react';
-import { isUrl } from '../../../utils';
+import { isUrl } from '../../../utils/isUrl';
 import type { AppItemProps, AppListProps } from './types';
 
 /**

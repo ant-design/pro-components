@@ -11,34 +11,11 @@ import {
 
 export const TYPE = Symbol('ProFormComponent');
 
-type ProFormFieldDependencyModule =
-  typeof import('./proFormFieldDependencyBranch');
-
-let dependencyModule: ProFormFieldDependencyModule | undefined;
-const dependencyLoadPromise: Promise<ProFormFieldDependencyModule> =
-  import('./proFormFieldDependencyBranch').then((module) => {
-    dependencyModule = module;
-    return module;
-  });
-
-function useProFormFieldDependencyModule() {
-  const [module, setModule] = React.useState(dependencyModule);
-  React.useEffect(() => {
-    if (module) {
-      return;
-    }
-    let cancelled = false;
-    dependencyLoadPromise.then((loaded) => {
-      if (!cancelled) {
-        setModule(loaded);
-      }
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [module]);
-  return module;
-}
+const DependencyBranch = React.lazy(() =>
+  import('./proFormFieldDependencyBranch').then((module) => ({
+    default: module.ProFormFieldDependencyBranch,
+  })),
+);
 
 type ProFormComponent<P, Extends> = React.ForwardRefExoticComponent<
   React.PropsWithoutRef<P & Extends> & React.RefAttributes<unknown>
@@ -75,21 +52,10 @@ export function createProFormField<
       ExtendsProps &
       ProFormFieldShellFunctionProps & {
         originDependencies?: string[];
+        dependenciesValues?: Record<string, unknown>;
       }
   >((props, forwardedRef) => {
     const { dependencies, originDependencies } = props;
-    const dependencyBranchModule = useProFormFieldDependencyModule();
-
-    if (!dependencies) {
-      return (
-        <FieldWithContext
-          ref={forwardedRef}
-          dependencies={dependencies}
-          {...props}
-        />
-      );
-    }
-
     const field = (
       <FieldWithContext
         ref={forwardedRef}
@@ -98,19 +64,19 @@ export function createProFormField<
       />
     );
 
-    if (!dependencyBranchModule) {
-      return null;
-    }
-
-    const { ProFormFieldDependencyBranch } = dependencyBranchModule;
+    // SchemaForm already subscribes to dependencies and supplies their values.
+    // Standalone fields only load the subscription when they actually need it.
+    if (!dependencies || props.dependenciesValues !== undefined) return field;
 
     return (
-      <ProFormFieldDependencyBranch
-        dependencies={dependencies}
-        originDependencies={originDependencies}
-      >
-        {field}
-      </ProFormFieldDependencyBranch>
+      <React.Suspense fallback={null}>
+        <DependencyBranch
+          dependencies={dependencies}
+          originDependencies={originDependencies}
+        >
+          {field}
+        </DependencyBranch>
+      </React.Suspense>
     );
   });
   DependencyWrapper.displayName = 'ProFormComponent';
