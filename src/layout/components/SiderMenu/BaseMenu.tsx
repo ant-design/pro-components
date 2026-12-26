@@ -317,6 +317,8 @@ class MenuUtil {
           label: title,
           onClick: isGroup ? undefined : item.onTitleClick,
           children: childrenList,
+          popupClassName:
+            menuType === 'group' ? undefined : `${baseClassName}-popup`,
           className: clsx({
             [`${baseClassName}-group`]: menuType === 'group',
             [`${baseClassName}-submenu`]: menuType !== 'group',

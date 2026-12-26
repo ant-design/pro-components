@@ -34,6 +34,7 @@ function extractRegisteredProStyle(
   plain: boolean,
   layer: boolean,
 ): string {
+  let layerOrder = '';
   const effectStyles: Record<string, boolean> = {};
   const effectCss: Array<{ key: string; css: string }> = [];
   const css = Array.from(cache.cache.entries())
@@ -47,6 +48,13 @@ function extractRegisteredProStyle(
       if (clientOnly || !styleStr?.startsWith('@layer antd-pro')) return [];
       const outputStyle = layer ? styleStr : unwrapProLayer(styleStr);
       Object.entries(effectStyle || {}).forEach(([effectKey, effect]) => {
+        if (effectKey.startsWith('@layer')) {
+          if (!layer) return;
+          if (plain) {
+            layerOrder = String(effect);
+            return;
+          }
+        }
         if (effectStyles[effectKey]) return;
         effectStyles[effectKey] = true;
         const rawEffect = String(effect);
@@ -68,7 +76,7 @@ function extractRegisteredProStyle(
       ];
     })
     .join('');
-  return css + effectCss.map((item) => item.css).join('');
+  return layerOrder + css + effectCss.map((item) => item.css).join('');
 }
 
 export type ExtractAllProStyleOptions = {

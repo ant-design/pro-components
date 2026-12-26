@@ -178,7 +178,7 @@ export const genProLayoutBaseMenuStyle: GenerateStyle<
             },
           },
         }),
-    [`${token.antCls}-menu-submenu-popup`]: {
+    [`${token.antCls}-menu-submenu-popup${token.componentCls}-popup`]: {
       backgroundColor: mode.includes('horizontal')
         ? token.layout?.header?.colorBgMenuElevated
         : token.layout?.sider?.colorBgMenuItemCollapsedElevated,

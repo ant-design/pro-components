@@ -6,12 +6,13 @@ export const getFormatMessage = (): ((data: {
 }) => string) => {
   const formatMessage = ({
     id,
+    defaultMessage,
   }: {
     id: string;
     defaultMessage?: string;
   }): string => {
     const locales = gLocaleObject();
-    return locales[id];
+    return locales[id] ?? defaultMessage ?? id;
   };
   return formatMessage;
 };

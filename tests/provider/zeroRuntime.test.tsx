@@ -6,7 +6,7 @@ import {
   ProTable,
   useStyle,
 } from '@ant-design/pro-components';
-import { render } from '@testing-library/react';
+import { fireEvent, render } from '@testing-library/react';
 import { ConfigProvider } from 'antd';
 import { describe, expect, it } from 'vitest';
 import { extractProStyle } from '../../src/static-style-extract';
@@ -27,6 +27,50 @@ const App = ({ zeroRuntime }: { zeroRuntime: boolean }) => (
 );
 
 describe('Pro zeroRuntime', () => {
+  it('keeps fixed layout dimensions and scroll colors in static mode', () => {
+    const target = document.createElement('div');
+    const view = render(
+      <ConfigProvider
+        getTargetContainer={() => target}
+        theme={{ zeroRuntime: true }}
+      >
+        <ProLayout
+          layout="mix"
+          fixSiderbar
+          collapsed={false}
+          disableMobile
+          route={{ routes: [{ path: '/', name: 'Home' }] }}
+          token={{
+            header: {
+              heightLayoutHeader: 68,
+              colorBgHeader: '#2f54eb',
+              colorBgScrollHeader: '#123456',
+            },
+          }}
+        />
+      </ConfigProvider>,
+    );
+    const header = view.getByTestId('pro-layout-header');
+    const sider = view.getByTestId('pro-layout-sider');
+    expect(header.style.height).toBe('68px');
+    expect(header.style.lineHeight).toBe('68px');
+    expect(sider.style.position).toBe('fixed');
+    expect(sider.style.insetBlockStart).toBe('68px');
+    const initial = header.style.backgroundColor;
+    expect(initial).toBeTruthy();
+    target.scrollTop = 90;
+    fireEvent.scroll(target);
+    const scrolled = header.style.backgroundColor;
+    expect(scrolled).not.toBe(initial);
+    target.scrollTop = 100;
+    fireEvent.scroll(target);
+    expect(header.style.backgroundColor).toBe(scrolled);
+    target.scrollTop = 0;
+    fireEvent.scroll(target);
+    expect(header.style.backgroundColor).toBe(initial);
+    view.unmount();
+  });
+
   it('does not inject Pro styles at runtime', () => {
     const view = render(<App zeroRuntime />);
     expect(view.container.querySelector('.pro-zero-runtime-test')).toBeTruthy();

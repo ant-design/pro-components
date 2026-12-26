@@ -15,6 +15,7 @@ const genGlobalHeaderStyle: GenerateStyle<GlobalHeaderToken> = (token) => {
       marginBlock: 0,
       marginInline: 16,
       height: token.layout?.header?.heightLayoutHeader || 56,
+      [`${token.proComponentsCls}-layout-header &`]: { height: '100%' },
       boxSizing: 'border-box',
       '> a': {
         height: '100%',

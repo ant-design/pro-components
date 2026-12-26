@@ -1,3 +1,4 @@
+import { StyleContext } from '@ant-design/cssinjs';
 import { ConfigProvider, Layout } from 'antd';
 import { clsx } from 'clsx';
 import React, { useCallback, useContext, useEffect, useState } from 'react';
@@ -50,6 +51,9 @@ const DefaultHeader: React.FC<HeaderViewProps & PrivateSiderMenuProps> = (
   } = props;
   const { token } = useContext(ProProvider);
   const context = useContext(ConfigProvider.ConfigContext);
+  const { layer } = useContext(StyleContext);
+  const header = token.layout?.header;
+  const height = header?.heightLayoutHeader ?? 56;
   const [isFixedHeaderScroll, setIsFixedHeaderScroll] = useState(false);
   const needFixedHeader = fixedHeader || layout === 'mix';
 
@@ -83,17 +87,7 @@ const DefaultHeader: React.FC<HeaderViewProps & PrivateSiderMenuProps> = (
     const isFixedHeaderFn = () => {
       const scrollTop = (dom as HTMLElement).scrollTop;
 
-      if (
-        scrollTop > (token.layout?.header?.heightLayoutHeader || 56) &&
-        !isFixedHeaderScroll
-      ) {
-        setIsFixedHeaderScroll(true);
-        return true;
-      }
-      if (isFixedHeaderScroll) {
-        setIsFixedHeaderScroll(false);
-      }
-      return false;
+      setIsFixedHeaderScroll(scrollTop > height);
     };
 
     if (!needFixedHeader) return;
@@ -104,11 +98,7 @@ const DefaultHeader: React.FC<HeaderViewProps & PrivateSiderMenuProps> = (
     return () => {
       dom.removeEventListener('scroll', isFixedHeaderFn);
     };
-  }, [
-    token.layout?.header?.heightLayoutHeader,
-    needFixedHeader,
-    isFixedHeaderScroll,
-  ]);
+  }, [context?.getTargetContainer, height, needFixedHeader]);
 
   const isTop = layout === 'top';
   const baseClassName = `${prefixCls}-layout-header`;
@@ -146,10 +136,8 @@ const DefaultHeader: React.FC<HeaderViewProps & PrivateSiderMenuProps> = (
           {needFixedHeader && (
             <Header
               style={{
-                height: token.layout?.header?.heightLayoutHeader || 56,
-                lineHeight: `${
-                  token.layout?.header?.heightLayoutHeader || 56
-                }px`,
+                height,
+                lineHeight: `${height}px`,
                 backgroundColor: 'transparent',
                 zIndex: 19,
                 ...style,
@@ -158,7 +146,21 @@ const DefaultHeader: React.FC<HeaderViewProps & PrivateSiderMenuProps> = (
           )}
           <Header
             className={className}
-            style={style}
+            // Static CSS cannot know instance tokens. A separate antd style
+            // cache can also leave its base rules outside the Pro layer.
+            style={
+              layer || context.theme?.zeroRuntime
+                ? {
+                    height,
+                    lineHeight: `${height}px`,
+                    padding: 0,
+                    backgroundColor: isFixedHeaderScroll
+                      ? header?.colorBgScrollHeader
+                      : header?.colorBgHeader,
+                    ...style,
+                  }
+                : style
+            }
             data-testid="pro-layout-header"
           >
             {renderContent()}

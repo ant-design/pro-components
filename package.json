@@ -59,6 +59,12 @@
       "import": "./es/layout/index.js",
       "require": "./lib/layout/index.js"
     },
+    "./locale-plugin": {
+      "types": "./locale-plugin/index.d.ts",
+      "default": "./locale-plugin/index.cjs"
+    },
+    "./locale-loader": "./locale-plugin/loader.cjs",
+    "./zero-runtime.css": "./zero-runtime.css",
     "./dist/pro-components.css": "./dist/pro-components.css",
     "./dist/pro-components.min.css": "./dist/pro-components.min.css",
     "./static-style-extract": {
@@ -111,6 +117,8 @@
     "./package.json": "./package.json"
   },
   "files": [
+    "locale-plugin",
+    "zero-runtime.css",
     "dist",
     "lib",
     "es",
@@ -122,8 +130,9 @@
     "benchmark:styles": "cross-env NODE_ENV=production node ./scripts/performance/styleBenchmark.mjs",
     "benchmark:selection": "node ./scripts/performance/selectionBenchmark.mjs",
     "changelog": "node ./scripts/changelogs.mjs",
-    "check:build-outputs": "node ./scripts/checkBuildOutputs.mjs && node ./scripts/checkPackageTreeShaking.mjs",
+    "check:build-outputs": "node ./scripts/checkBuildOutputs.mjs && node ./scripts/checkPackageTreeShaking.mjs && node ./scripts/checkLocaleBuild.mjs",
     "check:no-any": "node ./scripts/checkNoExplicitAny.mjs",
+    "check:layout-runtime": "node ./scripts/checkLayoutRuntime.mjs",
     "check:declarations": "node ./scripts/checkDeclarations.mjs",
     "check:cycles": "node ./scripts/checkCircularDependencies.mjs",
     "check:field-bundle": "node ./scripts/checkFieldTreeShaking.mjs && node ./scripts/checkFormTreeShaking.mjs",

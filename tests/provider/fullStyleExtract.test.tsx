@@ -36,7 +36,7 @@ describe('full ProComponents static style extraction', () => {
 
   it('extracts only Pro styles without antd rules or theme token declarations', () => {
     const css = extractAllProStyle({ includes: ['ProCard', 'ProTable'] });
-    expect(css).not.toContain('@layer antd-pro');
+    expect(css).not.toContain('@layer');
     expect(css).toContain('.ant-pro-card');
     expect(css).toContain('.ant-pro-table-search');
     expect(css).not.toContain('@layer antd{');
@@ -49,7 +49,7 @@ describe('full ProComponents static style extraction', () => {
       includes: ['ProCard'],
       layer: true,
     });
-    expect(layeredCss).toContain('@layer antd-pro{');
+    expect(layeredCss).toMatch(/^@layer antd,\s*antd-pro;@layer antd-pro\{/);
   });
 
   it('extracts every built-in styled family as valid, variable-based CSS', () => {

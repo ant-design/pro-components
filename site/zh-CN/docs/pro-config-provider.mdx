@@ -61,9 +61,7 @@ export default () => (
 
 ```tsx | pure
 // 应用入口，在组件样式之前引入
-import 'antd/dist/antd.css';
-import '@ant-design/pro-components/dist/pro-components.css';
-// 生产环境也可以引入 pro-components.min.css
+import '@ant-design/pro-components/zero-runtime.css';
 import { ProCard } from '@ant-design/pro-components';
 import { ConfigProvider } from 'antd';
 
@@ -76,7 +74,9 @@ export default () => (
 
 官方 CSS 使用 antd 6 cssVar，颜色、边框、透明度派生色及布局背景会随 `--ant-*`
 变量切换。请保持静态 CSS 与应用的 `hashed: false`
-配置一致，并单独引入 antd 官方样式。
+配置一致。`zero-runtime.css` 按顺序加载 antd 和 ProComponents 的样式。已经引入 `antd/dist/antd.css` 的应用只需在其后引入 `@ant-design/pro-components/dist/pro-components.css`，避免重复加载。
+
+`ProLayout` 的 `token.header.heightLayoutHeader` 会同步更新页头和固定侧栏的起始位置。顶部导航子菜单默认沿用自定义 `colorBgHeader`，也可单独指定 `colorBgMenuElevated`。SSR 使用 `StyleProvider layer` 时，请尽量让 antd、ProComponents 和样式提取工具共用同一个 `@ant-design/cssinjs` 实例，以便服务端提取完整的样式。
 
 自定义前缀或主题时，在 Node 构建流程中使用全量抽取。`prefixCls`
 会同时作为默认 CSS 变量前缀，`zeroRuntime` 仅在抽取子树中临时关闭：
@@ -166,6 +166,44 @@ export default () => (
 ```
 
 未显式传入 `intl` 时，字段占位文案、开关文案和货币符号仍会通过精简的字段文案快照跟随 antd `locale`。其他 ProComponents 文案会回退为中文，直到传入对应的 intl 实例。
+
+## 构建时裁剪语言资源 {#locale-build}
+
+仅需要简体中文时，使用 `locale: false` 或 `locale: 'zh-CN'`。需要多种语言时传入语言列表。下面的配置只保留简体中文和美式英语，适用于 Vite。Rollup 可在 `plugins` 中使用同一个插件。
+
+```ts | pure
+// vite.config.ts
+import { defineConfig } from 'vite';
+import { proComponentsLocales } from '@ant-design/pro-components/locale-plugin';
+
+export default defineConfig({
+  plugins: [proComponentsLocales({ locale: ['zh-CN', 'en-US'] })],
+});
+```
+
+Webpack 和 Rspack 项目可以使用以下规则。Umi 项目可以通过 `chainWebpack` 注册同一个 loader。请确保参与构建的是 ESM 源文件，预打包工具需要排除 `@ant-design/pro-components`。
+
+```js
+// webpack.config.cjs
+module.exports = {
+  module: {
+    rules: [
+      {
+        test: /[\\/]@ant-design[\\/]pro-components[\\/]es[\\/].*\.js$/,
+        enforce: 'pre',
+        loader: require.resolve('@ant-design/pro-components/locale-loader'),
+        options: { locale: false },
+      },
+    ],
+  },
+};
+```
+
+插件只处理 ProComponents 的 ESM 构建。未启用插件时沿用默认语言策略。`menu.locale: false` 只控制菜单翻译。antd 与 Day.js 的语言资源仍由应用配置。
+
+- `ProConfigProvider`、字段和 `intlMap` 共享选中的语言。先匹配地区，再匹配语言，未命中时优先回退到已保留的简体中文，否则使用列表中的第一种语言。
+- `SettingDrawer` 只保留列表中有对应翻译的语言。没有可用翻译时使用组件内置的默认文案。
+- 显式导入的语言实例仍会被打包。SSR 和客户端构建请使用相同的配置。
 
 ## API
 

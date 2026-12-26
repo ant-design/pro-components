@@ -1,19 +1,5 @@
 import { isBrowser } from '../../utils/isBrowser';
-import arEGLocal from './ar-EG';
-import enUSLocal from './en-US';
-import itITLocal from './it-IT';
-import koKRLocal from './ko-KR';
-import zhLocal from './zh-CN';
-import zhTWLocal from './zh-TW';
-
-const locales = {
-  'zh-CN': zhLocal,
-  'zh-TW': zhTWLocal,
-  'en-US': enUSLocal,
-  'it-IT': itITLocal,
-  'ko-KR': koKRLocal,
-  'ar-EG': arEGLocal,
-};
+import { locales } from './messages';
 
 type GLocaleWindow = {
   g_locale: keyof typeof locales;
@@ -31,5 +17,8 @@ export const getLanguage = (): string => {
 };
 export const gLocaleObject = (): Record<string, string> => {
   const gLocale = getLanguage();
-  return locales[gLocale as 'zh-CN'] || locales['zh-CN'];
+  const exact = Object.prototype.hasOwnProperty.call(locales, gLocale)
+    ? locales[gLocale as LocaleType]
+    : undefined;
+  return exact ?? locales['zh-CN'] ?? Object.values(locales)[0] ?? {};
 };
