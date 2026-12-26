@@ -1,4 +1,5 @@
 import React from 'react';
+import { ProConfigContext } from '../../../provider/context';
 import type {
   ExtendsProps,
   ProFormFieldItemProps,
@@ -13,30 +14,52 @@ import {
 export const TYPE = Symbol('ProFormComponent');
 
 type Branch = React.ComponentType<ProFormFieldDependencyBranchProps>;
-let lazyBranch: React.LazyExoticComponent<Branch> | undefined;
+type LazyBranchProps = ProFormFieldDependencyBranchProps & {
+  retry: () => void;
+};
 
-function LazyDependency(props: ProFormFieldDependencyBranchProps) {
-  // Stream dependent fields on the server. If a chunk fails, keep the field
-  // and its validation mounted, and allow a later mount to retry the import.
-  const [Dependency] = React.useState(() => {
-    lazyBranch ??= React.lazy<Branch>(() =>
-      import('./proFormFieldDependencyBranch').then(
+function DependencyFallback({ children, retry }: LazyBranchProps) {
+  const { intl } = React.useContext(ProConfigContext);
+  // Keep validation registered without issuing queries with missing params.
+  return (
+    <>
+      {React.cloneElement(children, { disabled: true, request: undefined })}
+      <div role="alert">
+        <button type="button" onClick={retry}>
+          {intl?.getMessage('tableToolBar.reload', '刷新') ?? '刷新'}
+        </button>
+      </div>
+    </>
+  );
+}
+
+let lazyBranch:
+  React.LazyExoticComponent<React.ComponentType<LazyBranchProps>> | undefined;
+const loadDependency = () => import('./proFormFieldDependencyBranch');
+
+function getDependency() {
+  // Share the in-flight load for streaming SSR and mounted fields. Retry once
+  // before offering an explicit retry, without caching a failed import.
+  lazyBranch ??= React.lazy<React.ComponentType<LazyBranchProps>>(() =>
+    loadDependency()
+      .catch(loadDependency)
+      .then(
         (module) => ({ default: module.ProFormFieldDependencyBranch }),
         (error) => {
           lazyBranch = undefined;
           console.error('Failed to load ProForm field dependencies', error);
-          return {
-            default: ({ children }: ProFormFieldDependencyBranchProps) =>
-              children,
-          };
+          return { default: DependencyFallback };
         },
       ),
-    );
-    return lazyBranch;
-  });
+  );
+  return lazyBranch;
+}
+
+function LazyDependency(props: ProFormFieldDependencyBranchProps) {
+  const [Dependency, setDependency] = React.useState(getDependency);
   return (
     <React.Suspense fallback={null}>
-      <Dependency {...props} />
+      <Dependency {...props} retry={() => setDependency(getDependency())} />
     </React.Suspense>
   );
 }

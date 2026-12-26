@@ -1,14 +1,21 @@
-import { ProForm, ProFormText } from '@ant-design/pro-components';
-import { render, waitFor } from '@testing-library/react';
+import {
+  ProForm,
+  ProFormSelect,
+  ProFormText,
+} from '@ant-design/pro-components';
+import { fireEvent, render, waitFor } from '@testing-library/react';
 import { expect, it, vi } from 'vitest';
 
-it('isolates a failed dependency chunk and retries on remount', async () => {
+it('keeps failed fields isolated and restores live requests on retry', async () => {
   const error = vi.spyOn(console, 'error').mockImplementation(() => {});
-  const view = (key: string) => (
+  const request = vi.fn(async ({ source }: Record<string, unknown>) => [
+    { value: String(source ?? ''), label: 'value' },
+  ]);
+  const view = (
     <ProForm submitter={false}>
       <ProFormText name="source" fieldProps={{ id: 'source' }} />
-      <ProFormText
-        key={key}
+      <ProFormSelect
+        request={request}
         name="target"
         dependencies={['source']}
         fieldProps={{ id: 'target' }}
@@ -22,7 +29,7 @@ it('isolates a failed dependency chunk and retries on remount', async () => {
     },
   );
   try {
-    const { container, rerender } = render(view('offline'));
+    const { container, getByRole } = render(view);
     await waitFor(() =>
       expect(error).toHaveBeenCalledWith(
         'Failed to load ProForm field dependencies',
@@ -37,7 +44,20 @@ it('isolates a failed dependency chunk and retries on remount', async () => {
     vi.doUnmock(
       '../../src/form/components/FormItem/proFormFieldDependencyBranch',
     );
-    rerender(view('online'));
+    expect(request).not.toHaveBeenCalled();
+    fireEvent.change(source!, { target: { value: 'fresh' } });
+    fireEvent.click(getByRole('button', { name: '刷新' }));
+    await waitFor(() =>
+      expect(
+        request.mock.calls.some(([params]) => params.source === 'fresh'),
+      ).toBe(true),
+    );
+    fireEvent.change(source!, { target: { value: 'updated' } });
+    await waitFor(() =>
+      expect(
+        request.mock.calls.some(([params]) => params.source === 'updated'),
+      ).toBe(true),
+    );
     await waitFor(() =>
       expect(container.querySelector('#target')).toBeTruthy(),
     );
