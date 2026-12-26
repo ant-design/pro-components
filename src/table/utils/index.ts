@@ -356,10 +356,19 @@ export function getServerFilterResult<T>(
   columns: FilterColumn<T>[] | ReturnType<typeof indexFilterColumns>,
 ) {
   const index = Array.isArray(columns) ? indexFilterColumns(columns) : columns;
-  const entries: [string, FilterValue][] = [];
+  const entries = new Map<string, FilterValue>();
   for (const [key, value] of Object.entries(filters)) {
     const field = index.get(key);
-    if (field !== undefined) entries.push([field, value as FilterValue]);
+    if (field === undefined) continue;
+    // Multiple UI columns may target one request field. Prefer an active
+    // filter on the original key over aliases, independent of column order.
+    if (
+      !entries.has(field) ||
+      !entries.get(field)?.length ||
+      (key === field && value?.length)
+    ) {
+      entries.set(field, value as FilterValue);
+    }
   }
   return Object.fromEntries(entries);
 }

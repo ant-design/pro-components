@@ -41,7 +41,9 @@ export function useRowSpan<T extends object, U, V>(
       mergeFieldDescriptors.length > 0 &&
       (action.dataSource || []).some((row) => {
         const children = (row as Record<string, unknown>)?.[
-          props.expandable?.childrenColumnName ?? 'children'
+          props.expandable?.childrenColumnName ??
+            props.childrenColumnName ??
+            'children'
         ];
         return Array.isArray(children) && children.length > 0;
       }),
@@ -49,6 +51,7 @@ export function useRowSpan<T extends object, U, V>(
       mergeFieldDescriptors,
       action.dataSource,
       props.expandable?.childrenColumnName,
+      props.childrenColumnName,
     ],
   );
 

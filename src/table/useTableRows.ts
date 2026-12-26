@@ -123,6 +123,7 @@ export function useRequestExpansion<T extends object>(
   rows: readonly T[],
   getRowKey: GetRowKey<T>,
   hasRequest: boolean,
+  childrenKey: string,
 ): TableProps<T>['expandable'] {
   const { expandable } = props;
   const shouldExpand =
@@ -134,7 +135,6 @@ export function useRequestExpansion<T extends object>(
     props.defaultExpandedRowKeys == null;
   const [deferred] = useState(() => shouldExpand && rows.length === 0);
   const [keys, setKeys] = useState<readonly React.Key[]>();
-  const childrenKey = expandable?.childrenColumnName || 'children';
   const active = deferred && shouldExpand;
   const initialKeys = useMemo(() => {
     if (!active || keys || !rows.length) return;

@@ -182,6 +182,10 @@ const ProTable = <T extends object, U extends ParamsType, ValueType>(
 
   // Ant Design selection uses the business key even in a named form,
   // where the editable fields themselves are addressed by array position.
+  const childrenColumnName =
+    props.expandable?.childrenColumnName ??
+    props.childrenColumnName ??
+    'children';
   const tableRowKey = useMemo(() => {
     if (typeof rowKey === 'function') return rowKey;
     return (record: T) =>
@@ -192,7 +196,7 @@ const ProTable = <T extends object, U extends ParamsType, ValueType>(
       propsRowSelection,
       action.dataSource,
       tableRowKey,
-      props.expandable?.childrenColumnName,
+      childrenColumnName,
     );
   /** 页面编辑的计算 */
   const pagination = useMergedPagination<T, U>({
@@ -246,7 +250,7 @@ const ProTable = <T extends object, U extends ParamsType, ValueType>(
     tableName: props.name,
     dateFormatter: props.editable?.dateFormatter ?? props.dateFormatter,
     getRowKey,
-    childrenColumnName: props.expandable?.childrenColumnName || 'children',
+    childrenColumnName,
     dataSource: action.dataSource || [],
     setDataSource: (data) => {
       props.editable?.onValuesChange?.(undefined, data);
@@ -266,9 +270,8 @@ const ProTable = <T extends object, U extends ParamsType, ValueType>(
     // 生成占位 tr/td。提前给出明确警告，避免难以排查的布局错乱
     const hasTreeData = (action.dataSource || []).some(
       (row) =>
-        ((row as Record<string, unknown[]>)[
-          props.expandable?.childrenColumnName ?? 'children'
-        ]?.length ?? 0) > 0,
+        ((row as Record<string, unknown[]>)[childrenColumnName]?.length ?? 0) >
+        0,
     );
     if (hasTreeData) {
       noteOnce(
@@ -349,7 +352,7 @@ const ProTable = <T extends object, U extends ParamsType, ValueType>(
       editableConfig: !!props.editable,
       marginSM: token.marginSM,
       rowKey: rowKey ?? 'id',
-      childrenColumnName: props.expandable?.childrenColumnName ?? 'children',
+      childrenColumnName,
       proFilter,
       proSort,
     },
@@ -493,14 +496,14 @@ const ProTable = <T extends object, U extends ParamsType, ValueType>(
       editableUtils,
       pagination,
       getRowKey,
-      childrenColumnName: props.expandable?.childrenColumnName || 'children',
+      childrenColumnName,
     });
   }, [
     action.dataSource,
     editableUtils?.newLineRecord,
     getRowKey,
     pagination,
-    props.expandable?.childrenColumnName,
+    childrenColumnName,
   ]);
 
   const {
@@ -623,6 +626,7 @@ const ProTable = <T extends object, U extends ParamsType, ValueType>(
     mergedDataSource,
     tableRowKey,
     !!request,
+    childrenColumnName,
   );
   const tableDataProps = useMemo(
     () => ({
