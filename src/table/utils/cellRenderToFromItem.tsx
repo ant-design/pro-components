@@ -344,6 +344,35 @@ const CellRenderFromItem = <T extends AnyObject>(
   return generateFormItem();
 };
 
+function renderCellField<T extends AnyObject>(
+  config: CellRenderFromItemProps<T>,
+  proFieldProps: ProFormFieldProps,
+) {
+  const { columnProps } = config;
+  /** 只读模式直接返回就好了，不需要处理 formItem */
+  if (config.mode !== 'edit') {
+    return (
+      <ProFormField
+        mode="read"
+        ignoreFormItem
+        fieldProps={getFieldPropsOrFormItemProps(
+          columnProps?.fieldProps,
+          null,
+          columnProps,
+        )}
+        {...proFieldProps}
+      />
+    );
+  }
+  return (
+    <CellRenderFromItem<T>
+      key={config.recordKey ?? config.index}
+      {...config}
+      proFieldProps={proFieldProps}
+    />
+  );
+}
+
 /**
  * 根据不同的类型来转化数值
  *
@@ -431,35 +460,6 @@ function cellRenderToFromItem<T extends AnyObject>(
   }
 
   return renderCellField(config, proFieldProps);
-}
-
-function renderCellField<T extends AnyObject>(
-  config: CellRenderFromItemProps<T>,
-  proFieldProps: ProFormFieldProps,
-) {
-  const { columnProps } = config;
-  /** 只读模式直接返回就好了，不需要处理 formItem */
-  if (config.mode !== 'edit') {
-    return (
-      <ProFormField
-        mode="read"
-        ignoreFormItem
-        fieldProps={getFieldPropsOrFormItemProps(
-          columnProps?.fieldProps,
-          null,
-          columnProps,
-        )}
-        {...proFieldProps}
-      />
-    );
-  }
-  return (
-    <CellRenderFromItem<T>
-      key={config.recordKey ?? config.index}
-      {...config}
-      proFieldProps={proFieldProps}
-    />
-  );
 }
 
 export default cellRenderToFromItem;
