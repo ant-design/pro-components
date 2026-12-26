@@ -41,7 +41,9 @@ export function useRowSpan<T extends object, U, V>(
       mergeFieldDescriptors.length > 0 &&
       (action.dataSource || []).some((row) => {
         const children = (row as Record<string, unknown>)?.[
-          props.expandable?.childrenColumnName ?? 'children'
+          props.expandable?.childrenColumnName ??
+            props.childrenColumnName ??
+            'children'
         ];
         return Array.isArray(children) && children.length > 0;
       }),
@@ -49,6 +51,7 @@ export function useRowSpan<T extends object, U, V>(
       mergeFieldDescriptors,
       action.dataSource,
       props.expandable?.childrenColumnName,
+      props.childrenColumnName,
     ],
   );
 
@@ -104,6 +107,7 @@ export function useRowSpan<T extends object, U, V>(
    */
   const hasLocalOrderFromColumns = useMemo(
     () =>
+      effectiveMergeDescriptors.length > 0 &&
       flattenColumns(propsColumns).some((column) => {
         if (!column) return false;
         if (
@@ -119,7 +123,7 @@ export function useRowSpan<T extends object, U, V>(
             0
         );
       }),
-    [propsColumns],
+    [propsColumns, effectiveMergeDescriptors],
   );
 
   /** 合并保护条件:onChange 感知到的 + 列配置即生效的本地排序/筛选 */

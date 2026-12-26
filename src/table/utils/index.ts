@@ -4,6 +4,7 @@ import type {
   SorterResult,
   SortOrder,
 } from 'antd/lib/table/interface';
+import { isEqual } from 'es-toolkit/predicate';
 import type React from 'react';
 import { type ReactElement, Key } from 'react';
 import type { ProCardProps } from '../../card';
@@ -329,30 +330,70 @@ export const isLocalSorter = <T>(sorter: ProSorter<T>) => {
   );
 };
 
-/**
- * 获取服务端筛选数据
- * @param filters 筛选数据
- * @param columns 列配置
- * @returns 服务端筛选数据
- */
-export const getServerFilterResult = <T>(
-  filters: Record<string, AntFilterValue | null>,
-  columns: Pick<ProColumnType<T>, 'filters' | 'onFilter' | 'dataIndex'>[],
-) => {
-  // 过滤掉本地筛选的列
-  return Object.entries(filters).reduce<Record<string, FilterValue>>(
-    (acc, [key, value]) => {
-      const column = columns.find(
-        (column) => parseDataIndex(column.dataIndex) === key,
-      );
-      if (column != null && !isLocalFilter(column.filters, column.onFilter))
-        acc[key] = value as FilterValue;
+type FilterColumn<T> = Pick<
+  ProColumnType<T>,
+  'key' | 'filters' | 'onFilter' | 'dataIndex' | 'filteredValue'
+>;
 
-      return acc;
-    },
-    {},
+// antd reports filters by column.key, while ProTable request/defaults use
+// dataIndex (including comma-joined paths). Keep local keys in the index
+// so a matching dataIndex alias cannot turn a local filter into a request.
+export function indexFilterColumns<T>(columns: readonly FilterColumn<T>[]) {
+  const index = new Map<
+    string,
+    { field: string; previous: AntFilterValue | null } | undefined
+  >();
+  for (const column of columns) {
+    const field = parseDataIndex(column.dataIndex);
+    const key = column.key == null ? field : String(column.key);
+    if (key === undefined || index.has(key)) continue;
+    index.set(
+      key,
+      field === undefined || isLocalFilter(column.filters, column.onFilter)
+        ? undefined
+        : { field, previous: column.filteredValue ?? null },
+    );
+  }
+  return index;
+}
+
+export function getServerFilterResult<T>(
+  filters: Record<string, AntFilterValue | null>,
+  columns: FilterColumn<T>[] | ReturnType<typeof indexFilterColumns>,
+) {
+  const index = Array.isArray(columns) ? indexFilterColumns(columns) : columns;
+  const chosen = new Map<string, string>();
+  for (const [key, value] of Object.entries(filters)) {
+    const column = index.get(key);
+    if (!column) continue;
+    const { field } = column;
+    const other = chosen.get(field);
+    if (other !== undefined) {
+      // Aliases share a request field. Only the changed column reflects
+      // a reset, while its siblings still report the old controlled value.
+      // antd restores filter menu keys to each column's option types.
+      // Compare their string forms, but pass the original values to request.
+      const changed = !isEqual(
+        value?.map(String),
+        column.previous?.map(String),
+      );
+      const otherValue = filters[other];
+      const otherChanged = !isEqual(
+        otherValue?.map(String),
+        index.get(other)?.previous?.map(String),
+      );
+      if (changed !== otherChanged) {
+        if (!changed) continue;
+      } else if (!!value?.length !== !!otherValue?.length) {
+        if (!value?.length) continue;
+      } else if (key !== field) continue;
+    }
+    chosen.set(field, key);
+  }
+  return Object.fromEntries(
+    Array.from(chosen, ([field, key]) => [field, filters[key] as FilterValue]),
   );
-};
+}
 
 /**
  * 获取服务端排序数据

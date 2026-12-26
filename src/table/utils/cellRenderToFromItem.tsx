@@ -355,15 +355,18 @@ const CellRenderFromItem = <T extends AnyObject>(
  * @param valueType
  */
 function cellRenderToFromItem<T extends AnyObject>(
-  config: CellRenderFromItemProps<T>,
+  config: Omit<CellRenderFromItemProps<T>, 'columnProps' | 'rowData'> & {
+    columnProps: ProColumnType<T>;
+    rowData: T;
+  },
 ): React.ReactNode {
-  const { text, valueType, rowData, columnProps, index } = config;
+  const { text, valueType, rowData, index } = config;
 
   // 如果 valueType === text ，没必要多走一次 render
   if (
-    (!valueType || ['textarea', 'text'].includes(valueType.toString())) &&
+    (!valueType || valueType === 'textarea' || valueType === 'text') &&
     // valueEnum 存在说明是个select
-    !columnProps?.valueEnum &&
+    !config.columnProps.valueEnum &&
     config.mode === 'read'
   ) {
     // 如果是''、null、undefined 显示columnEmptyText
@@ -378,6 +381,13 @@ function cellRenderToFromItem<T extends AnyObject>(
     });
   }
 
+  // Preserve both spellings for field callbacks without copying the entire
+  // column for every plain text cell.
+  const columnProps = {
+    ...config.columnProps,
+    entry: rowData,
+    entity: rowData,
+  };
   const columnKey = columnProps?.key || columnProps?.dataIndex?.toString();
 
   const dependencies = columnProps?.dependencies
@@ -437,6 +447,7 @@ function cellRenderToFromItem<T extends AnyObject>(
     <CellRenderFromItem<T>
       key={config.recordKey ?? config.index}
       {...config}
+      columnProps={columnProps}
       proFieldProps={proFieldProps}
     />
   );

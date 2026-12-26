@@ -98,33 +98,28 @@ export function columnRender<T extends AnyObject>({
   editableUtils,
 }: ColumnRenderInterface<T>) {
   const { action, prefixName } = counter;
-  const {
-    isEditable,
-    recordKey,
-    isRowEditable,
-    cellEditableKeys = [],
-  } = editableUtils.isEditable(rowData, index);
-  const { renderText = (val: unknown) => val } = columnProps;
-
-  const renderTextStr = renderText(
-    text,
-    rowData,
-    index,
-    action as ActionType,
+  // Read-only cells need the row key only for field dependencies. Keep
+  // actionRef.startEditable working even without an explicit editable prop.
+  const editing =
+    editableUtils.editableKeys?.length || columnProps.dependencies
+      ? editableUtils.isEditable(rowData, index)
+      : undefined;
+  const recordKey = editing?.recordKey;
+  const isRowEditable = editing?.isRowEditable ?? false;
+  const isEditable = editing?.isEditable ?? false;
+  const { renderText } = columnProps;
+  const renderTextStr = (
+    renderText ? renderText(text, rowData, index, action as ActionType) : text
   ) as React.ReactNode;
 
-  // cell 粒度：当前列的复合键（`${rowKey}:${dataIndex}`）是否激活
-  const columnId = [columnProps.key ?? columnProps.dataIndex ?? index]
-    .flat(1)
-    .join('.');
-  const recordKeyStr = recordKey?.toString();
-  const isCellEditable =
-    !isRowEditable &&
-    cellEditableKeys.some(
-      (cellKey) =>
-        cellKey.startsWith(`${recordKeyStr}:`) &&
-        cellKey.slice(recordKeyStr.length + 1) === columnId,
+  let isCellEditable = false;
+  if (!isRowEditable && editing?.cellEditableKeys?.length) {
+    const field = columnProps.key ?? columnProps.dataIndex ?? index;
+    const columnId = Array.isArray(field) ? field.join('.') : String(field);
+    isCellEditable = editing.cellEditableKeys.includes(
+      `${recordKey}:${columnId}`,
     );
+  }
 
   const mode =
     (isRowEditable || isCellEditable) &&
@@ -140,12 +135,7 @@ export function columnRender<T extends AnyObject>({
     index,
     rowData,
     subName,
-    columnProps: {
-      ...columnProps,
-      // 为了兼容性，原来写了个错别字 entry，保留并与 entity 同值
-      entry: rowData,
-      entity: rowData,
-    } as ProColumns<T> & { entity: T; entry?: T },
+    columnProps,
     counter,
     columnEmptyText,
     type,

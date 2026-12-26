@@ -212,7 +212,7 @@ const CheckboxList: React.FC<{
   const show = list && list.length > 0;
   const treeDataConfig = useMemo(() => {
     if (!show) return {};
-    const checkedKeys: string[] = [];
+    const checkedKeys = new Set<string>();
     const treeMap = new Map<string | number, ColumnSettingTreeNode>();
 
     const loopData = (
@@ -228,7 +228,7 @@ const CheckboxList: React.FC<{
         );
         const config = columnsMap?.[columnKey || 'null'] || { show: true };
         if (config.show !== false && !children) {
-          checkedKeys.push(columnKey);
+          checkedKeys.add(columnKey);
         }
 
         const item = {
@@ -256,10 +256,10 @@ const CheckboxList: React.FC<{
           // 如果children 已经全部是show了，把自己也设置为show
           if (
             item.children?.every((childrenItem) =>
-              checkedKeys?.includes(childrenItem.key as string),
+              checkedKeys.has(childrenItem.key as string),
             )
           ) {
-            checkedKeys.push(columnKey);
+            checkedKeys.add(columnKey);
           }
         }
         // 必须用 columnKey（Tree 节点的 key）而非原始 column.key 存入 treeMap，
@@ -268,7 +268,11 @@ const CheckboxList: React.FC<{
         treeMap.set(columnKey, { ...item, parentKey: parentConfig?.columnKey });
         return item;
       });
-    return { list: loopData(list), keys: checkedKeys, map: treeMap };
+    return {
+      list: loopData(list),
+      keys: Array.from(checkedKeys),
+      map: treeMap,
+    };
   }, [columnsMap, list, show]);
 
   /**

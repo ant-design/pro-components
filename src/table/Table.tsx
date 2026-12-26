@@ -47,13 +47,18 @@ import { useRowSpan } from './useRowSpan';
 import { useTableColumns } from './useTableColumns';
 import { useMergedPagination } from './useTablePagination';
 import { useTableRequest } from './useTableRequest';
-import { getEditableDataSource, useRowKey } from './useTableRows';
+import {
+  getEditableDataSource,
+  useRequestExpansion,
+  useRowKey,
+} from './useTableRows';
 import { useTableSelection } from './useTableSelection';
 import {
   flattenColumns,
   genColumnKey,
   getServerFilterResult,
   getServerSorterResult,
+  indexFilterColumns,
   isLocalSorter,
   parseServerDefaultColumnConfig,
   resolveTableCardVariant,
@@ -175,8 +180,24 @@ const ProTable = <T extends object, U extends ParamsType, ValueType>(
   // ============================ RowKey ============================
   const getRowKey = useRowKey<T>({ rowKey, name: props.name });
 
+  // Ant Design selection uses the business key even in a named form,
+  // where the editable fields themselves are addressed by array position.
+  const childrenColumnName =
+    props.expandable?.childrenColumnName ??
+    props.childrenColumnName ??
+    'children';
+  const tableRowKey = useMemo(() => {
+    if (typeof rowKey === 'function') return rowKey;
+    return (record: T) =>
+      (record as Record<PropertyKey, React.Key>)[rowKey ?? 'key'];
+  }, [rowKey]);
   const { onCleanSelected, selectedRowKeys, selectedRows, rowSelection } =
-    useTableSelection(propsRowSelection, action.dataSource, getRowKey);
+    useTableSelection(
+      propsRowSelection,
+      action.dataSource,
+      tableRowKey,
+      childrenColumnName,
+    );
   /** 页面编辑的计算 */
   const pagination = useMergedPagination<T, U>({
     propsPagination,
@@ -229,7 +250,7 @@ const ProTable = <T extends object, U extends ParamsType, ValueType>(
     tableName: props.name,
     dateFormatter: props.editable?.dateFormatter ?? props.dateFormatter,
     getRowKey,
-    childrenColumnName: props.expandable?.childrenColumnName || 'children',
+    childrenColumnName,
     dataSource: action.dataSource || [],
     setDataSource: (data) => {
       props.editable?.onValuesChange?.(undefined, data);
@@ -240,17 +261,19 @@ const ProTable = <T extends object, U extends ParamsType, ValueType>(
   // ============================ Render ============================
   const { token } = proTheme?.useToken();
 
-  if (process.env.NODE_ENV !== 'production') {
+  if (
+    process.env.NODE_ENV !== 'production' &&
+    props.expandable?.expandedRowRender
+  ) {
     // #9616 树形数据与 expandedRowRender 不兼容（antd Table 限制）：
     // 树形行展开会与嵌套子表行冲突，expandedRowRender 返回空时仍可能
     // 生成占位 tr/td。提前给出明确警告，避免难以排查的布局错乱
     const hasTreeData = (action.dataSource || []).some(
       (row) =>
-        ((row as Record<string, unknown[]>)[
-          props.expandable?.childrenColumnName ?? 'children'
-        ]?.length ?? 0) > 0,
+        ((row as Record<string, unknown[]>)[childrenColumnName]?.length ?? 0) >
+        0,
     );
-    if (hasTreeData && props.expandable?.expandedRowRender) {
+    if (hasTreeData) {
       noteOnce(
         false,
         '`expandedRowRender` 与树形数据（children）不兼容，嵌套展开会产生空白行或布局错乱。请改用 `Table.EXPAND_COLUMN` 或在 dataSource 层拆分子表。',
@@ -329,7 +352,7 @@ const ProTable = <T extends object, U extends ParamsType, ValueType>(
       editableConfig: !!props.editable,
       marginSM: token.marginSM,
       rowKey: rowKey ?? 'id',
-      childrenColumnName: props.expandable?.childrenColumnName ?? 'children',
+      childrenColumnName,
       proFilter,
       proSort,
     },
@@ -473,14 +496,14 @@ const ProTable = <T extends object, U extends ParamsType, ValueType>(
       editableUtils,
       pagination,
       getRowKey,
-      childrenColumnName: props.expandable?.childrenColumnName || 'children',
+      childrenColumnName,
     });
   }, [
     action.dataSource,
     editableUtils?.newLineRecord,
     getRowKey,
     pagination,
-    props.expandable?.childrenColumnName,
+    childrenColumnName,
   ]);
 
   const {
@@ -511,10 +534,13 @@ const ProTable = <T extends object, U extends ParamsType, ValueType>(
     return loopFilter(tableColumnWithRowSpan);
   }, [counter.columnsMap, tableColumnWithRowSpan]);
 
-  const useFilterColumns = useMemo(() => {
-    const _columns = flattenColumns(columns);
-    return _columns.filter((column) => !!column.filters);
-  }, [columns]);
+  const filterIndex = useMemo(
+    () =>
+      indexFilterColumns(
+        flattenColumns(columns).filter((column) => !!column.filters),
+      ),
+    [columns],
+  );
 
   const onSortChange = useCallback(
     (sortConfig?: Record<string, SortOrder>) => {
@@ -541,7 +567,7 @@ const ProTable = <T extends object, U extends ParamsType, ValueType>(
     ) => {
       rest.onChange?.(changePagination, filters, sorter, extra);
 
-      const serverFilter = getServerFilterResult(filters, useFilterColumns);
+      const serverFilter = getServerFilterResult(filters, filterIndex);
 
       // 仅开启自动合并时才捕获排序/筛选后的真实渲染数据（#9770,注意 antd 的
       // currentDataSource 不含分页切片,合并计算侧会再按当前页切片）;
@@ -565,7 +591,7 @@ const ProTable = <T extends object, U extends ParamsType, ValueType>(
           ([key, value]) =>
             value != null &&
             (!Array.isArray(value) || value.length > 0) &&
-            !(key in serverFilter),
+            filterIndex.get(key) === undefined,
         );
         setHasActiveLocalOrder(localSortActive || localFilterActive);
       }
@@ -579,7 +605,7 @@ const ProTable = <T extends object, U extends ParamsType, ValueType>(
       onFilterChange,
       onSortChange,
       rest.onChange,
-      useFilterColumns,
+      filterIndex,
       effectiveMergeDescriptors,
       action.dataSource,
     ],
@@ -595,13 +621,21 @@ const ProTable = <T extends object, U extends ParamsType, ValueType>(
     [counter.tableSize, tableClassName, tableStyle],
   );
 
+  const expandable = useRequestExpansion(
+    rest,
+    mergedDataSource,
+    tableRowKey,
+    !!request,
+    childrenColumnName,
+  );
   const tableDataProps = useMemo(
     () => ({
       loading: action.loading,
       dataSource: mergedDataSource,
+      expandable,
       pagination,
     }),
-    [action.loading, mergedDataSource, pagination],
+    [action.loading, mergedDataSource, expandable, pagination],
   );
 
   const tableColumnInteractionProps = useMemo(

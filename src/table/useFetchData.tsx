@@ -68,36 +68,24 @@ const useFetchData = <DataSource,>(
   /** 轮询的setTime ID 存储 */
   const pollingSetTimeRef = useRef<ReturnType<typeof setTimeout>>();
 
-  /**
-   * 用于存储最新的数据，这样可以在切换的时候保持数据的一致性
-   */
-  const [tableDataList, setTableDataListInner] = useControlledState<
-    DataSource[] | undefined
-  >(defaultData, options.dataSource as DataSource[] | undefined);
-  const setTableDataList = useRefFunction(
-    (
-      updater:
-        | DataSource[]
-        | undefined
-        | ((prev: DataSource[] | undefined) => DataSource[] | undefined),
-    ) => {
-      setTableDataListInner((prev) => {
-        const next =
-          typeof updater === 'function'
-            ? (
-                updater as (
-                  p: DataSource[] | undefined,
-                ) => DataSource[] | undefined
-              )(prev)
-            : updater;
-        // 使用 queueMicrotask 延迟回调，避免在渲染期间更新其他组件状态
-        queueMicrotask(() => {
-          if (next) options.onDataSourceChange?.(next);
-        });
-        return next;
-      });
-    },
+  // Mirroring every controlled dataSource in a layout effect commits the
+  // entire table twice per update. Only keep state for uncontrolled data.
+  const controlled = options.dataSource !== undefined;
+  const [innerData, setInnerData] = useState(
+    controlled ? undefined : defaultData,
   );
+  const tableDataList = controlled ? options.dataSource : innerData;
+  useEffect(() => {
+    // Never resurrect an old request result when control is released.
+    if (controlled) setInnerData(undefined);
+  }, [controlled]);
+
+  const setTableDataList = useRefFunction((next: DataSource[]) => {
+    if (!controlled) setInnerData(next);
+    // Keep notifications outside React state updaters. A replay should not
+    // schedule duplicate callbacks, including when a parent owns the data.
+    queueMicrotask(() => options.onDataSourceChange?.(next));
+  });
 
   /**
    * 表格的加载状态
