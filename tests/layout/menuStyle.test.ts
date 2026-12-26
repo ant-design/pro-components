@@ -24,7 +24,7 @@ describe('SiderMenu style', () => {
     const style = genProLayoutBaseMenuStyle(createToken(), 'inline');
 
     expect(style).toMatchObject({
-      '.ant-menu-submenu-popup': {
+      '.ant-menu-submenu-popup.pro-menu-popup': {
         backgroundColor: '#sider-popup',
       },
     });
@@ -34,7 +34,7 @@ describe('SiderMenu style', () => {
     const style = genProLayoutBaseMenuStyle(createToken(), 'horizontal');
 
     expect(style).toMatchObject({
-      '.ant-menu-submenu-popup': {
+      '.ant-menu-submenu-popup.pro-menu-popup': {
         backgroundColor: '#header-popup',
       },
     });

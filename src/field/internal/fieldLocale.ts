@@ -441,3 +441,13 @@ export const fieldIntlMap: Record<FieldLocaleKey, IntlType> =
       ];
     }),
   ) as Record<FieldLocaleKey, IntlType>;
+
+// Without build-time filtering, unknown regions keep the context locale.
+export function getMoneyIntl(
+  intl: IntlType,
+  locale?: string,
+): IntlType | undefined {
+  if (!locale || !Object.prototype.hasOwnProperty.call(fieldIntlMap, locale))
+    return intl;
+  return fieldIntlMap[locale as FieldLocaleKey];
+}

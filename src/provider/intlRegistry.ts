@@ -1,77 +1,4 @@
-import type { IntlType } from './intlCore';
-import {
-  arEGIntl,
-  caESIntl,
-  csCZIntl,
-  deDEIntl,
-  enGBIntl,
-  enUSIntl,
-  esESIntl,
-  faIRIntl,
-  frFRIntl,
-  heILIntl,
-  hrHRIntl,
-  idIDIntl,
-  itITIntl,
-  jaJPIntl,
-  koKRIntl,
-  mnMNIntl,
-  msMYIntl,
-  nlNLIntl,
-  plPLIntl,
-  ptBRIntl,
-  roROIntl,
-  ruRUIntl,
-  skSKIntl,
-  srRSIntl,
-  svSEIntl,
-  thTHIntl,
-  trTRIntl,
-  ukUAIntl,
-  urPKIntl,
-  uzUZIntl,
-  viVNIntl,
-  zhCNIntl,
-  zhHKIntl,
-  zhTWIntl,
-} from './intlInstances';
-
-const intlMap = {
-  'mn-MN': mnMNIntl,
-  'ar-EG': arEGIntl,
-  'zh-CN': zhCNIntl,
-  'en-US': enUSIntl,
-  'en-GB': enGBIntl,
-  'vi-VN': viVNIntl,
-  'it-IT': itITIntl,
-  'ja-JP': jaJPIntl,
-  'es-ES': esESIntl,
-  'ca-ES': caESIntl,
-  'ru-RU': ruRUIntl,
-  'sr-RS': srRSIntl,
-  'ms-MY': msMYIntl,
-  'zh-TW': zhTWIntl,
-  'zh-HK': zhHKIntl,
-  'fr-FR': frFRIntl,
-  'pt-BR': ptBRIntl,
-  'ko-KR': koKRIntl,
-  'id-ID': idIDIntl,
-  'de-DE': deDEIntl,
-  'fa-IR': faIRIntl,
-  'tr-TR': trTRIntl,
-  'pl-PL': plPLIntl,
-  'hr-HR': hrHRIntl,
-  'th-TH': thTHIntl,
-  'cs-CZ': csCZIntl,
-  'sk-SK': skSKIntl,
-  'he-IL': heILIntl,
-  'uk-UA': ukUAIntl,
-  'ur-PK': urPKIntl,
-  'uz-UZ': uzUZIntl,
-  'nl-NL': nlNLIntl,
-  'ro-RO': roROIntl,
-  'sv-SE': svSEIntl,
-} satisfies Record<string, IntlType>;
+import { intlMap } from './intlMap';
 
 type LocaleDashKey = keyof typeof intlMap;
 const intlMapKeys = /* @__PURE__ */ Object.keys(intlMap) as LocaleDashKey[];
@@ -82,18 +9,18 @@ const intlMapKeys = /* @__PURE__ */ Object.keys(intlMap) as LocaleDashKey[];
  * 匹配顺序：
  * 1. 完全一致（大小写不敏感）
  * 2. 同语族前缀匹配，例如 `'zh'` → `'zh-CN'`（取 intlMapKeys 中第一个前缀命中的）
- * 3. 兜底 `'zh-CN'`
+ * 3. 兜底 `'zh-CN'`，按需构建未保留中文时取首个选中的语言
  */
 export const findIntlKeyByAntdLocaleKey = <T extends string>(
   localeKey?: T,
 ): T => {
-  const input = (localeKey || 'zh-CN').toLowerCase();
+  const input = (localeKey || 'zh-CN').replace(/_/g, '-').toLowerCase();
   const exact = intlMapKeys.find((k) => k.toLowerCase() === input);
   if (exact) return exact as unknown as T;
   const prefix = input.split('-')[0] + '-';
   const prefixHit = intlMapKeys.find((k) => k.toLowerCase().startsWith(prefix));
-  return ((prefixHit as string) ?? 'zh-CN') as T;
+  const fallback = intlMapKeys.includes('zh-CN') ? 'zh-CN' : intlMapKeys[0];
+  return ((prefixHit as string) ?? fallback) as T;
 };
-
 
 export { intlMap, intlMapKeys };

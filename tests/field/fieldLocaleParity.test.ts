@@ -3,6 +3,7 @@ import {
   fieldIntlMap,
   fieldLocaleMessages,
   findFieldLocaleKey,
+  getMoneyIntl,
 } from '../../src/field/internal/fieldLocale';
 import { findIntlKeyByAntdLocaleKey, intlMap } from '../../src/provider/intl';
 
@@ -23,6 +24,13 @@ describe('field locale subset', () => {
         ).toBe(intl.getMessage(key, 'fallback'));
       }
     }
+  });
+
+  it('preserves explicit and fallback currencies without pruning', () => {
+    const fallback = fieldIntlMap['en-US'];
+    expect(getMoneyIntl(fallback, 'fr-FR')).toBe(fieldIntlMap['fr-FR']);
+    expect(getMoneyIntl(fallback, 'constructor')).toBe(fallback);
+    expect(getMoneyIntl(fallback)).toBe(fallback);
   });
 
   it('normalizes regional keys and ignores inherited object names', () => {

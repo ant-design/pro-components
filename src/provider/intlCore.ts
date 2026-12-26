@@ -1,5 +1,5 @@
 import { get } from '@rc-component/util';
-import zhCN from './locale/zh_CN';
+import defaultMessages from './defaultMessages';
 
 export type IntlType = {
   locale: string;
@@ -7,12 +7,12 @@ export type IntlType = {
 };
 
 /**
- * `zh-CN` 的 messages 快照，供 `createIntl` 的跨语言 fallback 使用。
+ * 默认语言快照。按需构建未保留中文时，使用首个选中的语言。
  *
  * 这里要显式保存一份 messages 引用，而不是在运行时从 `intlMap['zh-CN'].getMessage` 取值，
  * 避免"createIntl 自身被改动为其他 fallback 策略时出现递归"的风险。
  */
-const zhCNMessages: Record<string, unknown> = zhCN;
+const fallbackMessages: Record<string, unknown> = defaultMessages;
 
 /**
  * 从 locale messages 中按 id 取值的工具。id 支持点号路径和方括号下标：
@@ -56,7 +56,7 @@ export const createIntl = (
     }
     // 使用本模块顶层缓存的 zh-CN messages，而不是反向查 intlMap['zh-CN']，
     // 避免 createIntl 实现演进时引入潜在递归。
-    const fallback = getMessageByPath(zhCNMessages, id);
+    const fallback = getMessageByPath(fallbackMessages, id);
     return fallback || defaultMessage;
   },
   locale,

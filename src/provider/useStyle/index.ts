@@ -260,6 +260,7 @@ export function useStyle(
       nonce: csp?.nonce,
       layer: {
         name: 'antd-pro',
+        dependencies: ['antd'],
       },
     },
     () => styleFn({ ...entry.token }),

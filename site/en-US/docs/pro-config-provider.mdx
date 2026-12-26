@@ -62,9 +62,7 @@ prefix and theme, import the official CSS directly:
 
 ```tsx | pure
 // Application entry, before component styles
-import 'antd/dist/antd.css';
-import '@ant-design/pro-components/dist/pro-components.css';
-// pro-components.min.css is also available for production
+import '@ant-design/pro-components/zero-runtime.css';
 import { ProCard } from '@ant-design/pro-components';
 import { ConfigProvider } from 'antd';
 
@@ -77,8 +75,9 @@ export default () => (
 
 The official CSS uses antd 6 cssVar. Colors, borders, alpha-derived colors, and
 layout backgrounds follow `--ant-*` variables. Keep the static CSS and
-application aligned on `hashed: false`, and import antd's official CSS
-separately.
+application aligned on `hashed: false`. The `zero-runtime.css` entry loads antd styles first, followed by ProComponents. If your app already imports `antd/dist/antd.css`, load only `@ant-design/pro-components/dist/pro-components.css` after it to avoid duplication.
+
+In `ProLayout`, `token.header.heightLayoutHeader` controls the header height and the offset of the fixed sidebar. Top navigation popups use a custom `colorBgHeader` by default. Set `colorBgMenuElevated` to override it. For SSR with `StyleProvider layer`, share a single `@ant-design/cssinjs` instance across antd, ProComponents and the extraction tool so the server can collect all styles.
 
 For a custom prefix or theme, extract the complete manifest during the Node
 build. `prefixCls` is also the default CSS variable prefix; `zeroRuntime` is
@@ -174,6 +173,46 @@ export default () => (
 ```
 
 Without an explicit `intl`, field placeholders, switch text and money symbols still follow the antd locale through the small field message snapshot. Other ProComponents messages fall back to Chinese until the matching intl instance is passed in.
+
+## Select locales at build time
+
+Use `locale: false` or `locale: 'zh-CN'` to keep only Simplified Chinese. Pass an array to keep multiple locales. This Vite example keeps Simplified Chinese and US English. Rollup accepts the same plugin in `plugins`.
+
+```ts | pure
+// vite.config.ts
+import { defineConfig } from 'vite';
+import { proComponentsLocales } from '@ant-design/pro-components/locale-plugin';
+
+export default defineConfig({
+  plugins: [proComponentsLocales({ locale: ['zh-CN', 'en-US'] })],
+});
+```
+
+For webpack or Rspack, add this rule. In Umi, register the same loader through `chainWebpack`. Exclude `@ant-design/pro-components` from dependency prebundling so the loader receives the ESM files.
+
+```js
+// webpack.config.cjs
+module.exports = {
+  module: {
+    rules: [
+      {
+        test: /[\\/]@ant-design[\\/]pro-components[\\/]es[\\/].*\.js$/,
+        enforce: 'pre',
+        loader: require.resolve('@ant-design/pro-components/locale-loader'),
+        options: { locale: false },
+      },
+    ],
+  },
+};
+```
+
+The plugin applies to ProComponents ESM builds. Omitting it preserves the default locale behavior. `menu.locale: false` only controls menu translation. Configure antd and Day.js locales separately.
+
+- `ProConfigProvider`, fields and `intlMap` share the selected locales. Resolution tries the region, then the language, then Simplified Chinese if selected, or the first entry otherwise.
+- Type declarations list every supported locale, but `intlMap` contains only the selected ones. Check `intlMapKeys` before direct access or use `intlMap['fr-FR']?.getMessage(...)`.
+- Money fields with an explicit region outside the selection omit the currency symbol to avoid displaying another region’s currency. Include that locale or set `customSymbol`.
+- `SettingDrawer` retains available translations from this list. It uses inline defaults when none are available.
+- Explicit imports of individual locales remain available and add those resources to the bundle. Use the same configuration on the server and client.
 
 ## API
 

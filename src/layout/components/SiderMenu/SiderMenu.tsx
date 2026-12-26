@@ -1,5 +1,6 @@
+import { StyleContext } from '@ant-design/cssinjs';
 import type { AvatarProps, SiderProps } from 'antd';
-import { Avatar, Layout, Menu, Space } from 'antd';
+import { Avatar, ConfigProvider, Layout, Menu, Space } from 'antd';
 import { clsx } from 'clsx';
 import type { CSSProperties, FC, ReactNode } from 'react';
 import React, { useContext, useMemo } from 'react';
@@ -10,6 +11,7 @@ import { AppsLogoComponents, defaultRenderLogo } from '../AppsLogoComponents';
 import type { AppItemProps, AppListProps } from '../AppsLogoComponents/types';
 import { CollapsedIcon } from '../CollapsedIcon';
 import type { HeaderViewProps } from '../Header';
+import { getLayoutStyle } from '../layoutStyle';
 import type { BaseMenuProps } from './BaseMenu';
 import { BaseMenu } from './BaseMenu';
 import type { SiderMenuToken } from './style/stylish';
@@ -219,7 +221,12 @@ const SiderMenu: React.FC<SiderMenuProps & PrivateSiderMenuProps> = (props) => {
     stylish,
     logoStyle,
   } = props;
-  const { hashId } = useContext(ProProvider);
+  const { hashId, token, styleToken } = useContext(ProProvider);
+  const { layer } = useContext(StyleContext);
+  const { theme: themeConfig } = useContext(ConfigProvider.ConfigContext);
+  const fixed = fixSiderbar && !isMobile;
+  const offset =
+    layout === 'mix' ? token.layout?.header?.heightLayoutHeader || 56 : 0;
   const showSiderExtraDom = useMemo(() => {
     if (isMobile) return false;
     if (layout === 'mix') return false;
@@ -464,7 +471,7 @@ const SiderMenu: React.FC<SiderMenuProps & PrivateSiderMenuProps> = (props) => {
 
   return stylishClassName.wrapSSR(
     <>
-      {fixSiderbar && !isMobile && !hideMenuWhenCollapsedClassName && (
+      {fixed && !hideMenuWhenCollapsedClassName && (
         <div
           style={{
             width: collapsed ? collapsedWidth : siderWidth,
@@ -489,7 +496,30 @@ const SiderMenu: React.FC<SiderMenuProps & PrivateSiderMenuProps> = (props) => {
         }}
         collapsedWidth={collapsedWidth}
         data-testid="pro-layout-sider"
-        style={style}
+        // Keep the desktop sider out of flow when the spacer reserves its width.
+        style={
+          layer || themeConfig?.zeroRuntime
+            ? {
+                ...getLayoutStyle(
+                  {
+                    background: token.layout?.sider?.colorMenuBackground,
+                    ...(fixed
+                      ? {
+                          position: 'fixed',
+                          insetBlockStart: offset,
+                          height: offset ? `calc(100% - ${offset}px)` : '100%',
+                        }
+                      : {}),
+                  },
+                  stylish,
+                  styleToken ?? token,
+                  baseClassName,
+                  collapsedWidth,
+                ),
+                ...style,
+              }
+            : style
+        }
         theme={theme}
         width={siderWidth}
         className={clsx(siderClassName, hashId, hideMenuWhenCollapsedClassName)}

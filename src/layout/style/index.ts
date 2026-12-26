@@ -7,9 +7,6 @@ export interface ProLayoutToken extends ProAliasToken {
 
 const genProLayoutStyle: GenerateStyle<ProLayoutToken> = (token) => {
   return {
-    [`${token.antCls}-layout`]: {
-      backgroundColor: 'transparent !important',
-    },
     [token.componentCls]: {
       boxSizing: 'border-box',
       '*, *::before, *::after': {
@@ -17,7 +14,7 @@ const genProLayoutStyle: GenerateStyle<ProLayoutToken> = (token) => {
       },
       [`& ${token.antCls}-layout`]: {
         display: 'flex',
-        backgroundColor: 'transparent',
+        backgroundColor: 'transparent !important',
         width: '100%',
       },
       [`${token.componentCls}-content`]: {

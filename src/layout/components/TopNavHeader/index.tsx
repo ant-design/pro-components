@@ -41,8 +41,10 @@ const TopNavHeader: React.FC<TopNavHeaderProps> = (
     layout,
     actionsRender,
   } = props;
-  const { getPrefixCls } = useContext(ConfigProvider.ConfigContext);
-  const { dark } = useContext(ProProvider);
+  const { getPrefixCls, theme, menu } = useContext(
+    ConfigProvider.ConfigContext,
+  );
+  const { dark, token } = useContext(ProProvider);
 
   const prefixCls = `${props.prefixCls || getPrefixCls('pro')}-top-nav-header`;
   const layoutPrefixCls = props.prefixCls || getPrefixCls('pro');
@@ -58,12 +60,30 @@ const TopNavHeader: React.FC<TopNavHeaderProps> = (
     { ...props, collapsed: false },
     renderKey,
   );
-  const { token } = useContext(ProProvider);
   const menuPopupBg = getTopNavMenuPopupBg(token);
 
   const contentDom = useMemo(() => {
     const defaultDom = (
       <ConfigProvider
+        menu={{
+          ...menu,
+          styles: (info) => {
+            const styles =
+              typeof menu?.styles === 'function'
+                ? menu.styles(info)
+                : menu?.styles;
+            return {
+              ...styles,
+              subMenu: {
+                ...styles?.subMenu,
+                list: {
+                  backgroundColor: menuPopupBg,
+                  ...styles?.subMenu?.list,
+                },
+              },
+            };
+          },
+        }}
         theme={{
           components: {
             Layout: {
@@ -108,8 +128,7 @@ const TopNavHeader: React.FC<TopNavHeaderProps> = (
             },
           },
           token: {
-            colorBgElevated:
-              token.layout?.header?.colorBgHeader || 'transparent',
+            colorBgElevated: menuPopupBg,
           },
         }}
       >
@@ -147,6 +166,7 @@ const TopNavHeader: React.FC<TopNavHeaderProps> = (
     token?.colorText,
     token?.colorTextBase,
     menuPopupBg,
+    menu,
     dark,
     props,
     prefixCls,
@@ -184,7 +204,15 @@ const TopNavHeader: React.FC<TopNavHeaderProps> = (
             </div>
           </div>
         )}
-        <div style={{ flex: 1 }} className={clsx(`${prefixCls}-menu`, hashId)}>
+        <div
+          style={{
+            flex: 1,
+            lineHeight: theme?.zeroRuntime
+              ? `${Math.max((token.layout?.header?.heightLayoutHeader || 56) - 12, 40)}px`
+              : undefined,
+          }}
+          className={clsx(`${prefixCls}-menu`, hashId)}
+        >
           {contentDom}
         </div>
         {(actionsRender || props.avatarProps) && (

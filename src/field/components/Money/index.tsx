@@ -1,10 +1,10 @@
 ﻿import React, { useCallback, useMemo } from 'react';
-import { fieldIntlMap as allIntlMap } from '../../internal/fieldLocale';
-import { useFieldIntl as useIntl } from '../../internal/useFieldIntl';
+import { getMoneyIntl } from '../../internal/fieldLocale';
 import {
   isProFieldEditOrUpdateMode,
   isProFieldReadMode,
 } from '../../internal/fieldMode';
+import { useFieldIntl as useIntl } from '../../internal/useFieldIntl';
 import type { ProFieldFC } from '../../types';
 import { FieldMoneyEdit } from './FieldMoneyEdit';
 import { FieldMoneyRead } from './FieldMoneyRead';
@@ -40,12 +40,11 @@ const FieldMoney: ProFieldFC<
   ref,
 ) => {
   const precision = fieldProps?.precision ?? DefaultPrecisionCont;
-  let intl = useIntl();
-  if (locale && allIntlMap[locale as 'zh-CN']) {
-    intl = allIntlMap[locale as 'zh-CN'];
-  }
+  const contextIntl = useIntl();
+  const intl = getMoneyIntl(contextIntl, locale);
   const placeholderValue =
-    placeholder || intl.getMessage('tableForm.inputPlaceholder', '请输入');
+    placeholder ||
+    (intl ?? contextIntl).getMessage('tableForm.inputPlaceholder', '请输入');
 
   const moneySymbol = useMemo((): string | undefined => {
     if (customSymbol) {
@@ -55,7 +54,7 @@ const FieldMoney: ProFieldFC<
     if (rest.moneySymbol === false || fieldProps?.moneySymbol === false) {
       return undefined;
     }
-    return intl.getMessage('moneySymbol', '¥');
+    return intl?.getMessage('moneySymbol', '¥');
   }, [customSymbol, fieldProps?.moneySymbol, intl, rest.moneySymbol]);
 
   const localeMeta = useMemo(
