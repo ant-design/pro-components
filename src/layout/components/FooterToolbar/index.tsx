@@ -93,7 +93,7 @@ const FooterToolbar: React.FC<FooterToolbarProps> = (props) => {
         [`${baseClassName}-stylish`]: !!props.stylish,
       })}
       style={{ width, ...style }}
-      {...omit(restProps, ['prefixCls'])}
+      {...omit(restProps, ['prefixCls', 'stylish'])}
     >
       {renderContent
         ? renderContent(
