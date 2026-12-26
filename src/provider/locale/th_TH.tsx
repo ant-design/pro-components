@@ -11,6 +11,16 @@ const thTH: ProLocale = {
       confirm: 'ยืนยัน',
       itemUnit: 'รายการ',
     },
+    compactFilter: {
+      placeholder: 'คลิกที่นี่เพื่อเพิ่มเงื่อนไขตัวกรอง',
+      add: 'เพิ่มตัวกรอง',
+      expandAll: 'ดูทั้งหมด',
+      noMore: 'ไม่มีเงื่อนไขตัวกรองเพิ่มเติม',
+      confirm: 'ตกลง',
+      cancel: 'ยกเลิก',
+      selectAll: 'เลือกทั้งหมด',
+      clear: 'ล้าง',
+    },
   },
   field: {
     colorPicker: {

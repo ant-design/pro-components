@@ -22,6 +22,7 @@ import {
 } from '../../../utils';
 import type { ProFormInstance } from '../../BaseForm/typing';
 import type { ProFormProps } from '../../layouts';
+import { CompactFilter } from '../../layouts/CompactFilter';
 import { DrawerForm } from '../../layouts/DrawerForm';
 import LightFilter from '../../layouts/LightFilter';
 import { ModalForm } from '../../layouts/ModalForm';
@@ -43,6 +44,7 @@ const FormLayoutType = {
   DrawerForm,
   QueryFilter,
   LightFilter,
+  CompactFilter,
   StepForm: ProStepsForm.StepForm,
   StepsForm,
   ModalForm,

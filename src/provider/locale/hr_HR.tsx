@@ -11,6 +11,16 @@ const hrHR: ProLocale = {
       confirm: 'Potvrdi',
       itemUnit: 'Stavke',
     },
+    compactFilter: {
+      placeholder: 'Kliknite ovdje za dodavanje uvjeta filtriranja',
+      add: 'Dodaj filtar',
+      expandAll: 'Prikaži sve',
+      noMore: 'Nema više uvjeta filtriranja',
+      confirm: 'Potvrdi',
+      cancel: 'Odustani',
+      selectAll: 'Odaberi sve',
+      clear: 'Obriši',
+    },
   },
   field: {
     colorPicker: {

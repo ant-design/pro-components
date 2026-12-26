@@ -61,6 +61,13 @@ const FormSearch = <T, U>(props: BaseFormProps<T, U> & { ghost?: boolean }) => {
     [pagination],
   );
 
+  // ignoreRules 有效值与 FormRender 渲染口径一致：显式 form.ignoreRules
+  // 优先，其次显式 search.ignoreRules。只设置 search.ignoreRules=false
+  // 时，首次自动查询与重置也要先校验，不能只有手动提交受校验。
+  const effectiveIgnoreRules =
+    form?.ignoreRules ??
+    (search && typeof search === 'object' ? search.ignoreRules : undefined);
+
   const onSubmitHandler = useRefFunction((value: U, firstLoad: boolean) => {
     const runSubmit = () => {
       const submitParams = { ...value, _timestamp: Date.now(), ...pageInfo };
@@ -77,7 +84,7 @@ const FormSearch = <T, U>(props: BaseFormProps<T, U> & { ghost?: boolean }) => {
       }
     };
 
-    if (form?.ignoreRules === false && firstLoad) {
+    if (effectiveIgnoreRules === false && firstLoad) {
       // 首次提交时需要先通过校验再执行
       formRef?.current
         ?.validateFields()
@@ -89,32 +96,37 @@ const FormSearch = <T, U>(props: BaseFormProps<T, U> & { ghost?: boolean }) => {
     return true;
   });
 
-  const onResetHandler = useRefFunction((value: Partial<U>) => {
-    const resetLogic = () => {
-      const omitParams = omit(
-        beforeSearchSubmit({ ...value, ...pageInfo }) as Record<
-          string,
-          unknown
-        >,
-        Object.keys(pageInfo!),
-      ) as U;
-      onFormSearchSubmit(omitParams);
-      // back first page
-      action.current?.setPageInfo?.({
-        current: 1,
-      });
-      onReset?.();
-    };
+  const onResetHandler = useRefFunction(
+    (value: Partial<U>, options?: { isClear?: boolean }) => {
+      const resetLogic = () => {
+        const omitParams = omit(
+          beforeSearchSubmit({ ...value, ...pageInfo }) as Record<
+            string,
+            unknown
+          >,
+          Object.keys(pageInfo!),
+        ) as U;
+        onFormSearchSubmit(omitParams);
+        // back first page
+        action.current?.setPageInfo?.({
+          current: 1,
+        });
+        onReset?.();
+      };
 
-    if (form?.ignoreRules === false) {
-      formRef?.current
-        ?.validateFields()
-        .then(resetLogic)
-        .catch(() => {});
-      return;
-    }
-    resetLogic();
-  });
+      // 清除全部条件（CompactFilter 清除按钮）不走必填校验：界面已清空，
+      // 校验空 store 失败会让表格仍用旧条件且 onReset 不执行。
+      // 恢复初始条件的重置仍保留校验。
+      if (effectiveIgnoreRules === false && !options?.isClear) {
+        formRef?.current
+          ?.validateFields()
+          .then(resetLogic)
+          .catch(() => {});
+        return;
+      }
+      resetLogic();
+    },
+  );
 
   return (
     <FormRender<U, T>

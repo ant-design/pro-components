@@ -81,6 +81,7 @@ ProForm 是基于 antd Form 的可降级封装，与 antd 功能完全对齐，�
 | [ModalForm\|DrawerForm](/components/modal-form) | 在 ProForm 的基础上增加了 `trigger` ，无需维护 `open` 状态。                          |
 | [QueryFilter](/components/query-filter)         | 一般用于作为筛选表单，需要配合其他数据展示组件使用。                                  |
 | [LightFilter](/components/query-filter)         | 一般用于作为行内内置的筛选，比如卡片操作栏和表格操作栏。                              |
+| [CompactFilter](/components/query-filter)       | 比 LightFilter 更轻量：所有条件收进一个输入框以标签动态添加，手动提交。                |
 | [StepsForm](/components/steps-form)             | 分步表单，需要配置 StepForm 使用。                                                    |
 
 ```tsx file="<root>/demos/form/playground/form-basic.tsx" title="标准表单：ProForm.onFinish" preview
@@ -435,7 +436,7 @@ ProForm 是对 antd Form 的再封装，如果你想要自定义表单元素，P
 | grid                                            | 开启栅格化模式，宽度默认百分比，请使用 `colProps` 控制宽度 [查看示例](/components/form#栅格化布局)                                             | `boolean`                                                                                                                                                                                                                     | `false`         |
 | rowProps                                        | 开启 `grid` 模式时传递给 `Row`, 仅在`ProFormGroup`, `ProFormList`, `ProFormFieldSet` 中有效                                                    | [RowProps](https://ant.design/components/grid/#Row)                                                                                                                                                                           | `{ gutter: 8 }` |
 | colProps                                        | 开启 `grid` 模式时传递给 `Col`, 仅在`ProFormGroup`, `ProFormList`, `ProFormFieldSet` 中有效                                                    | [ColProps](https://ant.design/components/grid/#Col)                                                                                                                                                                           | `{ xs: 24 }`    |
-| [(...)](https://ant.design/components/form-cn/) | 注意 `LightFilter` 和 `QueryFilter` 仅支持除 `wrapperCol` \| `labelCol` \| `layout` 外的其他 antd `Form` 组件参数                              | -                                                                                                                                                                                                                             | -               |
+| [(...)](https://ant.design/components/form-cn/) | 注意 `LightFilter`、`QueryFilter` 和 `CompactFilter` 仅支持除 `wrapperCol` \| `labelCol` \| `layout` 外的其他 antd `Form` 组件参数                              | -                                                                                                                                                                                                                             | -               |
 
 ### ProFormInstance
 

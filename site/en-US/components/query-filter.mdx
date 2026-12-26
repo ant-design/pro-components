@@ -1,11 +1,11 @@
 ---
-title: Query/LightFilter
+title: Query/Light/CompactFilter
 ---
 
 
-# QueryFilter / LightFilter
+# QueryFilter / LightFilter / CompactFilter
 
-QueryFilter and LightFilter solve the problem of using the form with other components, such as Table, List, etc., and avoid complicated style settings. QueryFilter and LightFilter are supported by default in ProTable as their own filter forms.
+QueryFilter, LightFilter and CompactFilter solve the problem of using the form with other components, such as Table, List, etc., and avoid complicated style settings. QueryFilter, LightFilter and CompactFilter are supported by default in ProTable as their own filter forms. CompactFilter is lighter than LightFilter: all conditions live in a single input box as dynamically added tags.
 
 ### Query Filter
 
@@ -174,6 +174,24 @@ All filters are collapsed initially regardless of value; field `secondary` is ig
 ```tsx file="<root>/demos/form/query-filter/light-filter-placement.tsx" title="LightFilter — popover placement" preview
 ```
 
+## Compact Filter
+
+CompactFilter collects all filter conditions into a single-line input box (interaction modeled on DevUI CategorySearch, built on antd `Input.Search`): selected tags scroll horizontally inside the box, the tail area ("Click here to add filter conditions") adds conditions, a clear button (`allowClear` style, with a "view all" list icon beside it when tags overflow; both icons are hidden when there are no conditions) sits inside the right end, and the search button (`enterButton`) is attached on the right. `size`, `variant`, `status` and `disabled` pass through to antd Input. Selected conditions appear as "field: value" tags (multi values joined by ` | `, ranges by ` - `); click a tag to edit it, × to remove it. Clicking the tail area opens a field list; picking a field inserts an empty tag and the panel switches in place to value selection — single-select fills on click, multi-select and ranges confirm/cancel in the panel, text tags edit inline with Enter, and typing in the tail area plus Enter adds a keyword condition. When tags overflow they scroll in one row and auto-scroll to the tail so the last tag stays fully visible; hovering reveals a thin overlay horizontal scrollbar inside the bottom edge that can be dragged without changing the component height, and clicking the tail area when every field is already selected shows a "no more filter conditions" hint. Set `overflow="wrap"` to wrap tags instead.
+
+`defaultActiveFields` lists the fields shown as tags by default (initial only; an empty array behaves as unset; nested names use dot paths like `'user.name'`). When it is not set, fields with initial values (`initialValues` / `syncToUrl` / `request`) are shown as tags and the rest are added via the tail area. Tags stay in sync with the form store when values change externally via `formRef.setFieldsValue` / `resetFields`, async `request`, or late `initialValues`.
+
+CompactFilter submits manually: adding, removing or editing tags does not trigger `onFinish` automatically (it does trigger `onValuesChange(changedValues, allValues)` with transform/dateFormatter applied, including a correction notification when a panel edit is cancelled and rolled back); click the search button on the right (or press Enter in the empty tail area) to submit; the clear button clears all conditions (including initial ones), cleans `syncToUrl` params, and immediately notifies `onReset` with empty values.
+
+```tsx file="<root>/demos/form/query-filter/compact-filter.tsx" title="CompactFilter — tag conditions" preview
+```
+
+Besides standalone use, CompactFilter can be generated from a schema with `BetaSchemaForm` via `layoutType="CompactFilter"`, or enabled in ProTable with `search={{ filterType: 'compact' }}` (`columns`, `request` and `params` stay unchanged; the filter sits flat in the toolbar).
+
+The following is a fully interactive ProTable example: use the tail area to add keyword, channel (multi-select), amount range and order-date conditions, click a tag to edit it or its × to remove it; the table only filters after you click the search button on the right, and the clear button clears all conditions and immediately re-queries with empty params.
+
+```tsx file="<root>/demos/form/query-filter/compact-filter-table.tsx" title="CompactFilter — interactive ProTable example" preview
+```
+
 ## API
 
 ### QueryFilter
@@ -239,3 +257,35 @@ LightFilter supports the following properties in addition to the API inherited f
 | footerRender  | Footer content. Set to `false` to remove default footer buttons                                     | `((onConfirm?: (e?: React.MouseEvent) => void, onClear?: (e?: React.MouseEvent) => void) => JSX.Element \| false) \| false` | -                            |
 | popoverProps  | Pass-through props to inner Popover (collapsed overlay), e.g. `classNames`                          | `Omit<PopoverProps, 'children' \| 'content' \| 'trigger' \| 'open' \| 'onOpenChange' \| 'placement'>`                       | -                            |
 | placement     | The position where the selection box pops up; passed to Popover, Popover default applies when unset | `TooltipPlacement`                                                                                                          | -                            |
+
+### CompactFilter
+
+CompactFilter supports the following properties in addition to the API inherited from ProForm. The remaining props are isomorphic to QueryFilter / LightFilter (`initialValues`, `onFinish`, `onValuesChange`, `formRef`, `submitter`, etc.), and the field helpers match LightFilter — 25 in total: `input`, `password`, `text`, `textArea`, `select`, `searchSelect`, `treeSelect`, `cascader`, `digit`, `digitRange`, `slider`, `date`, `dateTime`, `time`, `timeRange`, `dateRange`, `dateTimeRange`, `weekRange`, `monthRange`, `quarterRange`, `yearRange`, `timePickerRange`, `checkboxGroup`, `fieldSet`, `switch`, used as `<CompactFilter.select name label valueEnum />`.
+
+CompactFilter submits manually: adding, removing or editing tags does not trigger `onFinish`; click the search button on the right (or press Enter in the empty tail area) to submit; the clear button clears all conditions and immediately notifies `onReset` with empty values (re-querying immediately in ProTable). The search button is antd `Input.Search`'s default `enterButton` with its built-in search icon, not customized. `submitter={false}` or `submitter.render={false}` hides both the search and clear buttons (Enter still submits unless `isKeyPressSubmit={false}`), `submitButtonProps`/`resetButtonProps` set to `false` hide them individually (the clear button still clears all conditions when the search button is hidden), top-level `loading` (boolean or `{ delay }`) and `submitButtonProps.loading` are reflected on the search button, and a custom `submitter.render` still renders outside the box (its reset button restores initial conditions). With `readonly`, tags cannot be edited/removed and the tail area cannot be typed in. `autoFocusFirstInput` defaults to `false`; when enabled it focuses only the tail area, never hidden fields.
+
+| Parameters          | Description                                                                                                                                 | Type                                                                                                                        | Default              |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- | -------------------- |
+| defaultActiveFields | Field names shown as tags by default (initial only; empty array = unset; nested names use dot paths); when unset, fields with initial values are shown and the rest are added via the tail area | `string[]`                                                                                                                  | -                    |
+| overflow            | How tags overflow: `scroll` scrolls horizontally in one row, `wrap` wraps                                                                   | `'scroll' \| 'wrap'`                                                                                                       | `'scroll'`           |
+| placeholder         | Placeholder of the tail add area                                                                                                            | `string`                                                                                                                    | `'Click here to add filter conditions'` (locale) |
+| variant             | Input variant, passed through to antd Input; unset follows the antd Input default                                                           | `'outlined' \| 'filled' \| 'borderless' \| 'underlined'`                                                                    | -                    |
+| status              | Validation status, passed through to antd Input                                                                                             | `'error' \| 'warning'`                                                                                                       | -                    |
+| ignoreRules         | Whether to ignore rules (standalone default `false`; ProTable `filterType: 'compact'` defaults to `true`)                                   | `boolean`                                                                                                                   | `false`              |
+| searchText          | aria-label/title of the right search button, also the submit button text in a custom `submitter.render`                                     | `string`                                                                                                                    | `'Search'` (locale)  |
+| resetText           | aria-label/title of the clear button; with a custom `submitter.render` it is also the reset button text (reset restores initial conditions, unlike clear) | `string`                                                                                                                    | `'Clear'` (locale; reset button defaults to `'Reset'`) |
+| tagMaxWidth         | Max width of a single tag; longer text is truncated while the close icon stays                                                              | `number`                                                                                                                    | `320`                |
+| placement           | The position where the value panel pops up; passed to Popover                                                                               | `TooltipPlacement`                                                                                                          | `'bottomLeft'`       |
+| popoverProps        | Pass-through props to inner Popover, e.g. `classNames`                                                                                      | `Omit<PopoverProps, 'children' \| 'content' \| 'trigger' \| 'open' \| 'onOpenChange' \| 'placement'>`                       | -                    |
+| onClear             | Called when all conditions are cleared (including initial ones), before `onReset({})`; differs from submitter reset restoring initial conditions | `() => void`                                                                                                                                 | -                    |
+| tagRender           | Custom tag rendering; return `false` to use the default tag; `closable` is `false` when disabled/readonly                                   | `(props: { name: string; label: ReactNode; value: unknown; valueText: string; closable: boolean; onClose: () => void }) => ReactNode \| false` | -                    |
+| loading             | Loading state of the search button                                                                                                          | `boolean \| { delay?: number }`                                                                                            | -                    |
+
+#### CompactFilter notes
+
+- Async `request` options are not part of the static option list: single/multi-select fields without static `options`/`valueEnum` fall back to a generic control panel (pick with the original control, confirm/cancel); grouped `options` or custom `fieldProps.fieldNames` also fall back to the generic panel. Disabled options cannot be picked in single/multi panels; a field with `fieldProps.disabled` cannot be added and its existing tag cannot be edited/removed.
+- The field `secondary` prop is ignored in CompactFilter (all fields are added dynamically from the same list).
+- Typing in the tail area and pressing Enter puts the keyword into the first inactive text field (or overwrites the first text field when all are active); with no text field the keyword does not become a condition, but Enter/search still runs the query.
+- `defaultActiveFields` only decides the initial tags; an empty array behaves as unset. Nested-name fields use dot paths, e.g. `name={['user','name']}` matches `defaultActiveFields={['user.name']}`.
+- Children without `name` and `ProFormDependency` cannot be collected as filter fields (dev console warning); declare fields directly. Fields wrapped in `ProForm.Group` or Fragment are collected.
+- Password fields (`CompactFilter.password` or `valueType: 'password'`) show a masked tag text.

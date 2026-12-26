@@ -11,6 +11,16 @@ const deDE: ProLocale = {
       confirm: 'Bestätigen',
       itemUnit: 'Einträge',
     },
+    compactFilter: {
+      placeholder: 'Hier klicken, um Filterbedingungen hinzuzufügen',
+      add: 'Filter hinzufügen',
+      expandAll: 'Alle anzeigen',
+      noMore: 'Keine weiteren Filterbedingungen',
+      confirm: 'OK',
+      cancel: 'Abbrechen',
+      selectAll: 'Alle auswählen',
+      clear: 'Leeren',
+    },
   },
   field: {
     colorPicker: {

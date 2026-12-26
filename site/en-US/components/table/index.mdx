@@ -8,7 +8,7 @@ order: 0
 
 ProTable was created to solve the problem of having to write a lot of sample code for tables in a project, so a lot of common logic was encapsulated in it. These wrappers can be simply categorized as pre-defined behaviors and pre-defined logic.
 
-Built on ProForm, **ProTable** can switch query UI modes (for example full `QueryFilter` vs `light` filter) and also behave more like a plain form when using `type="form"`.
+Built on ProForm, **ProTable** can switch query UI modes (for example full `QueryFilter` vs `light` / `compact` filter) and also behave more like a plain form when using `type="form"`.
 
 ![layout](https://gw.alipayobjects.com/zos/antfincdn/Hw%26ryTueTW/bianzu%2525204.png)
 
@@ -140,9 +140,9 @@ ProTable puts a layer of wrapping on top of antd's Table, supports some presets,
 
 | Property         | Description                                                                                                                        | Type                                                                        | Default Value       |
 | ---------------- | ---------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- | ------------------- |
-| filterType       | Filter form type                                                                                                                   | `'query'` \| `'light'`                                                      | `'query'`           |
-| searchText       | Search button text                                                                                                                 | `string`                                                                    | Search              |
-| resetText        | reset button text                                                                                                                  | `string`                                                                    | Reset               |
+| filterType       | Filter form type; `compact` is the compact filter (conditions as tags in one input box, manual submit)                             | `'query'` \| `'light'` \| `'compact'`                                      | `'query'`           |
+| searchText       | Search button text; with `filterType: 'compact'` it is the aria-label/title of the right search button                                                                                                                 | `string`                                                                    | Search              |
+| resetText        | reset button text; with `filterType: 'compact'` it is the aria-label/title of the clear button (clears all conditions), and also the reset button text with a custom submitter                                                                                                                  | `string`                                                                    | Reset               |
 | labelWidth       | Label width                                                                                                                        | `number` \| `'auto'`                                                        | 80                  |
 | span             | Configure the number of columns in the query form, supports breakpoint config (xs/sm/md/lg/xl/xxl); responsive defaults when unset | `number` \| `SpanConfig`                                                    | Responsive defaults |
 | className        | Encapsulated search Form className                                                                                                 | `string`                                                                    | -                   |
@@ -152,6 +152,8 @@ ProTable puts a layer of wrapping on top of antd's Table, supports some presets,
 | onCollapse       | Collapse button event                                                                                                              | `(collapsed: boolean) => void;`                                             | -                   |
 | optionRender     | Custom action bar                                                                                                                  | `((searchConfig,formProps,dom) => ReactNode[])`\|`false`                    | -                   |
 | showHiddenNum    | Whether to show the number of hidden items after storing                                                                           | `boolean`                                                                   | `false`             |
+
+With `search.filterType: 'compact'`, `search` also accepts CompactFilter props: `defaultActiveFields`, `overflow` (`'scroll' | 'wrap'`), `placeholder`, `variant`, `status`, `tagMaxWidth`, `placement`, `popoverProps`, `tagRender`, `searchText`, `resetText`, `ignoreRules` (defaults to `true` for compact), `submitter`, etc. QueryFilter-only props (`labelWidth`, `defaultCollapsed`, `defaultColsNumber`, `defaultFormItemsNumber`, `span`, `split`, `searchGutter`, `showHiddenNum`, `submitterColSpanProps`, `containerStyle`, `collapsed`, `onCollapse`, `collapseRender`, `hiddenNum`, `layout`, `optionRender`, `form`) are ignored and not passed through; conversely compact-only props are ignored for `filterType: 'query' | 'light'`. The compact filter sits flat in the toolbar (`cardBordered.search` does not apply), submits manually, and its clear button clears all conditions and immediately re-queries with empty params. See [CompactFilter](/components/query-filter).
 
 `optionRender: false` only hides the action buttons. To query after an input or selection changes, call `formRef.current?.submit()` from `form.onValuesChange`; use ProTable's `debounceTime` to debounce requests.
 

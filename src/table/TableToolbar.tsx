@@ -14,7 +14,7 @@ export type TableToolbarProps<T extends object> = {
   tableColumn: (TableColumnType<T> & { index?: number })[];
   tooltip: ProTableProps<T, unknown, unknown>['tooltip'];
   toolbar: ProTableProps<T, unknown, unknown>['toolbar'];
-  isLightFilter: boolean;
+  isInlineFilter: boolean;
   searchNode: React.ReactNode;
   options: ProTableProps<T, unknown, unknown>['options'];
   optionsRender: ProTableProps<T, unknown, unknown>['optionsRender'];
@@ -35,7 +35,7 @@ export function TableToolbar<T extends object>(
     tableColumn,
     tooltip,
     toolbar,
-    isLightFilter,
+    isInlineFilter,
     searchNode,
     options,
     optionsRender,
@@ -62,7 +62,7 @@ export function TableToolbar<T extends object>(
           ...newValues,
         });
       }}
-      searchNode={isLightFilter ? searchNode : null}
+      searchNode={isInlineFilter ? searchNode : null}
       options={options}
       optionsRender={optionsRender}
       actionRef={actionRef}

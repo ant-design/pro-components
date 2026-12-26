@@ -11,6 +11,16 @@ const arEG: ProLocale = {
       confirm: 'تأكيد',
       itemUnit: 'عناصر',
     },
+    compactFilter: {
+      placeholder: 'انقر هنا لإضافة شروط التصفية',
+      add: 'إضافة تصفية',
+      expandAll: 'عرض الكل',
+      noMore: 'لا توجد شروط تصفية أخرى',
+      confirm: 'تأكيد',
+      cancel: 'إلغاء',
+      selectAll: 'تحديد الكل',
+      clear: 'مسح',
+    },
   },
   field: {
     colorPicker: {

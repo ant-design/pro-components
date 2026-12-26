@@ -11,6 +11,16 @@ const zhTW: ProLocale = {
       confirm: '確認',
       itemUnit: '項',
     },
+    compactFilter: {
+      placeholder: '點擊此處新增篩選條件',
+      add: '新增篩選',
+      expandAll: '查看全部',
+      noMore: '沒有更多篩選條件了',
+      confirm: '確定',
+      cancel: '取消',
+      selectAll: '全選',
+      clear: '清除',
+    },
   },
   field: {
     colorPicker: {

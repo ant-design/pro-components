@@ -11,6 +11,16 @@ const svSE: ProLocale = {
       confirm: 'Bekräfta',
       itemUnit: 'objekt',
     },
+    compactFilter: {
+      placeholder: 'Klicka här för att lägga till filtervillkor',
+      add: 'Lägg till filter',
+      expandAll: 'Visa alla',
+      noMore: 'Inga fler filtervillkor',
+      confirm: 'OK',
+      cancel: 'Avbryt',
+      selectAll: 'Välj alla',
+      clear: 'Rensa',
+    },
   },
   field: {
     colorPicker: {

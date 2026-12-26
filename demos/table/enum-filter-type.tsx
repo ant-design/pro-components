@@ -10,16 +10,21 @@ const tasks: Task[] = [
 ];
 
 export default () => {
-  const [filterType, setFilterType] = useState<'query' | 'light'>('query');
+  const [filterType, setFilterType] = useState<'query' | 'light' | 'compact'>(
+    'query',
+  );
 
   return (
     <>
       <Segmented
         value={filterType}
-        onChange={(value) => setFilterType(value as 'query' | 'light')}
+        onChange={(value) =>
+          setFilterType(value as 'query' | 'light' | 'compact')
+        }
         options={[
           { label: '查询表单', value: 'query' },
           { label: '轻量筛选', value: 'light' },
+          { label: '紧凑筛选', value: 'compact' },
         ]}
         style={{ marginBottom: 16 }}
       />

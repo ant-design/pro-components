@@ -16,6 +16,16 @@ const zhCN = {
       confirm: '确认',
       itemUnit: '项',
     },
+    compactFilter: {
+      placeholder: '点击此处添加筛选条件',
+      add: '添加筛选',
+      expandAll: '查看全部',
+      noMore: '没有更多筛选条件了',
+      confirm: '确定',
+      cancel: '取消',
+      selectAll: '全选',
+      clear: '清除',
+    },
   },
   field: {
     colorPicker: {

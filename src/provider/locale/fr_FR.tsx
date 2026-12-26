@@ -11,6 +11,16 @@ const frFR: ProLocale = {
       confirm: 'Confirmer',
       itemUnit: 'Items',
     },
+    compactFilter: {
+      placeholder: 'Cliquez ici pour ajouter des conditions de filtre',
+      add: 'Ajouter un filtre',
+      expandAll: 'Tout afficher',
+      noMore: 'Aucune autre condition de filtre',
+      confirm: 'OK',
+      cancel: 'Annuler',
+      selectAll: 'Tout sélectionner',
+      clear: 'Effacer',
+    },
   },
   field: {
     colorPicker: {

@@ -11,7 +11,11 @@ export type ProFormInstanceType<T> = {
    * @example  getFieldsFormatValue() ->返回所有数据
    * @example  getFieldsFormatValue(true) ->返回所有数据，即使没有被 form 托管的
    */
-  getFieldsFormatValue?: (nameList?: true, omitNil?: boolean) => T;
+  getFieldsFormatValue?: (
+    nameList?: true,
+    omitNil?: boolean,
+    transformNil?: boolean,
+  ) => T;
   /**
    * 获取被 ProForm 格式化后的单个数据
    * @param nameList (string|number)[]
@@ -29,7 +33,11 @@ export type ProFormInstanceType<T> = {
    *
    * @example {a:{b:value}}->getFieldFormatValueObject(['a','b'])->{a:{b:value}}
    */
-  getFieldFormatValueObject?: (nameList?: NamePath) => T;
+  getFieldFormatValueObject?: (
+    nameList?: NamePath,
+    omitNil?: boolean,
+    transformNil?: boolean,
+  ) => T;
   /**
    *验字段后返回格式化之后的所有数据
    * @param nameList (string|number)[]
