@@ -1,12 +1,11 @@
 ﻿import React, { useContext, useMemo } from 'react';
 import { ProField } from '../../../field';
 import type { FieldLevelRenderer } from '../../../field/ValueTypeToComponent';
-import type { ProSchema } from '../../../utils';
+import type { ProFieldValueTypeInput, ProSchema } from '../../../utils';
 import { runFunction, useRefFunction } from '../../../utils';
-import type { ProFieldValueTypeInput } from '../../../utils';
 import { EditOrReadOnlyContext } from '../../BaseForm/EditOrReadOnlyContext';
 import type { ProFormFieldItemProps } from '../../typing';
-import { createProFormField } from '../FormItem/createProFormField';
+import { createFieldShell } from '../FormItem/createProFormField';
 
 export type ProFormFieldProps<
   T = Record<string, unknown>,
@@ -152,10 +151,19 @@ const BaseProFormField = React.forwardRef<
 });
 BaseProFormField.displayName = 'ProFormComponent';
 
-const ProFormField = createProFormField<ProFormFieldProps>?.(
-  BaseProFormField as React.ComponentType<ProFormFieldProps>,
-) as <FiledProps, DataType = Record<string, unknown>>(
-  props: ProFormFieldProps<DataType, FiledProps>,
-) => React.ReactElement;
+// SchemaForm supplies resolved values, while table cells already have a
+// synchronous subscription available. Standalone fields load it on demand.
+export function createFieldWithDependency(
+  branch?: Parameters<typeof createFieldShell>[2],
+) {
+  return createFieldShell<ProFormFieldProps>(
+    BaseProFormField as React.ComponentType<ProFormFieldProps>,
+    undefined,
+    branch,
+  ) as <FiledProps, DataType = Record<string, unknown>>(
+    props: ProFormFieldProps<DataType, FiledProps>,
+  ) => React.ReactElement;
+}
 
+const ProFormField = createFieldWithDependency();
 export default ProFormField;

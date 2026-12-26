@@ -3,8 +3,10 @@ import React from 'react';
 import { omitUndefined } from '../../../../utils';
 import ProFormDependency from '../../Dependency';
 import type { ProFormFieldProps } from '../../Field';
-import ProFormField from '../../Field';
+import ProFormField, { createFieldWithDependency } from '../../Field';
 import type { ProSchemaRenderValueTypeFunction } from '../typing';
+
+const ResolvedField = createFieldWithDependency(null);
 
 export const field: ProSchemaRenderValueTypeFunction = (
   item,
@@ -109,7 +111,7 @@ export const field: ProSchemaRenderValueTypeFunction = (
     }
 
     return (
-      <ProFormField
+      <ResolvedField
         {...formFieldProps}
         dependenciesValues={dependenciesValues}
         key={[item.key, item.index || 0].join('-')}

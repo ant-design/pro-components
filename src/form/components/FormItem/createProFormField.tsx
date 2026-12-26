@@ -4,58 +4,51 @@ import type {
   ProFormFieldItemProps,
   ProFormItemCreateConfig,
 } from '../../typing';
+import type { ProFormFieldDependencyBranchProps } from './proFormFieldDependencyBranch';
 import {
   type ProFormFieldShellFunctionProps,
   useProFormFieldShell,
 } from './useProFormFieldShell';
 
-import type { ProFormFieldDependencyBranchProps } from './proFormFieldDependencyBranch';
-
 export const TYPE = Symbol('ProFormComponent');
 
-type DependencyModule = typeof import('./proFormFieldDependencyBranch');
-let loadedDependency: DependencyModule | undefined;
+type Branch = React.ComponentType<ProFormFieldDependencyBranchProps>;
+let lazyBranch: React.LazyExoticComponent<Branch> | undefined;
 
-// Only dependent fields subscribe to the load. Keep a successful module for
-// synchronous remounts and let a later mount retry a failed chunk in isolation.
-function DependencyBranch(props: ProFormFieldDependencyBranchProps) {
-  const [branch, setBranch] = React.useState(loadedDependency);
-  React.useEffect(() => {
-    if (branch) return;
-    let active = true;
-    import('./proFormFieldDependencyBranch').then(
-      (module) => {
-        loadedDependency = module;
-        if (active) setBranch(module);
-      },
-      (error) => {
-        if (active)
+function LazyDependency(props: ProFormFieldDependencyBranchProps) {
+  // Stream dependent fields on the server. If a chunk fails, keep the field
+  // and its validation mounted, and allow a later mount to retry the import.
+  const [Dependency] = React.useState(() => {
+    lazyBranch ??= React.lazy<Branch>(() =>
+      import('./proFormFieldDependencyBranch').then(
+        (module) => ({ default: module.ProFormFieldDependencyBranch }),
+        (error) => {
+          lazyBranch = undefined;
           console.error('Failed to load ProForm field dependencies', error);
-      },
+          return {
+            default: ({ children }: ProFormFieldDependencyBranchProps) =>
+              children,
+          };
+        },
+      ),
     );
-    return () => {
-      active = false;
-    };
-  }, [branch]);
-
-  if (!branch) return null;
-  return <branch.ProFormFieldDependencyBranch {...props} />;
+    return lazyBranch;
+  });
+  return (
+    <React.Suspense fallback={null}>
+      <Dependency {...props} />
+    </React.Suspense>
+  );
 }
 
 type ProFormComponent<P, Extends> = React.ForwardRefExoticComponent<
   React.PropsWithoutRef<P & Extends> & React.RefAttributes<unknown>
 >;
 
-/**
- * 将内部 Field 包成带 Form.Item、栅格、依赖与 light 协议的 Pro 表单项。
- *
- * @see useProFormFieldShell 壳层合并逻辑
- */
-export function createProFormField<
-  P extends ProFormFieldItemProps<object> = ProFormFieldItemProps,
->(
+export function createFieldShell<P extends ProFormFieldItemProps<object>>(
   Field: React.ComponentType<P> | React.ForwardRefExoticComponent<P>,
-  config?: ProFormItemCreateConfig,
+  config: ProFormItemCreateConfig | undefined,
+  DependencyBranch: Branch | null = LazyDependency,
 ): ProFormComponent<P, ExtendsProps & ProFormFieldShellFunctionProps> {
   Field.displayName = 'ProFormComponent';
 
@@ -77,7 +70,6 @@ export function createProFormField<
       ExtendsProps &
       ProFormFieldShellFunctionProps & {
         originDependencies?: string[];
-        dependenciesValues?: Record<string, unknown>;
       }
   >((props, forwardedRef) => {
     const { dependencies, originDependencies } = props;
@@ -89,9 +81,7 @@ export function createProFormField<
       />
     );
 
-    // SchemaForm already subscribes to dependencies and supplies their values.
-    // Standalone fields only load the subscription when they actually need it.
-    if (!dependencies || props.dependenciesValues !== undefined) return field;
+    if (!dependencies || !DependencyBranch) return field;
 
     return (
       <DependencyBranch
@@ -105,4 +95,18 @@ export function createProFormField<
   DependencyWrapper.displayName = 'ProFormComponent';
 
   return DependencyWrapper;
+}
+
+/**
+ * 将内部 Field 包成带 Form.Item、栅格、依赖与 light 协议的 Pro 表单项。
+ *
+ * @see useProFormFieldShell 壳层合并逻辑
+ */
+export function createProFormField<
+  P extends ProFormFieldItemProps<object> = ProFormFieldItemProps,
+>(
+  Field: React.ComponentType<P> | React.ForwardRefExoticComponent<P>,
+  config?: ProFormItemCreateConfig,
+): ProFormComponent<P, ExtendsProps & ProFormFieldShellFunctionProps> {
+  return createFieldShell(Field, config);
 }

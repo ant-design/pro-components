@@ -31,7 +31,9 @@ it('isolates a failed dependency chunk and retries on remount', async () => {
     );
     const source = container.querySelector('#source');
     expect(source).toBeTruthy();
-    expect(container.querySelector('#target')).toBeNull();
+    await waitFor(() =>
+      expect(container.querySelector('#target')).toBeTruthy(),
+    );
     vi.doUnmock(
       '../../src/form/components/FormItem/proFormFieldDependencyBranch',
     );
@@ -40,6 +42,11 @@ it('isolates a failed dependency chunk and retries on remount', async () => {
       expect(container.querySelector('#target')).toBeTruthy(),
     );
     expect(container.querySelector('#source')).toBe(source);
+    expect(
+      error.mock.calls.filter(
+        ([message]) => message === 'Failed to load ProForm field dependencies',
+      ),
+    ).toHaveLength(1);
   } finally {
     vi.doUnmock(
       '../../src/form/components/FormItem/proFormFieldDependencyBranch',
