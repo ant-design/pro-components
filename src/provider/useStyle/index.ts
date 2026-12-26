@@ -14,6 +14,7 @@ import {
 import { ProConfigContext as ProProvider } from '../context';
 import type { ProAliasToken } from '../typing/aliasToken';
 import { mergeComponentTokens } from '../utils/merge';
+import { useAntdCssVar } from './useAntdCssVar';
 export type { ProAliasToken } from '../typing/aliasToken';
 
 // Style tags can be shared by separate cssinjs caches in the same container.
@@ -36,6 +37,11 @@ export { setAlpha } from '../utils/setAlpha';
  * @returns hexColor {string}
  */
 export const lighten = (baseColor: string, brightness: number) => {
+  if (baseColor.includes('var(')) {
+    const percentage =
+      Math.round(Math.min(100, Math.max(0, brightness)) * 1e6) / 1e6;
+    return `color-mix(in srgb, ${baseColor}, white ${percentage}%)`;
+  }
   const instance = new TinyColor(baseColor);
   return instance.lighten(brightness).toHexString();
 };
@@ -130,9 +136,14 @@ export function useStyle(
   componentName: string,
   styleFn: (token: ProAliasToken) => CSSInterpolation,
 ): UseStyleResult {
-  const { token: contextToken, hashed } = useContext(ProProvider);
+  const {
+    token: contextToken,
+    styleToken: contextStyleToken,
+    hashed,
+  } = useContext(ProProvider);
 
-  const { token: antdToken, hashId, theme } = antdTheme.useToken();
+  const tokenContext = antdTheme.useToken();
+  const { hashId, theme } = tokenContext;
 
   const {
     getPrefixCls,
@@ -145,9 +156,15 @@ export function useStyle(
   const zeroRuntime = useMemo(() => !!antdThemeConfig?.zeroRuntime, []);
 
   const componentTokens = antdThemeConfig?.components;
+  const cssVarStyle = useAntdCssVar(tokenContext);
+  // Standalone Pro roots need the same variable scope as antd components.
+  const rootClassName = [hashed && hashId, cssVarStyle.scope]
+    .filter(Boolean)
+    .join(' ');
   const token = useMemo(() => {
     const resolvedToken = {
-      ...(contextToken.layout ? contextToken : antdToken),
+      ...(contextStyleToken ??
+        (contextToken.layout ? contextToken : cssVarStyle.token)),
     } as ProAliasToken;
     return {
       ...resolvedToken,
@@ -159,14 +176,28 @@ export function useStyle(
       antCls: `.${getPrefixCls()}`,
       iconCls: `.${iconPrefixCls}`,
     };
-  }, [contextToken, antdToken, componentTokens, getPrefixCls, iconPrefixCls]);
+  }, [
+    contextToken,
+    contextStyleToken,
+    cssVarStyle.token,
+    componentTokens,
+    getPrefixCls,
+    iconPrefixCls,
+  ]);
+  const finalToken = useMemo(
+    () => ({
+      ...token,
+      calc: cssVarStyle.calc,
+    }),
+    [token, cssVarStyle.calc],
+  );
 
   // Register styles (side effect only in v2)
   // Keep path sensitive to both antd theme and Pro token updates.
   const proTokenKey = useMemo(() => {
     if (zeroRuntime) return '';
-    return getProTokenKey(token as ProAliasToken);
-  }, [token, zeroRuntime]);
+    return getProTokenKey(finalToken as ProAliasToken);
+  }, [finalToken, zeroRuntime]);
 
   // 让 style path 对 "dark -> light 切回旧 key" 保持单调递增，
   // 避免回到历史 key 时触发 antd cssinjs 的样式顺序错乱。
@@ -186,7 +217,7 @@ export function useStyle(
   if (zeroRuntime) {
     return {
       wrapSSR: (node: React.ReactElement) => node,
-      hashId: hashed ? hashId : '',
+      hashId: rootClassName,
     };
   }
 
@@ -194,15 +225,15 @@ export function useStyle(
   // eslint-disable-next-line react-hooks/rules-of-hooks
   useStyleRegister(
     {
-      theme: theme,
-      token,
+      theme,
+      token: finalToken,
       path: stylePath.map(String),
       nonce: csp?.nonce,
       layer: {
         name: 'antd-pro',
       },
     },
-    () => styleFn(token as ProAliasToken),
+    () => styleFn(finalToken as ProAliasToken),
   );
 
   // cssinjs drops unused cache entries, but normally leaves their DOM styles
@@ -243,6 +274,6 @@ export function useStyle(
      * 下个大版本会从返回值中移除。新代码直接 `return <div className={hashId}>...</div>` 即可。
      */
     wrapSSR: (node: React.ReactElement) => node,
-    hashId: hashed ? hashId : '',
+    hashId: rootClassName,
   };
 }

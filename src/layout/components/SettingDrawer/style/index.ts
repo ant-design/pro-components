@@ -79,9 +79,9 @@ const genSettingDrawerStyle: GenerateStyle<SettingDrawerToken> = (token) => {
             '&::after': { backgroundColor: 'rgba(0, 0, 0, 0.85)' },
           },
           '&-light': {
-            backgroundColor: '#fff',
-            '&::before': { backgroundColor: '#fff' },
-            '&::after': { backgroundColor: '#fff' },
+            backgroundColor: token.colorWhite,
+            '&::before': { backgroundColor: token.colorWhite },
+            '&::after': { backgroundColor: token.colorWhite },
           },
 
           '&-dark,&-side': {
@@ -124,7 +124,7 @@ const genSettingDrawerStyle: GenerateStyle<SettingDrawerToken> = (token) => {
           height: '20px',
           marginBlockStart: 8,
           marginInlineEnd: 8,
-          color: '#fff',
+          color: token.colorTextLightSolid,
           fontWeight: 'bold',
           textAlign: 'center',
           borderRadius: '2px',
@@ -142,7 +142,7 @@ const genSettingDrawerStyle: GenerateStyle<SettingDrawerToken> = (token) => {
 };
 
 export function useStyle(prefixCls: string) {
-  return useAntdStyle('ProLayoutSettingDrawer', (token) => {
+  return useAntdStyle(`ProLayoutSettingDrawer-${prefixCls}`, (token) => {
     const settingDrawerToken: SettingDrawerToken = {
       ...token,
       componentCls: `.${prefixCls}`,

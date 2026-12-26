@@ -19,11 +19,22 @@ describe('navTheme realDark (#9168)', () => {
       );
     const view = render(layout('light'));
     expect(styles()).toHaveLength(1);
-    const light = styles()[0].textContent;
+    const background = () => {
+      const element = view.container.querySelector('.ant-pro-layout-bg-list')!;
+      return getComputedStyle(element).getPropertyValue(
+        '--ant-color-bg-container',
+      );
+    };
+    const light = background();
+    expect(light).toBeTruthy();
     for (const theme of ['realDark', 'light', 'realDark', 'light'] as const) {
       await act(async () => view.rerender(layout(theme)));
       expect(styles()).toHaveLength(1);
-      expect(styles()[0].textContent === light).toBe(theme === 'light');
+      expect(styles()[0].textContent).toContain(
+        'var(--ant-color-bg-container)',
+      );
+      expect(background()).toBeTruthy();
+      expect(background() === light).toBe(theme === 'light');
     }
   });
 

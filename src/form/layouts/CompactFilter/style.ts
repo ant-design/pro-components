@@ -1,5 +1,6 @@
 import type { GenerateStyle, ProAliasToken } from '../../../provider';
 import { useStyle as useAntdStyle } from '../../../provider';
+import { addUnit } from '../../../provider/useStyle/calc';
 
 export interface CompactFilterToken extends ProAliasToken {
   componentCls: string;
@@ -235,7 +236,7 @@ const genCompactFilterStyle: GenerateStyle<CompactFilterToken> = (token) => {
         height: 22,
         paddingInlineStart: token.paddingXS,
         paddingInlineEnd: 2,
-        border: `${token.lineWidth}px ${token.lineType} ${token.colorPrimaryBorder}`,
+        border: `${addUnit(token.lineWidth, token.calc)} ${token.lineType} ${token.colorPrimaryBorder}`,
         borderRadius: token.borderRadiusSM,
         backgroundColor: token.colorPrimaryBg,
         color: token.colorText,
@@ -299,8 +300,12 @@ const genCompactFilterStyle: GenerateStyle<CompactFilterToken> = (token) => {
         maxWidth: 360,
         maxHeight: 320,
         overflowY: 'auto',
-        marginInline: `-${token.paddingSM}px`,
-        marginBlock: `-${token.paddingXS}px`,
+        marginInline: token.calc
+          ? token.calc(token.paddingSM).mul(-1).equal()
+          : -token.paddingSM,
+        marginBlock: token.calc
+          ? token.calc(token.paddingXS).mul(-1).equal()
+          : -token.paddingXS,
         paddingBlock: token.paddingXXS,
       },
       '&-menu-item': {
@@ -360,7 +365,7 @@ const genCompactFilterStyle: GenerateStyle<CompactFilterToken> = (token) => {
         gap: token.marginXS,
         marginTop: token.marginSM,
         paddingTop: token.paddingXS,
-        borderTop: `${token.lineWidth}px ${token.lineType} ${token.colorSplit}`,
+        borderTop: `${addUnit(token.lineWidth, token.calc)} ${token.lineType} ${token.colorSplit}`,
       },
       '&-editor': {
         minWidth: 240,

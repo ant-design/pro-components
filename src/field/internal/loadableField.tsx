@@ -18,7 +18,20 @@ export function loadableField<Module, T extends React.ElementType>(
     if (failure) return Promise.reject(failure);
     pending ??= loader()
       .then((module) => {
-        Component = select(module);
+        // Node exposes transpiled CommonJS exports under the namespace's
+        // default property. Unwrap before selecting default or named fields.
+        const inner =
+          module && typeof module === 'object' && 'default' in module
+            ? module.default
+            : undefined;
+        const exports =
+          inner &&
+          typeof inner === 'object' &&
+          '__esModule' in inner &&
+          inner.__esModule === true
+            ? (inner as Module)
+            : module;
+        Component = select(exports);
       })
       .catch((error) => {
         failure = error;
