@@ -16,30 +16,6 @@ function extendsObject<T extends object>(
   } as T;
 }
 
-export function getPaginationParam(
-  mergedPagination: TablePaginationConfig,
-  pagination?: TablePaginationConfig | boolean,
-) {
-  const param: Pick<TablePaginationConfig, 'current' | 'pageSize'> &
-    Record<string, unknown> = {
-    current: mergedPagination.current,
-    pageSize: mergedPagination.pageSize,
-  };
-
-  const paginationObj =
-    pagination && typeof pagination === 'object' ? pagination : {};
-
-  Object.keys(paginationObj).forEach((pageProp) => {
-    const value = mergedPagination[pageProp as keyof typeof paginationObj];
-
-    if (typeof value !== 'function') {
-      param[pageProp] = value;
-    }
-  });
-
-  return param;
-}
-
 function usePagination(
   total: number,
   onChange: (current: number, pageSize: number) => void,

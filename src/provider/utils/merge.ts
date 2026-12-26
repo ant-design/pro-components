@@ -55,9 +55,3 @@ export const mergeComponentTokens = (
   });
   return result;
 };
-
-/**
- * @deprecated 名字误导（会被误以为是 lodash.merge 的递归深合并）。
- * 请改用语义更明确的 `shallowMergeOneLevel`。本别名仅为兼容老调用点，下个大版本移除。
- */
-export const merge = shallowMergeOneLevel;
