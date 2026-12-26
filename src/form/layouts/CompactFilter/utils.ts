@@ -299,9 +299,10 @@ export const formatValue = (
   if (isEmptyValue(value)) return '';
   if (isPasswordField(element)) return '••••••';
   if (Array.isArray(value)) {
-    const parts = value
-      .map((item) => formatSingleValue(element, item, texts, valueType))
-      .filter(Boolean);
+    const rawParts = value.map((item) =>
+      formatSingleValue(element, item, texts, valueType),
+    );
+    const parts = rawParts.filter(Boolean);
     const isRange =
       kind === 'range' ||
       (value.length === 2 &&
@@ -309,6 +310,22 @@ export const formatValue = (
           String(valueType || element.props.valueType || '').includes(
             'Range',
           )));
+    if (isRange && value.length === 2) {
+      // 单边范围保留方向语义：只有首值是 >=，只有尾值是 <=，
+      // 否则两种情况标签都是裸值、无法区分。
+      // 哪侧为空看原始端点，不能看格式化文案：端点有值但文案为空
+      // （如 valueEnum 把 0 的 text 设为 ''）时仍是双边范围，
+      // 按文案判断会误报单边方向。
+      const startEmpty = isEmptyValue(value[0]);
+      const endEmpty = isEmptyValue(value[1]);
+      if (startEmpty !== endEmpty) {
+        return startEmpty ? `≤ ${rawParts[1]}` : `≥ ${rawParts[0]}`;
+      }
+      if (!startEmpty && !endEmpty) {
+        // 双边保留位置拼接，某一侧文案为空也不塌缩成单边
+        return rawParts.join(' - ');
+      }
+    }
     return parts.join(isRange ? ' - ' : ' | ');
   }
   return formatSingleValue(element, value, texts, valueType);

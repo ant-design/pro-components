@@ -192,6 +192,41 @@ The following is a fully interactive ProTable example: use the tail area to add 
 ```tsx file="<root>/demos/form/query-filter/compact-filter-table.tsx" title="CompactFilter — interactive ProTable example" preview
 ```
 
+#### String ranges (order numbers, registration numbers, …)
+
+pro-components has no built-in string-range valueType: `digitRange` is two `InputNumber`s, so alphanumeric identifiers such as order numbers or registration numbers cannot be typed into it. Register a custom `textRange` through `ProConfigProvider`'s `valueTypeMap` instead (two `Input`s separated by `~`, value `[string, string]`, an empty side is `undefined` — start-only means `>=` start (tag `≥ A100`), end-only means `<=` end (tag `≤ A200`), compared lexicographically on the backend — and reversed ends are swapped lexicographically when focus leaves the editor, not while moving between the two inputs). CompactFilter infers the editor shape from the valueType name — a name containing `Range` gets the range panel and an `A100 - A200` tag — so `valueType: 'textRange'` works in `BetaSchemaForm` (`layoutType="CompactFilter"`) and ProTable (`search={{ filterType: 'compact' }}`) with no CompactFilter changes. QueryFilter works the same way (it renders the editor directly, with no label formatting step); LightFilter needs an extra label formatter and does not work unconditionally — see below.
+
+```tsx file="<root>/demos/form/query-filter/compact-filter-text-range.tsx" title="CompactFilter — custom textRange string range" preview
+```
+
+In LightFilter the label is produced by `LightWrapper`'s `labelFormatter`: without a formatter, a valueType ending in `Range` (other than `digitRange`) is formatted as a date range by default, so string endpoints render as `Invalid Date` and a single-sided value gets an empty label. When using a field component directly inside `LightFilter`, supply the formatting through `fieldConfig.lightFilterLabelFormatter` (signature `(value: unknown) => string`, where `value` is the `[start, end]` array) to keep the string endpoints and the single-sided direction:
+
+```tsx
+<LightFilter>
+  <ProFormField
+    name="orderNo"
+    label="Order No."
+    // a custom valueType is not part of the built-in union, hence the cast
+    valueType={'textRange' as never}
+    proFieldProps={{ light: true }}
+    fieldConfig={{
+      lightFilterLabelFormatter: (value) => {
+        const [start, end] = (value ?? []) as [
+          string | undefined,
+          string | undefined,
+        ];
+        if (start && end) return `${start} - ${end}`;
+        if (start) return `≥ ${start}`;
+        if (end) return `≤ ${end}`;
+        return '';
+      },
+    }}
+  />
+</LightFilter>
+```
+
+Note: `columns` in `BetaSchemaForm` / ProTable do not forward `fieldConfig` today, so light search columns cannot add the formatter this way; prefer CompactFilter (whose tags carry the single-sided direction) or QueryFilter there.
+
 ## API
 
 ### QueryFilter

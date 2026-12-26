@@ -183,6 +183,41 @@ CompactFilter 为手动提交：增删或编辑标签不会自动触发 `onFinis
 ```tsx file="<root>/demos/form/query-filter/compact-filter-table.tsx" title="紧凑筛选 — ProTable 交互例子" preview
 ```
 
+#### 字符串范围（订单号 / 注册号等）
+
+pro-components 没有内置的字符串范围 valueType：`digitRange` 是两个 `InputNumber`，订单号、注册号等带字母前缀的编号输不进去。可以通过 `ProConfigProvider` 的 `valueTypeMap` 注册一个自定义 `textRange`（两个 `Input` + `~` 分隔，值格式 `[string, string]`，单边为空时该侧为 `undefined`（只有首值表示 `>=` 首值、标签「≥ A100」，只有尾值表示 `<=` 尾值、标签「≤ A200」，后端按字典序比较即可），两端顺序颠倒时离开编辑器失焦按字典序自动交换，焦点在两个 `Input` 之间切换时不交换）。CompactFilter 按 valueType 名推断编辑形态，名字带 `Range` 即进范围面板、标签显示为「A100 - A200」，在 `BetaSchemaForm`（`layoutType="CompactFilter"`）与 ProTable（`search={{ filterType: 'compact' }}`）中写 `valueType: 'textRange'` 即可，无需改 CompactFilter 代码。QueryFilter 同样可用（直接渲染编辑器，没有标签格式化这一步）；LightFilter 则需额外提供标签格式化，不能无条件照搬，见下方示例。
+
+```tsx file="<root>/demos/form/query-filter/compact-filter-text-range.tsx" title="紧凑筛选 — 自定义 textRange 字符串范围" preview
+```
+
+LightFilter 的标签由 `LightWrapper` 的 `labelFormatter` 决定：没有 formatter 时，以 `Range` 结尾的 valueType（`digitRange` 除外）默认按日期范围格式化，字符串端点会显示为 `Invalid Date`、单边值的标签为空。在 `LightFilter` 中直接使用字段组件时，通过 `fieldConfig.lightFilterLabelFormatter`（签名 `(value: unknown) => string`，`value` 为 `[start, end]` 数组）提供格式化，即可保留字符串端点与单边方向：
+
+```tsx
+<LightFilter>
+  <ProFormField
+    name="orderNo"
+    label="订单号"
+    // 自定义 valueType 不在内置联合类型中，需要断言
+    valueType={'textRange' as never}
+    proFieldProps={{ light: true }}
+    fieldConfig={{
+      lightFilterLabelFormatter: (value) => {
+        const [start, end] = (value ?? []) as [
+          string | undefined,
+          string | undefined,
+        ];
+        if (start && end) return `${start} - ${end}`;
+        if (start) return `≥ ${start}`;
+        if (end) return `≤ ${end}`;
+        return '';
+      },
+    }}
+  />
+</LightFilter>
+```
+
+注意：`BetaSchemaForm` / ProTable 的 `columns` 目前不透传 `fieldConfig`，所以 light 搜索列无法用上面的方式补 formatter；这类场景请优先用 CompactFilter（标签自带单边方向）或 QueryFilter。
+
 ## API
 
 ### QueryFilter
