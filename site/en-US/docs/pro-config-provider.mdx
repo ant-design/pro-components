@@ -115,6 +115,27 @@ export default () => (
 
 The third type parameter of ProTable adds the custom value type `badgeText` to the column definitions.
 
+## Load one locale on demand
+
+The default entry automatically selects the complete ProComponents messages for `zh-CN`, `zh-TW`, `en-US`, `en-GB`, `it-IT`, `ko-KR` and `ru-RU` from the surrounding antd locale. It does not bundle the other complete locales.
+
+For another language, import that single intl instance from the locale entry and pass it through `intl`. The named import is tree shaken, so the remaining locales stay out of the application bundle:
+
+```tsx | pure
+import { ProConfigProvider } from '@ant-design/pro-components';
+import { frFRIntl } from '@ant-design/pro-components/locale';
+import { ConfigProvider } from 'antd';
+import frFR from 'antd/locale/fr_FR';
+
+export default () => (
+  <ConfigProvider locale={frFR}>
+    <ProConfigProvider intl={frFRIntl}>{/* application */}</ProConfigProvider>
+  </ConfigProvider>
+);
+```
+
+Without an explicit `intl`, field placeholders, switch text and money symbols still follow the antd locale through the small field message snapshot. Other ProComponents messages fall back to Chinese until the matching intl instance is passed in.
+
 ## API
 
 | Property         | Description                                                                         | Type                                      | Default                                          |
@@ -125,7 +146,7 @@ The third type parameter of ProTable adds the custom value type `badgeText` to t
 | `dark`           | Enables or disables the dark algorithm on top of the current antd theme             | `boolean`                                 | inherited                                        |
 | `hashed`         | Controls hashed class names for ProComponents styles                                | `boolean`                                 | `true` in production                             |
 | `prefixCls`      | CSS class prefix for ProComponents                                                  | `string`                                  | derived from antd `prefixCls`                    |
-| `intl`           | Explicit ProComponents messages; normally inferred from the surrounding antd locale | `IntlType`                                | inferred from antd locale, then Chinese fallback |
+| `intl`           | Explicit ProComponents messages; the common locales listed above are inferred from the surrounding antd locale | `IntlType`                                | inferred from antd locale, then Chinese fallback |
 | `autoClearCache` | Uses an isolated SWR cache and clears it when the provider unmounts                 | `boolean`                                 | `false`                                          |
 | `needDeps`       | Internal dependency marker used to avoid redundant providers                        | `boolean`                                 | `false`                                          |
 

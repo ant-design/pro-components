@@ -1,7 +1,8 @@
 import type { ThemeConfig } from 'antd';
 import { theme as antdTheme } from 'antd';
-import type { IntlType } from '../intl';
-import { findIntlKeyByAntdLocaleKey, intlMap, zhCNIntl } from '../intl';
+import { defaultIntl } from '../defaultIntl';
+import type { IntlType } from '../intlCore';
+import { getRuntimeIntl } from '../intlRuntime';
 
 type WithoutUndefined<T> = Partial<{
   [P in keyof T]: Exclude<T[P], undefined>;
@@ -45,8 +46,7 @@ export function resolveIntl(
 ): IntlType {
   if (propsIntl) return propsIntl;
   if (parentIntl && parentIntl.locale !== 'default') return parentIntl;
-  const key = antdLocaleName && findIntlKeyByAntdLocaleKey(antdLocaleName);
-  return (key && intlMap[key as keyof typeof intlMap]) || zhCNIntl;
+  return getRuntimeIntl(antdLocaleName) || defaultIntl;
 }
 
 export function resolveThemeAlgorithm(
