@@ -104,6 +104,7 @@ export function useRowSpan<T extends object, U, V>(
    */
   const hasLocalOrderFromColumns = useMemo(
     () =>
+      effectiveMergeDescriptors.length > 0 &&
       flattenColumns(propsColumns).some((column) => {
         if (!column) return false;
         if (
@@ -119,7 +120,7 @@ export function useRowSpan<T extends object, U, V>(
             0
         );
       }),
-    [propsColumns],
+    [propsColumns, effectiveMergeDescriptors],
   );
 
   /** 合并保护条件:onChange 感知到的 + 列配置即生效的本地排序/筛选 */

@@ -137,12 +137,11 @@ function createCellRender<T extends AnyObject>(
   subNameRecord: Map<unknown, unknown[]>,
 ) {
   return function cellRender(text: unknown, rowData: T, index: number) {
-    const uniqueKey = updateSubNameRecord(
-      rowData,
-      index,
-      context,
-      subNameRecord,
-    );
+    // Only named form fields consume ancestor paths. In particular, do not
+    // walk every child of a collapsed parent once for each read-only cell.
+    const uniqueKey = context.counter.prefixName
+      ? updateSubNameRecord(rowData, index, context, subNameRecord)
+      : undefined;
     return columnRender<T>({
       columnProps,
       text,
@@ -176,6 +175,7 @@ function createOnCell<T extends AnyObject>(
   return function wrappedOnCell(record: T, rowIndex?: number) {
     const userProps = userOnCell ? userOnCell(record, rowIndex!) : {};
     if (!context.editableConfig) return userProps;
+    if (!context.editableUtils.editableKeys?.length) return userProps;
     const { isEditable, cellEditableKeys = [] } =
       context.editableUtils.isEditable(record, rowIndex!);
     return {

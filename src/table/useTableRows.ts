@@ -1,5 +1,6 @@
+import type { TableProps } from 'antd';
 import type { GetRowKey } from 'antd/lib/table/interface';
-import React, { useMemo } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import type { ParamsType } from '../provider';
 import { editableRowByKey, recordKeyToString } from '../utils';
 import type { ProTableProps } from './typing';
@@ -107,4 +108,61 @@ export function useRowKey<T extends object>({
       );
     };
   }, [name, rowKey]);
+}
+
+// rc-table reads defaultExpandAllRows only on mount. A request-backed table
+// often mounts empty, so defer that one initialization to its first page.
+export function useRequestExpansion<T extends object>(
+  props: Pick<
+    TableProps<T>,
+    | 'expandable'
+    | 'expandedRowKeys'
+    | 'defaultExpandedRowKeys'
+    | 'onExpandedRowsChange'
+  >,
+  rows: readonly T[],
+  getRowKey: GetRowKey<T>,
+  hasRequest: boolean,
+): TableProps<T>['expandable'] {
+  const { expandable } = props;
+  const shouldExpand =
+    hasRequest &&
+    expandable?.defaultExpandAllRows &&
+    expandable.expandedRowKeys == null &&
+    expandable.defaultExpandedRowKeys == null &&
+    props.expandedRowKeys == null &&
+    props.defaultExpandedRowKeys == null;
+  const [deferred] = useState(() => shouldExpand && rows.length === 0);
+  const [keys, setKeys] = useState<readonly React.Key[]>();
+  const childrenKey = expandable?.childrenColumnName || 'children';
+  const active = deferred && shouldExpand;
+  const initialKeys = useMemo(() => {
+    if (!active || keys || !rows.length) return;
+    const result: React.Key[] = [];
+    const visit = (items: readonly T[]) => {
+      items.forEach((row, index) => {
+        result.push(getRowKey(row, index));
+        const children = (row as Record<string, unknown>)[childrenKey];
+        if (Array.isArray(children)) visit(children);
+      });
+    };
+    visit(rows);
+    return result;
+  }, [active, keys, rows, getRowKey, childrenKey]);
+
+  useEffect(() => {
+    if (initialKeys) setKeys((current) => current ?? initialKeys);
+  }, [initialKeys]);
+
+  if (!active || !(keys ?? initialKeys)) return expandable;
+  return {
+    ...expandable,
+    expandedRowKeys: keys ?? initialKeys,
+    onExpandedRowsChange(next) {
+      setKeys(next);
+      if (expandable?.onExpandedRowsChange)
+        expandable.onExpandedRowsChange(next);
+      else props.onExpandedRowsChange?.([...next]);
+    },
+  };
 }

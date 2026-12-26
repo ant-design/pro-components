@@ -197,14 +197,10 @@ export function calcRowSpanMap<T>(
   const rowCount = pageData.length;
   if (rowCount === 0 || fields.length === 0) return spanMap;
 
-  // 预取每行每字段的对比值，避免扫描过程中重复调用 getter
-  const values = pageData.map((record) =>
-    fields.map((field) => field.getValue(record)),
-  );
-  /** 断开行标记：自身不并入任何组，且下一行不得延续跨断点合并 */
-  const rowBreaks = pageData.map((record, index) =>
-    isRowMergeBoundary ? isRowMergeBoundary(record, index) : false,
-  );
+  // Only adjacent rows are compared. Keep one value per field rather
+  // than allocating a row × field matrix and a separate boundary array.
+  const previous = fields.map((field) => field.getValue(pageData[0]));
+  let previousBreak = isRowMergeBoundary?.(pageData[0], 0);
   /** 每个字段当前未闭合合并组的起始行下标 */
   const groupStart = fields.map(() => 0);
 
@@ -220,23 +216,20 @@ export function calcRowSpanMap<T>(
     }
   };
 
-  // i === rowCount 为哨兵：强制闭合所有未闭合的组
-  for (let i = 1; i <= rowCount; i += 1) {
-    /** 当前行是否仍处在父级字段的合并组内（父组断开则子组必须断开） */
-    let parentContinues = true;
+  for (let i = 1; i < rowCount; i += 1) {
+    const boundary = isRowMergeBoundary?.(pageData[i], i);
+    let continues = !boundary && !previousBreak;
     for (let f = 0; f < fields.length; f += 1) {
-      const continues: boolean =
-        i < rowCount &&
-        parentContinues &&
-        !rowBreaks[i] &&
-        !rowBreaks[i - 1] &&
-        values[i][f] === values[i - 1][f];
+      const value = fields[f].getValue(pageData[i]);
+      continues = continues && value === previous[f];
+      previous[f] = value;
       if (!continues) {
         closeGroup(f, i);
         groupStart[f] = i;
       }
-      parentContinues = continues;
     }
+    previousBreak = boundary;
   }
+  fields.forEach((_, f) => closeGroup(f, rowCount));
   return spanMap;
 }

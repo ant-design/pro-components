@@ -329,30 +329,40 @@ export const isLocalSorter = <T>(sorter: ProSorter<T>) => {
   );
 };
 
-/**
- * 获取服务端筛选数据
- * @param filters 筛选数据
- * @param columns 列配置
- * @returns 服务端筛选数据
- */
-export const getServerFilterResult = <T>(
-  filters: Record<string, AntFilterValue | null>,
-  columns: Pick<ProColumnType<T>, 'filters' | 'onFilter' | 'dataIndex'>[],
-) => {
-  // 过滤掉本地筛选的列
-  return Object.entries(filters).reduce<Record<string, FilterValue>>(
-    (acc, [key, value]) => {
-      const column = columns.find(
-        (column) => parseDataIndex(column.dataIndex) === key,
-      );
-      if (column != null && !isLocalFilter(column.filters, column.onFilter))
-        acc[key] = value as FilterValue;
+type FilterColumn<T> = Pick<
+  ProColumnType<T>,
+  'key' | 'filters' | 'onFilter' | 'dataIndex'
+>;
 
-      return acc;
-    },
-    {},
-  );
-};
+// antd reports filters by column.key, while ProTable request/defaults use
+// dataIndex (including comma-joined paths). Keep local keys in the index
+// so a matching dataIndex alias cannot turn a local filter into a request.
+export function indexFilterColumns<T>(columns: readonly FilterColumn<T>[]) {
+  const index = new Map<string, string | undefined>();
+  for (const column of columns) {
+    const field = parseDataIndex(column.dataIndex);
+    const key = column.key == null ? field : String(column.key);
+    if (key === undefined || index.has(key)) continue;
+    index.set(
+      key,
+      isLocalFilter(column.filters, column.onFilter) ? undefined : field,
+    );
+  }
+  return index;
+}
+
+export function getServerFilterResult<T>(
+  filters: Record<string, AntFilterValue | null>,
+  columns: FilterColumn<T>[] | ReturnType<typeof indexFilterColumns>,
+) {
+  const index = Array.isArray(columns) ? indexFilterColumns(columns) : columns;
+  const entries: [string, FilterValue][] = [];
+  for (const [key, value] of Object.entries(filters)) {
+    const field = index.get(key);
+    if (field !== undefined) entries.push([field, value as FilterValue]);
+  }
+  return Object.fromEntries(entries);
+}
 
 /**
  * 获取服务端排序数据
