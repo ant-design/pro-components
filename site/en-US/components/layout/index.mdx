@@ -163,14 +163,15 @@ menu supports some commonly used menu configurations to help us better manage me
 | onSettingChange  | [`Settings`](#Settings) A change event occurred                                                          | `(settings: [`Settings`](#Settings)) => void`      | -       |
 | hideHintAlert    | Delete the prompt message below                                                                          | `boolean`                                          | -       |
 | hideCopyButton   | Do not show copy function                                                                                | `boolean`                                          | -       |
-| disableUrlParams | Disable synchronization settings to query parameters                                                     | `boolean`                                          | `false` |
-| enableDarkTheme  | Turn on black theme switching function ｜ `boolean`                                                      | `false`                                            |         |
-| colorList        | Built-in color switching system (ColorList title will be displayed as Tooltip) ｜ `{key,color,title?}[]` | `ColorList`                                        |         |
+| disableUrlParams | Set to `false` to sync layout settings with URL query parameters                                         | `boolean`                                          | `true`  |
+| enableDarkTheme  | Show the dark theme option                                                                               | `boolean`                                          | `false` |
+| colorList        | Theme colors. Set `title` for a custom tooltip or pass `false` to hide the palette                       | `false \| { key: string; color: string; title?: string }[]` | See below |
 
 Built-in color list
 
 ```tsx | pure
 const colorList = [
+  { key: 'techBlue', color: '#1677FF' },
   { key: 'daybreak', color: '#1890ff' },
   { key: 'dust', color: '#F5222D' },
   { key: 'volcano', color: '#FA541C' },
