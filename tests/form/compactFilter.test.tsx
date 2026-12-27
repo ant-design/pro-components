@@ -5,6 +5,7 @@ import {
   ProForm,
   ProFormGroup,
   ProFormText,
+  ProTable,
 } from '@ant-design/pro-components';
 import {
   act,
@@ -17,6 +18,7 @@ import { ConfigProvider, Form } from 'antd';
 import dayjs from 'dayjs';
 import React from 'react';
 import { describe, expect, it, vi } from 'vitest';
+import { textRangeValueTypeMap } from '../../demos/form/query-filter/compact-filter-text-range';
 import type { ProFormInstance } from '../../src/form';
 import { enUSIntl } from '../../src/provider/intlInstances';
 
@@ -2726,5 +2728,376 @@ describe('CompactFilter', () => {
     await new Promise((resolve) => setTimeout(resolve, 100));
     expect(onFinish).not.toHaveBeenCalled();
     expect(screen.queryByTestId('compact-filter-tag-name')).toBeFalsy();
+  });
+
+  it('🪕 custom textRange valueType works in range panel (string range)', async () => {
+    // 订单号/注册号等非纯数字编号的范围筛选：自定义 valueType 名带 Range
+    // 即被推断为范围面板，值 [string, string]，标签显示 A100 - A200。
+    // 编辑器与 valueTypeMap 复用 demos 里的示例，测试覆盖的是示例本身的实现
+    const onFinish = vi.fn();
+    const onReset = vi.fn();
+    render(
+      <ProConfigProvider valueTypeMap={textRangeValueTypeMap}>
+        <BetaSchemaForm
+          layoutType="CompactFilter"
+          onFinish={onFinish}
+          onReset={onReset}
+          columns={[
+            { title: '订单号', dataIndex: 'orderNo', valueType: 'textRange' },
+            { title: '商品名称', dataIndex: 'name', valueType: 'text' },
+          ]}
+        />
+      </ProConfigProvider>,
+    );
+    // 添加订单号条件，进范围面板填两端（故意填反，失焦字典序交换）
+    fireEvent.click(await screen.findByTestId('compact-filter-add'));
+    fireEvent.click(await screen.findByTestId('compact-filter-add-orderNo'));
+    const panel = await screen.findByTestId('compact-filter-panel');
+    const inputs = panel.querySelectorAll('input');
+    expect(inputs.length).toBe(2);
+    // 两个输入框之间以 ~ 分隔，与文档描述一致
+    expect(panel.textContent).toContain('~');
+    fireEvent.change(inputs[0], { target: { value: 'A200' } });
+    fireEvent.change(inputs[1], { target: { value: 'A100' } });
+    fireEvent.blur(inputs[1]);
+    fireEvent.click(screen.getByTestId('compact-filter-confirm'));
+    await waitFor(() =>
+      expect(
+        screen.getByTestId('compact-filter-tag-orderNo').textContent,
+      ).toContain('A100 - A200'),
+    );
+    // 提交值为 [string, string]
+    fireEvent.click(document.querySelector('.ant-input-search-btn')!);
+    await waitFor(() =>
+      expect(onFinish).toHaveBeenCalledWith(
+        expect.objectContaining({ orderNo: ['A100', 'A200'] }),
+      ),
+    );
+    // 只有首值（>=）：清空尾值，标签带方向「≥ A100」
+    fireEvent.click(screen.getByTestId('compact-filter-tag-orderNo'));
+    const panel2 = await screen.findByTestId('compact-filter-panel');
+    const inputs2 = panel2.querySelectorAll('input');
+    fireEvent.change(inputs2[1], { target: { value: '' } });
+    fireEvent.blur(inputs2[1]);
+    fireEvent.click(screen.getByTestId('compact-filter-confirm'));
+    await waitFor(() =>
+      expect(
+        screen.getByTestId('compact-filter-tag-orderNo').textContent,
+      ).toContain('≥ A100'),
+    );
+    fireEvent.click(document.querySelector('.ant-input-search-btn')!);
+    await waitFor(() =>
+      expect(onFinish).toHaveBeenLastCalledWith(
+        expect.objectContaining({ orderNo: ['A100', undefined] }),
+      ),
+    );
+    // 只有尾值（<=）：清空首值、填尾值，标签「≤ A200」
+    fireEvent.click(screen.getByTestId('compact-filter-tag-orderNo'));
+    const panel3 = await screen.findByTestId('compact-filter-panel');
+    const inputs3 = panel3.querySelectorAll('input');
+    fireEvent.change(inputs3[0], { target: { value: '' } });
+    fireEvent.change(inputs3[1], { target: { value: 'A200' } });
+    fireEvent.blur(inputs3[1]);
+    fireEvent.click(screen.getByTestId('compact-filter-confirm'));
+    await waitFor(() =>
+      expect(
+        screen.getByTestId('compact-filter-tag-orderNo').textContent,
+      ).toContain('≤ A200'),
+    );
+    fireEvent.click(document.querySelector('.ant-input-search-btn')!);
+    await waitFor(() =>
+      expect(onFinish).toHaveBeenLastCalledWith(
+        expect.objectContaining({ orderNo: [undefined, 'A200'] }),
+      ),
+    );
+    // 清除所有条件
+    fireEvent.click(
+      document.querySelector('.ant-input-clear-icon') as HTMLElement,
+    );
+    await waitFor(() => expect(onReset).toHaveBeenCalledWith({}));
+    expect(screen.queryByTestId('compact-filter-tag-orderNo')).toBeFalsy();
+  });
+
+  it('🪕 custom textRange end-only (<=) passes params in ProTable compact search', async () => {
+    const request = vi.fn(async () => ({
+      data: [{ id: 1, orderNo: 'A100' }],
+      total: 1,
+      success: true,
+    }));
+    const { container } = render(
+      <ProConfigProvider valueTypeMap={textRangeValueTypeMap}>
+        <ProTable
+          rowKey="id"
+          search={{ filterType: 'compact' }}
+          pagination={false}
+          request={request}
+          columns={[
+            { title: '订单号', dataIndex: 'orderNo', valueType: 'textRange' },
+          ]}
+        />
+      </ProConfigProvider>,
+    );
+    await waitFor(() => expect(request).toHaveBeenCalled());
+    // 表格单元格 orderNo 是字符串 'A100'，render 原样显示
+    await waitFor(() =>
+      expect(container.querySelector('td')?.textContent).toContain('A100'),
+    );
+    // 只填尾值（<= A200）
+    fireEvent.click(await screen.findByTestId('compact-filter-add'));
+    fireEvent.click(await screen.findByTestId('compact-filter-add-orderNo'));
+    const panel = await screen.findByTestId('compact-filter-panel');
+    const inputs = panel.querySelectorAll('input');
+    expect(inputs.length).toBe(2);
+    fireEvent.change(inputs[1], { target: { value: 'A200' } });
+    fireEvent.click(screen.getByTestId('compact-filter-confirm'));
+    await waitFor(() =>
+      expect(
+        screen.getByTestId('compact-filter-tag-orderNo').textContent,
+      ).toContain('≤ A200'),
+    );
+    fireEvent.click(document.querySelector('.ant-input-search-btn')!);
+    await waitFor(() =>
+      expect(request).toHaveBeenLastCalledWith(
+        expect.objectContaining({ orderNo: [undefined, 'A200'] }),
+        expect.anything(),
+        expect.anything(),
+      ),
+    );
+  });
+
+  it('🪕 textRange editor does not swap while focus moves inside editor', async () => {
+    // 已有 ['A100','A200']，先把首端改成 B100 再切到尾端：
+    // 内部切换若交换会变成 ['A200','B100']，首端编辑被旧尾端顶掉
+    const onFinish = vi.fn();
+    render(
+      <ProConfigProvider valueTypeMap={textRangeValueTypeMap}>
+        <BetaSchemaForm
+          layoutType="CompactFilter"
+          initialValues={{ orderNo: ['A100', 'A200'] }}
+          onFinish={onFinish}
+          columns={[
+            { title: '订单号', dataIndex: 'orderNo', valueType: 'textRange' },
+          ]}
+        />
+      </ProConfigProvider>,
+    );
+    fireEvent.click(await screen.findByTestId('compact-filter-tag-orderNo'));
+    const panel = await screen.findByTestId('compact-filter-panel');
+    const inputs = panel.querySelectorAll('input');
+    expect(inputs.length).toBe(2);
+    expect((inputs[0] as HTMLInputElement).value).toBe('A100');
+    expect((inputs[1] as HTMLInputElement).value).toBe('A200');
+    // 改首端 B100，焦点切到尾端（blur 的 relatedTarget 是尾端 input）：
+    // 端点保持不变，不交换
+    fireEvent.focus(inputs[0]);
+    fireEvent.change(inputs[0], { target: { value: 'B100' } });
+    fireEvent.blur(inputs[0], { relatedTarget: inputs[1] });
+    fireEvent.focus(inputs[1]);
+    expect((inputs[0] as HTMLInputElement).value).toBe('B100');
+    expect((inputs[1] as HTMLInputElement).value).toBe('A200');
+    // 改尾端 B200，离开编辑器（blur 到确定按钮）后提交
+    fireEvent.change(inputs[1], { target: { value: 'B200' } });
+    fireEvent.blur(inputs[1], {
+      relatedTarget: screen.getByTestId('compact-filter-confirm'),
+    });
+    fireEvent.click(screen.getByTestId('compact-filter-confirm'));
+    await waitFor(() =>
+      expect(
+        screen.getByTestId('compact-filter-tag-orderNo').textContent,
+      ).toContain('B100 - B200'),
+    );
+    fireEvent.click(document.querySelector('.ant-input-search-btn')!);
+    await waitFor(() =>
+      expect(onFinish).toHaveBeenCalledWith(
+        expect.objectContaining({ orderNo: ['B100', 'B200'] }),
+      ),
+    );
+  });
+
+  it('🪕 textRange editor clears value when both ends are emptied', async () => {
+    // 两端都清空：示例把值归一为 undefined（提交时被省略），
+    // 而不是留下 [undefined, undefined]（它不是 nil，会被当作有效范围提交）
+    const onFinish = vi.fn();
+    render(
+      <ProConfigProvider valueTypeMap={textRangeValueTypeMap}>
+        <BetaSchemaForm
+          layoutType="CompactFilter"
+          initialValues={{ orderNo: ['A100', 'A200'] }}
+          onFinish={onFinish}
+          columns={[
+            { title: '订单号', dataIndex: 'orderNo', valueType: 'textRange' },
+          ]}
+        />
+      </ProConfigProvider>,
+    );
+    fireEvent.click(await screen.findByTestId('compact-filter-tag-orderNo'));
+    const panel = await screen.findByTestId('compact-filter-panel');
+    const inputs = panel.querySelectorAll('input');
+    fireEvent.change(inputs[0], { target: { value: '' } });
+    fireEvent.change(inputs[1], { target: { value: '' } });
+    fireEvent.blur(inputs[1], {
+      relatedTarget: screen.getByTestId('compact-filter-confirm'),
+    });
+    fireEvent.click(screen.getByTestId('compact-filter-confirm'));
+    fireEvent.click(document.querySelector('.ant-input-search-btn')!);
+    await waitFor(() => expect(onFinish).toHaveBeenCalled());
+    const values = onFinish.mock.calls.at(-1)?.[0] as Record<string, unknown>;
+    expect(values.orderNo).toBeUndefined();
+  });
+
+  it('🪕 textRange editor clears emptied range before an Enter submit', async () => {
+    // QueryFilter 里按 Enter 直接提交，输入框不会失焦：双空归一要在值变化时
+    // 就做完，不能等失焦，否则 onFinish 收到 [undefined, undefined] 而不是省略
+    const onFinish = vi.fn();
+    const { container } = render(
+      <ProConfigProvider valueTypeMap={textRangeValueTypeMap}>
+        <BetaSchemaForm
+          layoutType="QueryFilter"
+          initialValues={{ orderNo: ['A100', 'A200'] }}
+          onFinish={onFinish}
+          columns={[
+            { title: '订单号', dataIndex: 'orderNo', valueType: 'textRange' },
+          ]}
+        />
+      </ProConfigProvider>,
+    );
+    // QueryFilter 自带一个空 input，按编辑器容器取，避免依赖 placeholder 文案
+    const inputs = container.querySelectorAll('.ant-space-compact input');
+    expect(inputs.length).toBe(2);
+    expect((inputs[0] as HTMLInputElement).value).toBe('A100');
+    expect((inputs[1] as HTMLInputElement).value).toBe('A200');
+    fireEvent.change(inputs[0], { target: { value: '' } });
+    fireEvent.change(inputs[1], { target: { value: '' } });
+    // 不触发 blur，直接回车提交
+    fireEvent.keyDown(inputs[1], { key: 'Enter' });
+    await waitFor(() => expect(onFinish).toHaveBeenCalled());
+    const values = onFinish.mock.calls.at(-1)?.[0] as Record<string, unknown>;
+    expect(values.orderNo).toBeUndefined();
+  });
+
+  it('🪕 digitRange tag direction uses raw endpoints, not formatted text', async () => {
+    // [0,10] 且 valueEnum 把 0 的文案设为 ''：首端有值只是文案为空，
+    // 标签应为双边范围，不能误报单边 ≤；真正的单边仍保留方向
+    render(
+      <CompactFilter
+        initialValues={{
+          price: [0, 10],
+          maxPrice: [undefined, 10],
+          minPrice: [0, undefined],
+          // 单边且唯一端点文案为空：标签不能只剩孤立的 ≥ / ≤
+          minEmpty: [0, undefined],
+          maxEmpty: [undefined, 0],
+        }}
+      >
+        <CompactFilter.digitRange
+          name="price"
+          label="价格"
+          valueEnum={{ 0: { text: '' } }}
+        />
+        <CompactFilter.digitRange name="maxPrice" label="最高价" />
+        <CompactFilter.digitRange name="minPrice" label="最低价" />
+        <CompactFilter.digitRange
+          name="minEmpty"
+          label="最低价空文案"
+          valueEnum={{ 0: { text: '' } }}
+        />
+        <CompactFilter.digitRange
+          name="maxEmpty"
+          label="最高价空文案"
+          valueEnum={{ 0: { text: '' } }}
+        />
+      </CompactFilter>,
+    );
+    const priceTag = await screen.findByTestId('compact-filter-tag-price');
+    expect(priceTag.textContent).not.toContain('≤');
+    expect(priceTag.textContent).not.toContain('≥');
+    expect(priceTag.textContent).toContain('- 10');
+    expect(
+      (await screen.findByTestId('compact-filter-tag-maxPrice')).textContent,
+    ).toContain('≤ 10');
+    expect(
+      (await screen.findByTestId('compact-filter-tag-minPrice')).textContent,
+    ).toContain('≥ 0');
+    const minEmptyTag = await screen.findByTestId(
+      'compact-filter-tag-minEmpty',
+    );
+    expect(minEmptyTag.textContent).not.toContain('≥');
+    const maxEmptyTag = await screen.findByTestId(
+      'compact-filter-tag-maxEmpty',
+    );
+    expect(maxEmptyTag.textContent).not.toContain('≤');
+  });
+
+  it('🪕 digitRange single-element array keeps start direction', async () => {
+    // 原生编辑器从空数组只填首端产生 [10] 而非 [10, undefined]，
+    // 标签应与后者一致显示 ≥ 10
+    const onFinish = vi.fn();
+    render(
+      <CompactFilter onFinish={onFinish}>
+        <CompactFilter.digitRange name="price" label="价格" />
+      </CompactFilter>,
+    );
+    fireEvent.click(screen.getByTestId('compact-filter-add'));
+    fireEvent.click(await screen.findByTestId('compact-filter-add-price'));
+    const panel = await screen.findByTestId('compact-filter-panel');
+    const inputs = panel.querySelectorAll('input');
+    fireEvent.change(inputs[0], { target: { value: '10' } });
+    fireEvent.blur(inputs[0]);
+    fireEvent.click(screen.getByTestId('compact-filter-confirm'));
+    await waitFor(() =>
+      expect(
+        screen.getByTestId('compact-filter-tag-price').textContent,
+      ).toContain('≥ 10'),
+    );
+    fireEvent.click(document.querySelector('.ant-input-search-btn')!);
+    await waitFor(() =>
+      expect(onFinish).toHaveBeenCalledWith(
+        expect.objectContaining({ price: [10] }),
+      ),
+    );
+  });
+
+  it('🪕 range tag has no bare separator when both endpoint texts are empty', async () => {
+    // 双边端点都有值但 valueEnum 把两端的文案都设为 ''：没有任何可见文案，
+    // 标签不能只剩孤立的分隔符；只有一侧文案为空时仍按位置拼接，
+    // 保持范围形态不塌缩成单边
+    render(
+      <CompactFilter
+        initialValues={{
+          bothEmpty: [0, 0],
+          startEmpty: [0, 10],
+          endEmpty: [5, 0],
+        }}
+      >
+        <CompactFilter.digitRange
+          name="bothEmpty"
+          label="价格"
+          valueEnum={{ 0: { text: '' } }}
+        />
+        <CompactFilter.digitRange
+          name="startEmpty"
+          label="最低价"
+          valueEnum={{ 0: { text: '' } }}
+        />
+        <CompactFilter.digitRange
+          name="endEmpty"
+          label="最高价"
+          valueEnum={{ 0: { text: '' } }}
+        />
+      </CompactFilter>,
+    );
+    const bothEmptyTag = await screen.findByTestId(
+      'compact-filter-tag-bothEmpty',
+    );
+    expect(bothEmptyTag.textContent).not.toContain('-');
+    expect(bothEmptyTag.textContent).not.toContain('≥');
+    expect(bothEmptyTag.textContent).not.toContain('≤');
+    expect(bothEmptyTag.textContent?.trim()).toBe('价格:');
+    expect(
+      (await screen.findByTestId('compact-filter-tag-startEmpty')).textContent,
+    ).toContain('- 10');
+    expect(
+      (await screen.findByTestId('compact-filter-tag-endEmpty')).textContent,
+    ).toContain('5 -');
   });
 });
