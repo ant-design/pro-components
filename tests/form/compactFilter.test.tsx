@@ -3191,4 +3191,48 @@ describe('CompactFilter', () => {
       ),
     );
   });
+
+  it('🪕 range tag has no bare separator when both endpoint texts are empty', async () => {
+    // 双边端点都有值但 valueEnum 把两端的文案都设为 ''：没有任何可见文案，
+    // 标签不能只剩孤立的分隔符；只有一侧文案为空时仍按位置拼接，
+    // 保持范围形态不塌缩成单边
+    render(
+      <CompactFilter
+        initialValues={{
+          bothEmpty: [0, 0],
+          startEmpty: [0, 10],
+          endEmpty: [5, 0],
+        }}
+      >
+        <CompactFilter.digitRange
+          name="bothEmpty"
+          label="价格"
+          valueEnum={{ 0: { text: '' } }}
+        />
+        <CompactFilter.digitRange
+          name="startEmpty"
+          label="最低价"
+          valueEnum={{ 0: { text: '' } }}
+        />
+        <CompactFilter.digitRange
+          name="endEmpty"
+          label="最高价"
+          valueEnum={{ 0: { text: '' } }}
+        />
+      </CompactFilter>,
+    );
+    const bothEmptyTag = await screen.findByTestId(
+      'compact-filter-tag-bothEmpty',
+    );
+    expect(bothEmptyTag.textContent).not.toContain('-');
+    expect(bothEmptyTag.textContent).not.toContain('≥');
+    expect(bothEmptyTag.textContent).not.toContain('≤');
+    expect(bothEmptyTag.textContent?.trim()).toBe('价格:');
+    expect(
+      (await screen.findByTestId('compact-filter-tag-startEmpty')).textContent,
+    ).toContain('- 10');
+    expect(
+      (await screen.findByTestId('compact-filter-tag-endEmpty')).textContent,
+    ).toContain('5 -');
+  });
 });

@@ -327,8 +327,9 @@ export const formatValue = (
         if (text) return startEmpty ? `≤ ${text}` : `≥ ${text}`;
       }
       if (!startEmpty && !endEmpty) {
-        // 双边保留位置拼接，某一侧文案为空也不塌缩成单边
-        return rawParts.join(' - ');
+        // 双边保留位置拼接，某一侧文案为空也不塌缩成单边；
+        // 两侧文案都为空时没有可见内容，回落到下方，避免只剩孤立的分隔符
+        if (parts.length) return rawParts.join(' - ');
       }
     }
     return parts.join(isRange ? ' - ' : ' | ');
