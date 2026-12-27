@@ -111,8 +111,8 @@ menu 中支持了部分常用的 menu 配置，可以帮助我们更好的管理
 | 参数             | 说明                                                                                  | 类型                                               | 默认值  | 版本 |
 | ---------------- | ------------------------------------------------------------------------------------- | -------------------------------------------------- | ------- | ---- |
 | collapse         | 控制 SettingDrawer 的收起和展开                                                       | `boolean`                                          | -       | -    |
-| colorList        | 自带的颜色切换系统 (ColorList 的 title 会作为 Tooltip 显示)                            | `ColorList`                                        | -       | -    |
-| disableUrlParams | 禁止同步设置到查询参数                                                                | `boolean`                                          | false   | -    |
+| colorList        | 主题色列表。`title` 用于自定义提示文字，传入 `false` 可隐藏配色面板                   | `false \| { key: string; color: string; title?: string }[]` | 见下方  | -    |
+| disableUrlParams | 设为 `false` 时，将布局设置与 URL 查询参数同步                                        | `boolean`                                          | true    | -    |
 | enableDarkTheme  | 打开黑色主题切换功能                                                                  | `boolean`                                          | false   | -    |
 | hideCopyButton   | 不展示 copy 功能                                                                      | `boolean`                                          | -       | -    |
 | hideHintAlert    | 删除下方的提示信息                                                                    | `boolean`                                          | -       | -    |
@@ -124,6 +124,7 @@ menu 中支持了部分常用的 menu 配置，可以帮助我们更好的管理
 
 ```tsx | pure
 const colorList = [
+  { key: 'techBlue', color: '#1677FF' },
   { key: 'daybreak', color: '#1890ff' },
   { key: 'dust', color: '#F5222D' },
   { key: 'volcano', color: '#FA541C' },
