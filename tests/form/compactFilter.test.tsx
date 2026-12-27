@@ -18,6 +18,7 @@ import { ConfigProvider, Form } from 'antd';
 import dayjs from 'dayjs';
 import React from 'react';
 import { describe, expect, it, vi } from 'vitest';
+import { textRangeValueTypeMap } from '../../demos/form/query-filter/compact-filter-text-range';
 import type { ProFormInstance } from '../../src/form';
 import { enUSIntl } from '../../src/provider/intlInstances';
 
@@ -2731,82 +2732,12 @@ describe('CompactFilter', () => {
 
   it('🪕 custom textRange valueType works in range panel (string range)', async () => {
     // 订单号/注册号等非纯数字编号的范围筛选：自定义 valueType 名带 Range
-    // 即被推断为范围面板，值 [string, string]，标签显示 A100 - A200
-    const { Input, Space } = await import('antd');
-    const TextRangeEditor = ({
-      value,
-      onChange,
-    }: {
-      value?: [string | undefined, string | undefined];
-      onChange?: (
-        value: [string | undefined, string | undefined] | undefined,
-      ) => void;
-    }) => {
-      const handleChange = (index: 0 | 1, text: string) => {
-        const next: [string | undefined, string | undefined] = [
-          value?.[0],
-          value?.[1],
-        ];
-        next[index] = text || undefined;
-        onChange?.(next);
-      };
-      const handleBlur = (event: React.FocusEvent<HTMLElement>) => {
-        // 焦点在编辑器内部切换（首尾 Input 之间）时不交换，
-        // 真正离开编辑器才按字典序纠正
-        if (
-          event.relatedTarget instanceof Node &&
-          event.currentTarget.contains(event.relatedTarget)
-        ) {
-          return;
-        }
-        const [start, end] = value ?? [];
-        if (start && end && start > end) onChange?.([end, start]);
-        else if (!start && !end) onChange?.(undefined);
-      };
-      return (
-        <Space.Compact block onBlur={handleBlur}>
-          <Input
-            value={value?.[0]}
-            onChange={(event) => handleChange(0, event.target.value)}
-          />
-          <Input
-            value={value?.[1]}
-            onChange={(event) => handleChange(1, event.target.value)}
-          />
-        </Space.Compact>
-      );
-    };
+    // 即被推断为范围面板，值 [string, string]，标签显示 A100 - A200。
+    // 编辑器与 valueTypeMap 复用 demos 里的示例，测试覆盖的是示例本身的实现
     const onFinish = vi.fn();
     const onReset = vi.fn();
     render(
-      <ProConfigProvider
-        valueTypeMap={{
-          textRange: {
-            render: (text: unknown) => {
-              // 表格单元格是单个字符串时原样显示
-              if (typeof text === 'string') return <>{text || '-'}</>;
-              if (!Array.isArray(text)) return <>-</>;
-              const [start, end] = text as [
-                string | undefined,
-                string | undefined,
-              ];
-              if (start && end)
-                return (
-                  <>
-                    {start} - {end}
-                  </>
-                );
-              if (start) return <>≥ {start}</>;
-              if (end) return <>≤ {end}</>;
-              return <>-</>;
-            },
-            formItemRender: (
-              _text: unknown,
-              props: { fieldProps?: Record<string, unknown> },
-            ) => <TextRangeEditor {...props?.fieldProps} />,
-          },
-        }}
-      >
+      <ProConfigProvider valueTypeMap={textRangeValueTypeMap}>
         <BetaSchemaForm
           layoutType="CompactFilter"
           onFinish={onFinish}
@@ -2824,6 +2755,8 @@ describe('CompactFilter', () => {
     const panel = await screen.findByTestId('compact-filter-panel');
     const inputs = panel.querySelectorAll('input');
     expect(inputs.length).toBe(2);
+    // 两个输入框之间以 ~ 分隔，与文档描述一致
+    expect(panel.textContent).toContain('~');
     fireEvent.change(inputs[0], { target: { value: 'A200' } });
     fireEvent.change(inputs[1], { target: { value: 'A100' } });
     fireEvent.blur(inputs[1]);
@@ -2886,78 +2819,13 @@ describe('CompactFilter', () => {
   });
 
   it('🪕 custom textRange end-only (<=) passes params in ProTable compact search', async () => {
-    const { Input, Space } = await import('antd');
-    const TextRangeEditor = ({
-      value,
-      onChange,
-    }: {
-      value?: [string | undefined, string | undefined];
-      onChange?: (
-        value: [string | undefined, string | undefined] | undefined,
-      ) => void;
-    }) => {
-      const handleBlur = (event: React.FocusEvent<HTMLElement>) => {
-        if (
-          event.relatedTarget instanceof Node &&
-          event.currentTarget.contains(event.relatedTarget)
-        ) {
-          return;
-        }
-        const [start, end] = value ?? [];
-        if (start && end && start > end) onChange?.([end, start]);
-        else if (!start && !end) onChange?.(undefined);
-      };
-      return (
-        <Space.Compact block onBlur={handleBlur}>
-          <Input
-            value={value?.[0]}
-            onChange={(event) =>
-              onChange?.([event.target.value || undefined, value?.[1]])
-            }
-          />
-          <Input
-            value={value?.[1]}
-            onChange={(event) =>
-              onChange?.([value?.[0], event.target.value || undefined])
-            }
-          />
-        </Space.Compact>
-      );
-    };
     const request = vi.fn(async () => ({
       data: [{ id: 1, orderNo: 'A100' }],
       total: 1,
       success: true,
     }));
     const { container } = render(
-      <ProConfigProvider
-        valueTypeMap={{
-          textRange: {
-            render: (text: unknown) => {
-              // 表格单元格 orderNo 是字符串，原样显示而非 '-'
-              if (typeof text === 'string') return <>{text || '-'}</>;
-              if (!Array.isArray(text)) return <>-</>;
-              const [start, end] = text as [
-                string | undefined,
-                string | undefined,
-              ];
-              if (start && end)
-                return (
-                  <>
-                    {start} - {end}
-                  </>
-                );
-              if (start) return <>≥ {start}</>;
-              if (end) return <>≤ {end}</>;
-              return <>-</>;
-            },
-            formItemRender: (
-              _text: unknown,
-              props: { fieldProps?: Record<string, unknown> },
-            ) => <TextRangeEditor {...props?.fieldProps} />,
-          },
-        }}
-      >
+      <ProConfigProvider valueTypeMap={textRangeValueTypeMap}>
         <ProTable
           rowKey="id"
           search={{ filterType: 'compact' }}
@@ -3000,73 +2868,9 @@ describe('CompactFilter', () => {
   it('🪕 textRange editor does not swap while focus moves inside editor', async () => {
     // 已有 ['A100','A200']，先把首端改成 B100 再切到尾端：
     // 内部切换若交换会变成 ['A200','B100']，首端编辑被旧尾端顶掉
-    const { Input, Space } = await import('antd');
-    const TextRangeEditor = ({
-      value,
-      onChange,
-    }: {
-      value?: [string | undefined, string | undefined];
-      onChange?: (
-        value: [string | undefined, string | undefined] | undefined,
-      ) => void;
-    }) => {
-      const handleBlur = (event: React.FocusEvent<HTMLElement>) => {
-        if (
-          event.relatedTarget instanceof Node &&
-          event.currentTarget.contains(event.relatedTarget)
-        ) {
-          return;
-        }
-        const [start, end] = value ?? [];
-        if (start && end && start > end) onChange?.([end, start]);
-        else if (!start && !end) onChange?.(undefined);
-      };
-      return (
-        <Space.Compact block onBlur={handleBlur}>
-          <Input
-            value={value?.[0]}
-            onChange={(event) =>
-              onChange?.([event.target.value || undefined, value?.[1]])
-            }
-          />
-          <Input
-            value={value?.[1]}
-            onChange={(event) =>
-              onChange?.([value?.[0], event.target.value || undefined])
-            }
-          />
-        </Space.Compact>
-      );
-    };
     const onFinish = vi.fn();
     render(
-      <ProConfigProvider
-        valueTypeMap={{
-          textRange: {
-            render: (text: unknown) => {
-              if (typeof text === 'string') return <>{text || '-'}</>;
-              if (!Array.isArray(text)) return <>-</>;
-              const [start, end] = text as [
-                string | undefined,
-                string | undefined,
-              ];
-              if (start && end)
-                return (
-                  <>
-                    {start} - {end}
-                  </>
-                );
-              if (start) return <>≥ {start}</>;
-              if (end) return <>≤ {end}</>;
-              return <>-</>;
-            },
-            formItemRender: (
-              _text: unknown,
-              props: { fieldProps?: Record<string, unknown> },
-            ) => <TextRangeEditor {...props?.fieldProps} />,
-          },
-        }}
-      >
+      <ProConfigProvider valueTypeMap={textRangeValueTypeMap}>
         <BetaSchemaForm
           layoutType="CompactFilter"
           initialValues={{ orderNo: ['A100', 'A200'] }}
@@ -3108,6 +2912,37 @@ describe('CompactFilter', () => {
         expect.objectContaining({ orderNo: ['B100', 'B200'] }),
       ),
     );
+  });
+
+  it('🪕 textRange editor clears value when both ends are emptied', async () => {
+    // 两端都清空后离开编辑器：示例把值归一为 undefined（提交时被省略），
+    // 而不是留下 [undefined, undefined]（它不是 nil，会被当作有效范围提交）
+    const onFinish = vi.fn();
+    render(
+      <ProConfigProvider valueTypeMap={textRangeValueTypeMap}>
+        <BetaSchemaForm
+          layoutType="CompactFilter"
+          initialValues={{ orderNo: ['A100', 'A200'] }}
+          onFinish={onFinish}
+          columns={[
+            { title: '订单号', dataIndex: 'orderNo', valueType: 'textRange' },
+          ]}
+        />
+      </ProConfigProvider>,
+    );
+    fireEvent.click(await screen.findByTestId('compact-filter-tag-orderNo'));
+    const panel = await screen.findByTestId('compact-filter-panel');
+    const inputs = panel.querySelectorAll('input');
+    fireEvent.change(inputs[0], { target: { value: '' } });
+    fireEvent.change(inputs[1], { target: { value: '' } });
+    fireEvent.blur(inputs[1], {
+      relatedTarget: screen.getByTestId('compact-filter-confirm'),
+    });
+    fireEvent.click(screen.getByTestId('compact-filter-confirm'));
+    fireEvent.click(document.querySelector('.ant-input-search-btn')!);
+    await waitFor(() => expect(onFinish).toHaveBeenCalled());
+    const values = onFinish.mock.calls.at(-1)?.[0] as Record<string, unknown>;
+    expect(values.orderNo).toBeUndefined();
   });
 
   it('🪕 digitRange tag direction uses raw endpoints, not formatted text', async () => {

@@ -87,7 +87,8 @@ const TextRangeEditor = ({
   );
 };
 
-const valueTypeMap = {
+// tests/form/compactFilter.test.tsx 直接复用这份注册，测试与示例始终是同一份实现
+export const textRangeValueTypeMap = {
   textRange: {
     render: (text: unknown) => {
       // 表格单元格里 orderNo 是单个字符串，原样显示；范围数组才拼方向/区间
@@ -152,7 +153,7 @@ export default () => {
   const [result, setResult] = useState('');
 
   return (
-    <ProConfigProvider valueTypeMap={valueTypeMap}>
+    <ProConfigProvider valueTypeMap={textRangeValueTypeMap}>
       <div style={{ padding: 24, display: 'grid', gap: 24 }}>
         <div>
           <BetaSchemaForm<SearchValues, 'textRange'>
