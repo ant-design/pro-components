@@ -1,7 +1,7 @@
 import { composeRef, getNodeRef, omit, supportRef } from '@rc-component/util';
 import { Form } from 'antd';
-import type { NamePath } from 'antd/lib/form/interface';
 import React, { useContext, useEffect, useMemo } from 'react';
+import type { NamePath } from '../../../utils/antdTypes';
 import { ProFormContext } from '../../../utils/components/ProFormContext';
 import useDeepCompareMemo from '../../../utils/hooks/useDeepCompareMemo';
 import { useRefFunction } from '../../../utils/hooks/useRefFunction';

@@ -1,4 +1,5 @@
-﻿import dayjs from 'dayjs';
+﻿import type { DatePickerProps } from 'antd';
+import dayjs from 'dayjs';
 import weekOfYear from 'dayjs/plugin/weekOfYear';
 import React, { useState } from 'react';
 import { useFieldIntl as useIntl } from '../../internal/useFieldIntl';
@@ -24,8 +25,8 @@ const FieldDatePicker: ProFieldFC<
     variant?: 'outlined' | 'borderless' | 'filled' | 'underlined';
     picker?: 'time' | 'date' | 'week' | 'month' | 'quarter' | 'year';
   } & ProFieldLightProps,
-  Omit<import('antd').DatePickerProps, 'value'> & {
-    value?: import('antd').DatePickerProps['value'] | string;
+  Omit<DatePickerProps, 'value'> & {
+    value?: DatePickerProps['value'] | string;
   }
 > = (
   {

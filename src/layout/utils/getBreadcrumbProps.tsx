@@ -1,9 +1,6 @@
 import type { BreadcrumbProps } from 'antd';
-import type {
-  BreadcrumbItemType,
-  ItemType,
-} from 'antd/lib/breadcrumb/Breadcrumb';
 import type { ReactNode } from 'react';
+import type { BreadcrumbItemType } from '../../utils/antdTypes';
 import type { ProSettings } from '../defaultSettings';
 import type { ProLayoutProps } from '../ProLayout';
 import type { MenuDataItem, MessageDescriptor, WithFalse } from '../typing';
@@ -27,7 +24,7 @@ export type BreadcrumbProLayoutProps = {
   itemRender?: BreadcrumbProps['itemRender'];
 };
 
-type BreadcrumbRoute = ItemType & {
+type BreadcrumbRoute = BreadcrumbItemType & {
   linkPath?: string;
   path?: string;
   breadcrumbName?: string;
@@ -177,7 +174,7 @@ export const getBreadcrumbProps = (
       ...rest,
     );
   };
-  let items = routesArray as ItemType[] | undefined;
+  let items = routesArray as BreadcrumbItemType[] | undefined;
   // 如果面包屑渲染函数breadcrumbRender存在，则使用其渲染数组items
   if (breadcrumbRender) {
     items = breadcrumbRender(items || []) || undefined;

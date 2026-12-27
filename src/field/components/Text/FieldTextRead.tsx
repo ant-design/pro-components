@@ -1,14 +1,12 @@
 ﻿import React from 'react';
+import type { InputProps } from 'antd';
 import { ConfigProvider } from 'antd';
 import { clsx } from 'clsx';
 import { useStyle } from '../../../provider/useStyle';
 import type { ProFieldFC } from '../../types';
 
 type FieldTextReadProps = Parameters<
-  ProFieldFC<
-    { text: string; emptyText?: React.ReactNode },
-    import('antd').InputProps
-  >
+  ProFieldFC<{ text: string; emptyText?: React.ReactNode }, InputProps>
 >[0] & {
   emptyText: React.ReactNode;
 };

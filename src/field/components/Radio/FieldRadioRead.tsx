@@ -1,4 +1,5 @@
-﻿import {
+﻿import type { RadioGroupProps } from 'antd';
+import {
   objectToMap,
   proFieldParsingText,
 } from '../../../utils/proFieldParsingText';
@@ -7,7 +8,7 @@ import type { GroupProps } from './types';
 
 export function FieldRadioRead(
   props: Parameters<
-    ProFieldFC<GroupProps, import('antd').RadioGroupProps & { layout?: string }>
+    ProFieldFC<GroupProps, RadioGroupProps & { layout?: string }>
   >[0] & {
     optionsValueEnum: Record<string, React.ReactNode> | undefined;
   },

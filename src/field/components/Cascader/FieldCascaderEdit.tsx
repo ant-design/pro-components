@@ -7,7 +7,7 @@ import type { ProFieldFC } from '../../types';
 import type { GroupProps } from './types';
 
 type Props = Omit<
-  Parameters<ProFieldFC<GroupProps, import('antd').CascaderProps>>[0],
+  Parameters<ProFieldFC<GroupProps, CascaderProps>>[0],
   'options'
 > & {
   options: NonNullable<CascaderProps['options']>;
@@ -46,7 +46,7 @@ export function FieldCascaderEdit(props: Props): React.JSX.Element {
       }
       allowClear={fieldProps?.allowClear !== false}
       {...(fieldProps as Omit<
-        import('antd').CascaderProps,
+        CascaderProps,
         'multiple' | 'value' | 'defaultValue' | 'onChange'
       >)}
       onOpenChange={(isOpen) => {

@@ -1,14 +1,6 @@
 import { noteOnce } from '@rc-component/util';
 import type { TablePaginationConfig } from 'antd';
 import { ConfigProvider, Table } from 'antd';
-import type {
-  FilterValue as AntFilterValue,
-  SorterResult,
-} from 'antd/es/table/interface';
-import type {
-  SortOrder,
-  TableCurrentDataSource,
-} from 'antd/lib/table/interface';
 import { clsx } from 'clsx';
 import { isEmptyObject, isEqual } from 'es-toolkit/predicate';
 import React, {
@@ -37,6 +29,12 @@ import {
   useEditableArray,
   useRefFunction,
 } from '../utils';
+import type {
+  FilterValue as AntFilterValue,
+  SorterResult,
+  SortOrder,
+  TableCurrentDataSource,
+} from '../utils/antdTypes';
 import { TableContext, TableProvider } from './Store/Provide';
 import { useStyle } from './style';
 import { TableSearch } from './TableSearch';

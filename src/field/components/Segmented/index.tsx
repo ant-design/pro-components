@@ -1,4 +1,5 @@
-﻿import { Spin } from 'antd';
+﻿import type { SegmentedProps } from 'antd';
+import { Spin } from 'antd';
 import React, { useImperativeHandle, useRef } from 'react';
 import {
   isProFieldEditOrUpdateMode,
@@ -18,7 +19,7 @@ const FieldSegmented: ProFieldFC<
     text: string;
     emptyText?: React.ReactNode;
   } & FieldSelectProps,
-  Partial<import('antd').SegmentedProps>
+  Partial<SegmentedProps>
 > = (props, ref) => {
   const { mode, emptyText = '-' } = props;
 

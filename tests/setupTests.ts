@@ -1,4 +1,5 @@
 import '@testing-library/jest-dom/vitest';
+import type * as Antd from 'antd';
 import { theme } from 'antd';
 import crypto from 'crypto';
 import MockDate from 'mockdate';
@@ -20,7 +21,7 @@ vi.stubGlobal('ANT_DESIGN_PRO_ONLY_DO_NOT_USE_IN_YOUR_PRODUCTION', true);
 vi.stubEnv('TZ', 'UTC');
 
 vi.mock('antd', async (importActual) => {
-  const antd = await importActual<typeof import('antd')>();
+  const antd = await importActual<typeof Antd>();
   antd.theme.defaultConfig.hashed = false;
   return antd;
 });

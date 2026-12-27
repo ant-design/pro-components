@@ -1,8 +1,7 @@
-﻿import type { AnyObject } from 'antd/lib/_util/type';
-import type { GetRowKey } from 'antd/lib/table/interface';
-import { type Key, useMemo } from 'react';
+﻿import { type Key, useMemo } from 'react';
+import type { GetRowKey, TableRecord } from './antdTypes';
 
-const useLazyKVMap = <RecordType extends AnyObject = AnyObject>(
+const useLazyKVMap = <RecordType extends TableRecord = TableRecord>(
   data: readonly RecordType[],
   childrenColumnName: string,
   getRowKey: GetRowKey<RecordType>,

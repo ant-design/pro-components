@@ -2,7 +2,7 @@ import { PlusOutlined } from '@ant-design/icons';
 import { FieldContext, ListContext } from '@rc-component/form';
 import { omit } from '@rc-component/util';
 import { Button, Form } from 'antd';
-import type { FormListOperation } from 'antd/lib/form/FormList';
+import type { FormListOperation } from 'antd';
 import { clsx } from 'clsx';
 import type { CSSProperties } from 'react';
 import { useContext, useMemo, useRef, useState } from 'react';

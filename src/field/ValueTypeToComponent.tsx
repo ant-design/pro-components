@@ -1,4 +1,5 @@
-﻿import { Avatar } from 'antd';
+﻿import type { InputProps } from 'antd';
+import { Avatar } from 'antd';
 import type { ReactNode } from 'react';
 import { FieldText } from '.';
 import type { ProRenderFieldPropsType } from '../provider/typing/config';
@@ -309,7 +310,7 @@ const ValueTypeToComponentMap: Record<
     ) : (
       <FieldText
         {...props}
-        fieldProps={props.fieldProps as import('antd').InputProps | undefined}
+        fieldProps={props.fieldProps as InputProps | undefined}
         text={text as string}
       />
     ),

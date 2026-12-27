@@ -1,4 +1,5 @@
 ﻿import { omit } from '@rc-component/util';
+import type { SegmentedProps } from 'antd';
 import { Segmented } from 'antd';
 import React from 'react';
 import type { ProFieldFC } from '../../types';
@@ -10,7 +11,7 @@ type Props = Parameters<
       text: string;
       emptyText?: React.ReactNode;
     } & FieldSelectProps,
-    Partial<import('antd').SegmentedProps>
+    Partial<SegmentedProps>
   >
 >[0] & {
   options: unknown[];

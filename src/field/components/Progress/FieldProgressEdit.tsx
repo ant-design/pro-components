@@ -1,4 +1,5 @@
-﻿import { InputNumber } from 'antd';
+﻿import type { InputNumberProps, ProgressProps } from 'antd';
+import { InputNumber } from 'antd';
 import React from 'react';
 import type { ProFieldFC } from '../../types';
 
@@ -8,7 +9,7 @@ type Props = Parameters<
       text: number | string;
       placeholder?: string;
     },
-    import('antd').ProgressProps | import('antd').InputNumberProps<number>
+    ProgressProps | InputNumberProps<number>
   >
 >[0] & {
   placeholderValue: string;
@@ -18,9 +19,7 @@ export function FieldProgressEdit(props: Props, ref: React.Ref<unknown>) {
   const { text, mode, formItemRender, fieldProps, placeholderValue } = props;
   const dom = (
     <InputNumber
-      ref={
-        ref as React.Ref<React.ComponentRef<typeof import('antd').InputNumber>>
-      }
+      ref={ref as React.Ref<React.ComponentRef<typeof InputNumber>>}
       placeholder={placeholderValue}
       {...(fieldProps as object)}
     />

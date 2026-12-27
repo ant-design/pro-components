@@ -7,16 +7,16 @@ import {
 import { omit } from '@rc-component/util';
 import {
   Checkbox,
+  type CheckboxChangeEvent,
   ConfigProvider,
   Popover,
   Space,
   type TableColumnType,
   Tooltip,
   Tree,
+  type TreeDataNode as DataNode,
   Typography,
 } from 'antd';
-import type { CheckboxChangeEvent } from 'antd/lib/checkbox';
-import type { DataNode } from 'antd/lib/tree';
 import { clsx } from 'clsx';
 import React, { useContext, useMemo } from 'react';
 import { ProProvider, useIntl } from '../../../provider';

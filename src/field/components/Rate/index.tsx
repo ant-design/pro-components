@@ -1,4 +1,5 @@
-﻿import React from 'react';
+﻿import type { RateProps } from 'antd';
+import React from 'react';
 import {
   isProFieldEditOrUpdateMode,
   isProFieldReadMode,
@@ -14,7 +15,7 @@ const FieldRate: ProFieldFC<
   {
     text: string;
   },
-  import('antd').RateProps
+  RateProps
 > = (props, ref) => {
   const { mode } = props;
   if (isProFieldReadMode(mode)) {

@@ -1,8 +1,8 @@
-﻿import type { ButtonProps, InputProps } from 'antd';
+﻿import type { ButtonProps, InputProps, InputRef } from 'antd';
 import { Button, Form, Input } from 'antd';
-import type { NamePath } from 'antd/lib/form/interface';
 import React, { useEffect, useImperativeHandle, useState } from 'react';
 import { useIntl } from '../../../provider';
+import type { NamePath } from '../../../utils/antdTypes';
 import type { ProFormFieldItemProps } from '../../typing';
 import { createProFormField } from '../FormItem/createProFormField';
 
@@ -48,7 +48,7 @@ const BaseProFormCaptcha: React.FC<ProFormCaptchaProps> = React.forwardRef(
     const [timing, setTiming] = useState(false);
     const [loading, setLoading] = useState<boolean>();
     const containerRef = React.useRef<HTMLDivElement>(null);
-    const inputRef = React.useRef<import('antd').InputRef>(null);
+    const inputRef = React.useRef<InputRef>(null);
     // 这么写是为了防止restProps中 带入 onChange, defaultValue, rules props tabUtil
     const {
       rules: _rules,

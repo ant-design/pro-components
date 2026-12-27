@@ -1,7 +1,6 @@
 import { get } from '@rc-component/util';
 import type { PopoverProps } from 'antd';
 import { Form } from 'antd';
-import type { AnyObject } from 'antd/lib/_util/type';
 import React, {
   useCallback,
   useContext,
@@ -25,6 +24,7 @@ import {
   isDeepEqualReact,
   runFunction,
 } from '../../utils';
+import type { TableRecord } from '../../utils/antdTypes';
 import type { ProColumnType } from '../index';
 import type { ContainerType } from '../Store/Provide';
 
@@ -56,7 +56,7 @@ export const buildNamePath = (...rest: unknown[]): React.Key[] => {
 export const spellNamePath = (...rest: unknown[]): React.Key[] =>
   buildNamePath(...rest);
 
-type CellRenderFromItemProps<T extends AnyObject> = {
+type CellRenderFromItemProps<T extends TableRecord> = {
   text: React.ReactNode;
   valueType: ProColumnType['valueType'];
   index: number;
@@ -82,7 +82,7 @@ type CellRenderFromItemProps<T extends AnyObject> = {
   editableUtils: UseEditableUtilType<T & object>;
 };
 
-const CellRenderFromItem = <T extends AnyObject>(
+const CellRenderFromItem = <T extends TableRecord>(
   props: CellRenderFromItemProps<T>,
 ) => {
   const formContext = useContext(FieldContext);
@@ -354,7 +354,7 @@ const CellRenderFromItem = <T extends AnyObject>(
  * @param text
  * @param valueType
  */
-function cellRenderToFromItem<T extends AnyObject>(
+function cellRenderToFromItem<T extends TableRecord>(
   config: Omit<CellRenderFromItemProps<T>, 'columnProps' | 'rowData'> & {
     columnProps: ProColumnType<T>;
     rowData: T;

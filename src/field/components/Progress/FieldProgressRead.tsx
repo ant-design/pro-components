@@ -1,4 +1,5 @@
-﻿import { Progress } from 'antd';
+﻿import type { InputNumberProps, ProgressProps } from 'antd';
+import { Progress } from 'antd';
 import React from 'react';
 import type { ProFieldFC } from '../../types';
 import { getProgressStatus } from './utils';
@@ -9,7 +10,7 @@ type Props = Parameters<
       text: number | string;
       placeholder?: string;
     },
-    import('antd').ProgressProps | import('antd').InputNumberProps<number>
+    ProgressProps | InputNumberProps<number>
   >
 >[0] & {
   realValue: number | string;
@@ -17,11 +18,10 @@ type Props = Parameters<
 
 export function FieldProgressRead(props: Props, ref: React.Ref<unknown>) {
   const { mode, render, realValue } = props;
-  const fieldProps = props.fieldProps as
-    import('antd').ProgressProps | undefined;
+  const fieldProps = props.fieldProps as ProgressProps | undefined;
   const dom = (
     <Progress
-      ref={ref as React.Ref<React.ComponentRef<typeof import('antd').Progress>>}
+      ref={ref as React.Ref<React.ComponentRef<typeof Progress>>}
       size="small"
       style={{ minWidth: 100, maxWidth: 320 }}
       percent={realValue as number}

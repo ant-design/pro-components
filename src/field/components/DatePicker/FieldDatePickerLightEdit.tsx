@@ -1,3 +1,4 @@
+import type { DatePickerProps } from 'antd';
 import { DatePicker } from 'antd';
 import dayjs from 'dayjs';
 import React from 'react';
@@ -15,8 +16,8 @@ type Props = Parameters<
       variant?: 'outlined' | 'borderless' | 'filled' | 'underlined';
       picker?: 'time' | 'date' | 'week' | 'month' | 'quarter' | 'year';
     } & ProFieldLightProps,
-    Omit<import('antd').DatePickerProps, 'value'> & {
-      value?: import('antd').DatePickerProps['value'] | string;
+    Omit<DatePickerProps, 'value'> & {
+      value?: DatePickerProps['value'] | string;
     }
   >
 >[0] & {
@@ -75,11 +76,7 @@ export function FieldDatePickerLightEdit(
             picker={picker}
             showTime={showTime}
             format={format}
-            ref={
-              ref as React.Ref<
-                React.ComponentRef<typeof import('antd').DatePicker>
-              >
-            }
+            ref={ref as React.Ref<React.ComponentRef<typeof DatePicker>>}
             {...fieldProps}
             variant={variant ?? fieldProps?.variant}
             value={dayValue}

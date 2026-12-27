@@ -1,7 +1,6 @@
 import { get } from '@rc-component/util';
 import { Form } from 'antd';
-import type { NamePath } from 'antd/lib/form/interface';
-import type { GetRowKey } from 'antd/lib/table/interface';
+import type { GetRowKey, NamePath } from '../../../utils/antdTypes';
 import React, { useMemo } from 'react';
 import type { ProFormInstance } from '../../../form';
 import type { ParamsType } from '../../../provider';

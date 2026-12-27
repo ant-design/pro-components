@@ -1,4 +1,5 @@
-﻿import type {
+﻿import type { SelectProps } from 'antd';
+import type {
   ProFieldRequestData,
   ProFieldValueEnumType,
   RequestOptionsType,
@@ -9,7 +10,7 @@ import type { ProFieldLightProps } from '../../types';
 export type IndexedOption = RequestOptionsType<Record<string, unknown>>;
 
 export type FieldSelectProps<
-  FieldProps = Omit<import('antd').SelectProps<unknown>, 'options'> & {
+  FieldProps = Omit<SelectProps<unknown>, 'options'> & {
     fetchDataOnSearch?: boolean;
     fieldNames?: { children?: string };
     treeData?: import('../../../utils').RequestOptionsType[];
@@ -46,10 +47,7 @@ export type FieldSelectProps<
 
 // Select's custom editor receives the control mode when one is configured.
 export type FieldSelectFullProps = FieldSelectProps &
-  Pick<
-    import('antd').SelectProps<unknown>,
-    'fieldNames' | 'style' | 'className'
-  >;
+  Pick<SelectProps<unknown>, 'fieldNames' | 'style' | 'className'>;
 type FieldProps = Parameters<
   import('../../types').ProFieldFC<FieldSelectFullProps>
 >[0];
@@ -59,7 +57,7 @@ export type SelectFieldProps = Omit<FieldProps, 'formItemRender'> & {
     text: EditorArgs[0],
     props: Omit<import('../../../provider').ProFieldFCRenderProps, 'mode'> &
       Record<string, unknown> & {
-        mode?: FieldProps['mode'] | import('antd').SelectProps['mode'];
+        mode?: FieldProps['mode'] | SelectProps['mode'];
       },
     dom: EditorArgs[2],
   ): React.JSX.Element;

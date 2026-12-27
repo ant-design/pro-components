@@ -91,11 +91,7 @@ const InputNumberPopover: React.ForwardRefExoticComponent<
     if (!dom) {
       return (
         <InputNumber
-          ref={
-            ref as React.Ref<
-              React.ComponentRef<typeof import('antd').InputNumber>
-            >
-          }
+          ref={ref as React.Ref<React.ComponentRef<typeof InputNumber>>}
           {...rest}
           value={value}
           onChange={onChange}
@@ -115,11 +111,7 @@ const InputNumberPopover: React.ForwardRefExoticComponent<
         }}
       >
         <InputNumber
-          ref={
-            ref as React.Ref<
-              React.ComponentRef<typeof import('antd').InputNumber>
-            >
-          }
+          ref={ref as React.Ref<React.ComponentRef<typeof InputNumber>>}
           {...rest}
           value={value}
           onChange={onChange}

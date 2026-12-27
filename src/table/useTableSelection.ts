@@ -1,5 +1,5 @@
 import { useControlledState } from '@rc-component/util';
-import type { GetRowKey } from 'antd/lib/table/interface';
+import type { GetRowKey } from '../utils/antdTypes';
 import React, { Key, useCallback, useEffect, useMemo } from 'react';
 import type { ParamsType } from '../provider';
 import { useRefFunction } from '../utils';

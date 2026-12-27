@@ -1,14 +1,12 @@
-﻿import { Image } from 'antd';
+﻿import type { ImageProps, InputProps } from 'antd';
+import { Image } from 'antd';
 import React from 'react';
 import type { ProFieldFC } from '../../types';
 import type { FieldImageProps } from './types';
 
 export function FieldImageRead(
   props: Parameters<
-    ProFieldFC<
-      FieldImageProps,
-      Omit<import('antd').ImageProps, 'placeholder'> | import('antd').InputProps
-    >
+    ProFieldFC<FieldImageProps, Omit<ImageProps, 'placeholder'> | InputProps>
   >[0],
   ref: React.Ref<unknown>,
 ) {
@@ -18,7 +16,7 @@ export function FieldImageRead(
       {...{ ref }}
       width={width || 32}
       src={text}
-      {...(fieldProps as import('antd').ImageProps)}
+      {...(fieldProps as ImageProps)}
     />
   );
   if (render) {

@@ -1,4 +1,5 @@
-﻿import React, { useCallback, useMemo } from 'react';
+﻿import type { InputNumberProps } from 'antd';
+import React, { useCallback, useMemo } from 'react';
 import { getMoneyIntl } from '../../internal/fieldLocale';
 import {
   isProFieldEditOrUpdateMode,
@@ -18,7 +19,7 @@ export type { FieldMoneyProps };
  */
 const FieldMoney: ProFieldFC<
   FieldMoneyProps,
-  Omit<import('antd').InputNumberProps<string | number>, 'onBlur'> & {
+  Omit<InputNumberProps<string | number>, 'onBlur'> & {
     onBlur?: (value: string) => void;
   } & Partial<FieldMoneyProps> & { visible?: boolean; open?: boolean }
 > = (

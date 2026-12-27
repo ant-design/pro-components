@@ -1,4 +1,5 @@
-﻿import dayjs from 'dayjs';
+﻿import type { TimePickerProps } from 'antd';
+import dayjs from 'dayjs';
 import React from 'react';
 import type { ProFieldFC, ProFieldLightProps } from '../../types';
 
@@ -9,7 +10,7 @@ type Props = Parameters<
       format?: string;
       variant?: 'outlined' | 'borderless' | 'filled' | 'underlined';
     } & ProFieldLightProps,
-    import('antd').TimePickerProps
+    TimePickerProps
   >
 >[0] & {
   displayFormat: string;

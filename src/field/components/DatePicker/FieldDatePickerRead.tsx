@@ -1,4 +1,5 @@
-﻿import type { ProFieldFC, ProFieldLightProps } from '../../types';
+﻿import type { DatePickerProps } from 'antd';
+import type { ProFieldFC, ProFieldLightProps } from '../../types';
 import { formatDate } from './datePickerUtils';
 
 type Props = Parameters<
@@ -10,8 +11,8 @@ type Props = Parameters<
       variant?: 'outlined' | 'borderless' | 'filled' | 'underlined';
       picker?: 'time' | 'date' | 'week' | 'month' | 'quarter' | 'year';
     } & ProFieldLightProps,
-    Omit<import('antd').DatePickerProps, 'value'> & {
-      value?: import('antd').DatePickerProps['value'] | string;
+    Omit<DatePickerProps, 'value'> & {
+      value?: DatePickerProps['value'] | string;
     }
   >
 >[0] & {

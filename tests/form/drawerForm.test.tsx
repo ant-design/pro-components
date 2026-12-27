@@ -1,5 +1,6 @@
 ﻿import { DrawerForm, ModalForm, ProFormText } from '@ant-design/pro-components';
 import { fireEvent, getByText, render, waitFor } from '@testing-library/react';
+import type { FormInstance } from 'antd';
 import { Button, Form } from 'antd';
 import React, { act } from 'react';
 import { describe, expect, it, vi } from 'vitest';
@@ -732,7 +733,7 @@ describe('DrawerForm', () => {
     const { name, Comp, close, props } = item;
     it(`📦 ${name} resetFields when destroy`, async () => {
       const fn = vi.fn();
-      let formInstance!: import('antd').FormInstance;
+      let formInstance!: FormInstance;
 
       const App = () => {
         const [form] = Form.useForm();

@@ -1,4 +1,5 @@
-﻿import { Tooltip } from 'antd';
+﻿import type { DatePickerProps } from 'antd';
+import { Tooltip } from 'antd';
 import dayjs from 'dayjs';
 import type { ProFieldFC } from '../../types';
 
@@ -9,7 +10,7 @@ type Props = Parameters<
       format?: string;
       variant?: 'outlined' | 'borderless' | 'filled' | 'underlined';
     },
-    import('antd').DatePickerProps
+    DatePickerProps
   >
 >[0];
 

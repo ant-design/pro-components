@@ -1,4 +1,5 @@
-﻿import { InputNumber } from 'antd';
+﻿import type { InputNumberProps } from 'antd';
+import { InputNumber } from 'antd';
 import React from 'react';
 import type { ProFieldFC } from '../../types';
 import type { FieldDigitProps } from './types';
@@ -6,7 +7,7 @@ import type { FieldDigitProps } from './types';
 type Props = Parameters<
   ProFieldFC<
     FieldDigitProps,
-    import('antd').InputNumberProps<string | number> & {
+    InputNumberProps<string | number> & {
       intlProps?: Intl.NumberFormatOptions;
     }
   >
@@ -24,9 +25,7 @@ export function FieldDigitEdit(props: Props, ref: React.Ref<unknown>) {
   } = props;
   const dom = (
     <InputNumber
-      ref={
-        ref as React.Ref<React.ComponentRef<typeof import('antd').InputNumber>>
-      }
+      ref={ref as React.Ref<React.ComponentRef<typeof InputNumber>>}
       min={0}
       placeholder={placeholderValue}
       {...fieldProps}

@@ -1,15 +1,13 @@
-﻿import { ConfigProvider, Input } from 'antd';
+﻿import type { InputProps, InputRef } from 'antd';
+import { ConfigProvider, Input } from 'antd';
 import React from 'react';
 import type { IntlType } from '../../../provider';
 import type { ProFieldFC } from '../../types';
 
 type FieldTextEditProps = Parameters<
-  ProFieldFC<
-    { text: string; emptyText?: React.ReactNode },
-    import('antd').InputProps
-  >
+  ProFieldFC<{ text: string; emptyText?: React.ReactNode }, InputProps>
 >[0] & {
-  inputRef: React.RefObject<import('antd').InputRef>;
+  inputRef: React.RefObject<InputRef>;
   intl: IntlType;
 };
 

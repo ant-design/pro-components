@@ -1,5 +1,5 @@
-import type { NamePath } from 'antd/lib/form/interface';
 import React from 'react';
+import type { NamePath } from '../../../utils/antdTypes';
 import ProFormDependency from '../Dependency';
 
 export type ProFormFieldDependencyBranchProps = {

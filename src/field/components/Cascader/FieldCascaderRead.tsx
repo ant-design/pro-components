@@ -37,7 +37,7 @@ function getOptionsByPath(
 
 export function FieldCascaderRead(
   props: Omit<
-    Parameters<ProFieldFC<GroupProps, import('antd').CascaderProps>>[0],
+    Parameters<ProFieldFC<GroupProps, CascaderProps>>[0],
     'options'
   > & {
     optionsValueEnum: OptionsValueEnum;
@@ -77,9 +77,7 @@ export function FieldCascaderRead(
       );
       return rest.fieldProps.displayRender(
         labels as string[],
-        path as Parameters<
-          NonNullable<import('antd').CascaderProps['displayRender']>
-        >[1],
+        path as Parameters<NonNullable<CascaderProps['displayRender']>>[1],
       );
     }
 

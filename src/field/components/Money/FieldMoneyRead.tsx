@@ -1,4 +1,5 @@
-﻿import React from 'react';
+﻿import type { InputNumberProps } from 'antd';
+import React from 'react';
 import type { ProFieldFC } from '../../types';
 import { getTextByLocale } from './moneyFormat';
 import type { FieldMoneyProps } from './types';
@@ -7,7 +8,7 @@ type Props = Omit<
   Parameters<
     ProFieldFC<
       FieldMoneyProps,
-      Omit<import('antd').InputNumberProps<string | number>, 'onBlur'> & {
+      Omit<InputNumberProps<string | number>, 'onBlur'> & {
         onBlur?: (value: string) => void;
       } & Partial<FieldMoneyProps> & { visible?: boolean; open?: boolean }
     >

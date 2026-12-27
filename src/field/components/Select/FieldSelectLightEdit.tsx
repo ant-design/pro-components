@@ -1,4 +1,4 @@
-import type { GetRef } from 'antd';
+import type { GetRef, SelectProps } from 'antd';
 import { Select } from 'antd';
 import React from 'react';
 import type { IntlType } from '../../../provider';
@@ -13,7 +13,7 @@ export type FieldSelectLightEditProps = SelectFieldProps & {
   fetchData: (keyWord?: string) => void;
   resetData: () => void;
   inputRef: React.RefObject<GetRef<typeof Select>>;
-  componentSize: import('antd').SelectProps['size'];
+  componentSize: SelectProps['size'];
 };
 
 export function FieldSelectLightEdit(props: FieldSelectLightEditProps) {
@@ -42,14 +42,14 @@ export function FieldSelectLightEdit(props: FieldSelectLightEditProps) {
       ref={inputRef as unknown as React.RefObject<HTMLDivElement>}
       allowClear
       size={componentSize}
-      options={options as import('antd').SelectProps['options']}
+      options={options as SelectProps['options']}
       label={label}
       labelVariant={variant}
       placeholder={intl.getMessage('tableForm.selectPlaceholder', '请选择')}
       lightLabel={lightLabel}
       labelTrigger={labelTrigger}
       fetchData={fetchData}
-      {...(fieldProps as import('antd').SelectProps)}
+      {...(fieldProps as SelectProps)}
     />
   );
 

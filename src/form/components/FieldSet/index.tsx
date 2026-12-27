@@ -1,5 +1,5 @@
 import { toArray } from '@rc-component/util';
-import type { SpaceProps } from 'antd';
+import type { ColProps, RowProps, SpaceProps } from 'antd';
 import { Space } from 'antd';
 import React, { useCallback, useImperativeHandle } from 'react';
 import { runFunction, useRefFunction } from '../../../utils';
@@ -11,8 +11,8 @@ import { createProFormField } from '../FormItem/createProFormField';
 export type ProFormFieldSetProps<T = unknown> = {
   value?: T[];
   onChange?: (value: T[]) => void;
-  colProps?: import('antd').ColProps;
-  rowProps?: import('antd').RowProps;
+  colProps?: ColProps;
+  rowProps?: RowProps;
   space?: SpaceProps | GroupProps;
   valuePropName?: string;
   type?: 'space' | 'group';

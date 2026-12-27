@@ -7,6 +7,7 @@ import {
   renderHook,
   waitFor,
 } from '@testing-library/react';
+import type { FormInstance } from 'antd';
 import { Form } from 'antd';
 import React from 'react';
 import { expect, it, vi } from 'vitest';
@@ -304,7 +305,7 @@ it('keeps the saved form value while cancel restores only the other row', async 
   ];
   const onCancel = vi.fn();
   const setDataSource = vi.fn();
-  const formRef = React.createRef<import('antd').FormInstance>();
+  const formRef = React.createRef<FormInstance>();
   function Table() {
     const [form] = Form.useForm();
     const edit = useEditableArray<Row>({
@@ -359,7 +360,7 @@ it('keeps the saved form value while cancel restores only the other row', async 
 });
 
 it('discards the unnamed table draft after save so re-editing uses refreshed data', async () => {
-  const formRef = React.createRef<import('antd').FormInstance>();
+  const formRef = React.createRef<FormInstance>();
   const onCancel = vi.fn();
   const setDataSource = vi.fn();
   function Table({ title }: { title: string }) {

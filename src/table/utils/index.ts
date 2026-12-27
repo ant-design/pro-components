@@ -1,14 +1,15 @@
 import type { TablePaginationConfig } from 'antd';
-import type {
-  FilterValue as AntFilterValue,
-  SorterResult,
-  SortOrder,
-} from 'antd/lib/table/interface';
 import { isEqual } from 'es-toolkit/predicate';
 import type React from 'react';
 import { type ReactElement, Key } from 'react';
 import type { ProCardProps } from '../../card';
 import type { IntlType } from '../../provider';
+import type {
+  FilterValue as AntFilterValue,
+  GetRowKey,
+  SorterResult,
+  SortOrder,
+} from '../../utils/antdTypes';
 import type {
   ActionType,
   Bordered,
@@ -545,15 +546,11 @@ export function resolveTableViewDefaultDom(
  * number / symbol 类型在运行时作为属性名使用（通过 String() 转换）。
  */
 export function buildEditableTableRowKey<DataType extends object>(
-  rowKey:
-    | string
-    | number
-    | symbol
-    | import('antd/lib/table/interface').GetRowKey<DataType>,
+  rowKey: string | number | symbol | GetRowKey<DataType>,
   name: unknown,
-): import('antd/lib/table/interface').GetRowKey<DataType> {
+): GetRowKey<DataType> {
   if (typeof rowKey === 'function') {
-    return rowKey as import('antd/lib/table/interface').GetRowKey<DataType>;
+    return rowKey as GetRowKey<DataType>;
   }
   const rowKeyStr = String(rowKey);
   return (record: DataType, index?: number): React.Key => {
@@ -580,7 +577,7 @@ export function resolveEditingPayloadForRowEditableOnChange<
 >(
   keys: Key[],
   dataSource: readonly DataType[] | undefined,
-  getRowKey: import('antd/lib/table/interface').GetRowKey<DataType>,
+  getRowKey: GetRowKey<DataType>,
   editableType: 'single' | 'multiple' | undefined,
   childrenColumnName = 'children',
 ): DataType | DataType[] {

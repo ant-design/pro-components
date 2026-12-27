@@ -1,4 +1,5 @@
-﻿import { ConfigProvider, Form, Spin } from 'antd';
+﻿import type { RadioGroupProps } from 'antd';
+import { ConfigProvider, Form, Spin } from 'antd';
 import React, { useContext, useImperativeHandle, useRef } from 'react';
 import { useStyle } from '../../../provider/useStyle';
 import {
@@ -18,7 +19,7 @@ export type { GroupProps };
  */
 const FieldRadio: ProFieldFC<
   GroupProps,
-  import('antd').RadioGroupProps & { layout?: string }
+  RadioGroupProps & { layout?: string }
 > = ({ radioType, formItemRender, mode, render, ...rest }, ref) => {
   const { getPrefixCls } = useContext(ConfigProvider.ConfigContext);
   const layoutClassName = getPrefixCls('pro-field-radio');
@@ -86,7 +87,7 @@ const FieldRadio: ProFieldFC<
         formItemRender={formItemRender}
         mode={mode}
         render={render}
-        options={options as import('antd').RadioGroupProps['options']}
+        options={options as RadioGroupProps['options']}
         loading={loading}
         radioRef={radioRef}
         layoutClassName={layoutClassName}

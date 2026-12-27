@@ -1,4 +1,4 @@
-import type { SortOrder } from 'antd/lib/table/interface';
+import type { SortOrder } from '../utils/antdTypes';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import type { ParamsType } from '../provider';
 import { stringify, useRefFunction } from '../utils';

@@ -1,4 +1,5 @@
 ﻿import { omit } from '@rc-component/util';
+import type { InputNumber, InputNumberProps } from 'antd';
 import React from 'react';
 import type { ProFieldFC } from '../../types';
 import InputNumberPopover from './InputNumberPopover';
@@ -13,7 +14,7 @@ type Props = Omit<
   Parameters<
     ProFieldFC<
       FieldMoneyProps,
-      Omit<import('antd').InputNumberProps<string | number>, 'onBlur'> & {
+      Omit<InputNumberProps<string | number>, 'onBlur'> & {
         onBlur?: (value: string) => void;
       } & Partial<FieldMoneyProps> & { visible?: boolean; open?: boolean }
     >
@@ -76,9 +77,7 @@ export function FieldMoneyEdit(props: Props, ref: React.Ref<unknown>) {
         }
         return localeText;
       }}
-      ref={
-        ref as React.Ref<React.ComponentRef<typeof import('antd').InputNumber>>
-      }
+      ref={ref as React.Ref<React.ComponentRef<typeof InputNumber>>}
       precision={precision}
       formatter={(value) => {
         if (value && moneySymbol) {

@@ -6,6 +6,7 @@ import {
   render,
   waitFor,
 } from '@testing-library/react';
+import type { FormInstance } from 'antd';
 import { Button, Form } from 'antd';
 import { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -142,8 +143,8 @@ describe('#9789 destroyOnHidden should clear the form of overlay forms', () => {
   });
 
   it('resets the instance mounted for this session when form changes while closing', async () => {
-    let formA!: import('antd').FormInstance;
-    let formB!: import('antd').FormInstance;
+    let formA!: FormInstance;
+    let formB!: FormInstance;
 
     const Demo = () => {
       const [a] = Form.useForm();

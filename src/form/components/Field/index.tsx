@@ -1,4 +1,5 @@
-﻿import React, { useContext, useMemo } from 'react';
+﻿import type { FormItemProps } from 'antd';
+import React, { useContext, useMemo } from 'react';
 import { ProField } from '../../../field';
 import type { FieldLevelRenderer } from '../../../field/ValueTypeToComponent';
 import type { ProFieldValueTypeInput, ProSchema } from '../../../utils';
@@ -27,7 +28,7 @@ export type ProFormFieldProps<
          * dependencies value
          */
         dependenciesValues?: Record<string, unknown>;
-        originDependencies?: import('antd').FormItemProps['dependencies'];
+        originDependencies?: FormItemProps['dependencies'];
       },
       'form',
       ProFieldValueTypeInput

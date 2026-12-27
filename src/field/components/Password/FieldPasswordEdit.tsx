@@ -18,11 +18,7 @@ export function FieldPasswordEdit(props: Props, ref: React.Ref<unknown>) {
   const dom = (
     <Input.Password
       placeholder={intl.getMessage('tableForm.inputPlaceholder', '请输入')}
-      ref={
-        ref as React.Ref<
-          React.ComponentRef<typeof import('antd').Input.Password>
-        >
-      }
+      ref={ref as React.Ref<React.ComponentRef<typeof Input.Password>>}
       {...fieldProps}
     />
   );
