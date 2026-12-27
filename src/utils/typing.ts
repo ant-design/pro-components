@@ -24,10 +24,10 @@ import type {
   TreeSelectProps,
 } from 'antd';
 import type { RangePickerProps } from 'antd/lib/date-picker';
-import type { PasswordProps, TextAreaProps } from 'antd/lib/input';
+import type { PasswordProps } from 'antd/lib/input';
 import type { ReactNode } from 'react';
 import type { ProSchemaValueEnumType } from '../provider';
-import type { NamePath } from './antdTypes';
+import type { NamePath, TextAreaProps } from './antdTypes';
 import type { UseEditableUtilType } from './useEditableArray';
 
 // 兼容 antd 6.x 版本

@@ -1,10 +1,11 @@
 ﻿import { omit } from '@rc-component/util';
 import React from 'react';
+import type { TextAreaProps } from '../../../utils/antdTypes';
 import type { ProFieldFC } from '../../types';
 import FieldTextAreaReadonly from './readonly';
 
 type Props = Parameters<
-  ProFieldFC<{ text: string }, import('antd/es/input').TextAreaProps>
+  ProFieldFC<{ text: string }, TextAreaProps>
 >[0];
 
 export function FieldTextAreaRead(props: Props, ref: React.Ref<unknown>) {

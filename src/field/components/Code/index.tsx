@@ -4,6 +4,7 @@ import {
   isProFieldEditOrUpdateMode,
   isProFieldReadMode,
 } from '../../internal/fieldMode';
+import type { TextAreaProps } from '../../../utils/antdTypes';
 import type { ProFieldFC } from '../../types';
 import { FieldCodeEdit } from './FieldCodeEdit';
 import { FieldCodeRead } from './FieldCodeRead';
@@ -17,7 +18,7 @@ const FieldCode: ProFieldFC<
     text: string;
     language?: 'json' | 'text';
   },
-  import('antd/es/input').TextAreaProps
+  TextAreaProps
 > = ({ text, mode, language = 'text', ...rest }, ref) => {
   const code = languageFormat(text, language) as string;
   const { token } = proTheme.useToken();
