@@ -16,6 +16,7 @@ import type {
   RateProps,
   SegmentedProps,
   SelectProps,
+  SliderRangeProps,
   SliderSingleProps,
   SpaceProps,
   SwitchProps,
@@ -24,7 +25,6 @@ import type {
 } from 'antd';
 import type { RangePickerProps } from 'antd/lib/date-picker';
 import type { PasswordProps, TextAreaProps } from 'antd/lib/input';
-import type { SliderRangeProps } from 'antd/lib/slider';
 import type { ReactNode } from 'react';
 import type { ProSchemaValueEnumType } from '../provider';
 import type { NamePath } from './antdTypes';
