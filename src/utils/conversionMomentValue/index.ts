@@ -290,7 +290,7 @@ export const conversionMomentValue = <T>(
           dateFormatter,
           valueTypeMap,
           omitNil,
-          [valueKey, `${index}`].flat(1),
+          [...namePath, `${index}`],
           transformMap,
         );
       });
