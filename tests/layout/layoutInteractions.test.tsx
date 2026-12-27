@@ -83,3 +83,43 @@ it('reads layout settings from the URL and writes the changed layout back', asyn
     window.history.replaceState({}, '', original);
   }
 });
+
+it('keeps the URL untouched when disableUrlParams is omitted', async () => {
+  // 默认不同步 URL（文档默认值 true），读写两个方向都不同步：
+  // 初始布局不取自 URL 里的 layout=top，改了设置后查询串也原样保留
+  vi.stubEnv('NODE_ENV', 'TEST');
+  const original = window.location.href;
+  const onSettingChange = vi.fn();
+  window.history.replaceState({}, '', '?layout=top&other=kept');
+  try {
+    const view = render(
+      <SettingDrawer
+        collapse
+        defaultSettings={{ layout: 'side', headerRender: false }}
+        onSettingChange={onSettingChange}
+      />,
+    );
+    const tickDisplay = (key: string) =>
+      (
+        view.baseElement.querySelector(
+          `[class*="block-checkbox-item-${key}"] [class*="block-checkbox-selectIcon"]`,
+        ) as HTMLElement | null
+      )?.style.display;
+    await waitFor(() => expect(tickDisplay('side')).toBe('block'));
+    expect(tickDisplay('top')).toBe('none');
+    fireEvent.click(
+      view.baseElement.querySelector('[class*="block-checkbox-item-top"]')!,
+    );
+    await waitFor(() =>
+      expect(onSettingChange).toHaveBeenCalledWith(
+        expect.objectContaining({ layout: 'top' }),
+      ),
+    );
+    expect(new URLSearchParams(location.search).toString()).toBe(
+      'layout=top&other=kept',
+    );
+  } finally {
+    vi.unstubAllEnvs();
+    window.history.replaceState({}, '', original);
+  }
+});
