@@ -2915,7 +2915,7 @@ describe('CompactFilter', () => {
   });
 
   it('🪕 textRange editor clears value when both ends are emptied', async () => {
-    // 两端都清空后离开编辑器：示例把值归一为 undefined（提交时被省略），
+    // 两端都清空：示例把值归一为 undefined（提交时被省略），
     // 而不是留下 [undefined, undefined]（它不是 nil，会被当作有效范围提交）
     const onFinish = vi.fn();
     render(
@@ -2940,6 +2940,36 @@ describe('CompactFilter', () => {
     });
     fireEvent.click(screen.getByTestId('compact-filter-confirm'));
     fireEvent.click(document.querySelector('.ant-input-search-btn')!);
+    await waitFor(() => expect(onFinish).toHaveBeenCalled());
+    const values = onFinish.mock.calls.at(-1)?.[0] as Record<string, unknown>;
+    expect(values.orderNo).toBeUndefined();
+  });
+
+  it('🪕 textRange editor clears emptied range before an Enter submit', async () => {
+    // QueryFilter 里按 Enter 直接提交，输入框不会失焦：双空归一要在值变化时
+    // 就做完，不能等失焦，否则 onFinish 收到 [undefined, undefined] 而不是省略
+    const onFinish = vi.fn();
+    const { container } = render(
+      <ProConfigProvider valueTypeMap={textRangeValueTypeMap}>
+        <BetaSchemaForm
+          layoutType="QueryFilter"
+          initialValues={{ orderNo: ['A100', 'A200'] }}
+          onFinish={onFinish}
+          columns={[
+            { title: '订单号', dataIndex: 'orderNo', valueType: 'textRange' },
+          ]}
+        />
+      </ProConfigProvider>,
+    );
+    // QueryFilter 自带一个空 input，按编辑器容器取，避免依赖 placeholder 文案
+    const inputs = container.querySelectorAll('.ant-space-compact input');
+    expect(inputs.length).toBe(2);
+    expect((inputs[0] as HTMLInputElement).value).toBe('A100');
+    expect((inputs[1] as HTMLInputElement).value).toBe('A200');
+    fireEvent.change(inputs[0], { target: { value: '' } });
+    fireEvent.change(inputs[1], { target: { value: '' } });
+    // 不触发 blur，直接回车提交
+    fireEvent.keyDown(inputs[1], { key: 'Enter' });
     await waitFor(() => expect(onFinish).toHaveBeenCalled());
     const values = onFinish.mock.calls.at(-1)?.[0] as Record<string, unknown>;
     expect(values.orderNo).toBeUndefined();

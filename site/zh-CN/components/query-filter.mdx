@@ -185,7 +185,7 @@ CompactFilter 为手动提交：增删或编辑标签不会自动触发 `onFinis
 
 #### 字符串范围（订单号 / 注册号等）
 
-pro-components 没有内置的字符串范围 valueType：`digitRange` 是两个 `InputNumber`，订单号、注册号等带字母前缀的编号输不进去。可以通过 `ProConfigProvider` 的 `valueTypeMap` 注册一个自定义 `textRange`（两个 `Input` + `~` 分隔，值格式 `[string, string]`，单边为空时该侧为 `undefined`（只有首值表示 `>=` 首值、标签「≥ A100」，只有尾值表示 `<=` 尾值、标签「≤ A200」，后端按字典序比较即可），两端顺序颠倒时离开编辑器失焦按字典序自动交换，焦点在两个 `Input` 之间切换时不交换）。CompactFilter 按 valueType 名推断编辑形态，名字带 `Range` 即进范围面板、标签显示为「A100 - A200」，在 `BetaSchemaForm`（`layoutType="CompactFilter"`）与 ProTable（`search={{ filterType: 'compact' }}`）中写 `valueType: 'textRange'` 即可，无需改 CompactFilter 代码。QueryFilter 同样可用（直接渲染编辑器，没有标签格式化这一步）；LightFilter 则需额外提供标签格式化，不能无条件照搬，见下方示例。
+pro-components 没有内置的字符串范围 valueType：`digitRange` 是两个 `InputNumber`，订单号、注册号等带字母前缀的编号输不进去。可以通过 `ProConfigProvider` 的 `valueTypeMap` 注册一个自定义 `textRange`（两个 `Input` + `~` 分隔，值格式 `[string, string]`，单边为空时该侧为 `undefined`（只有首值表示 `>=` 首值、标签「≥ A100」，只有尾值表示 `<=` 尾值、标签「≤ A200」，后端按字典序比较即可），两端都为空时整个值为 `undefined`，两端顺序颠倒时离开编辑器失焦按字典序自动交换，焦点在两个 `Input` 之间切换时不交换）。CompactFilter 按 valueType 名推断编辑形态，名字带 `Range` 即进范围面板、标签显示为「A100 - A200」，在 `BetaSchemaForm`（`layoutType="CompactFilter"`）与 ProTable（`search={{ filterType: 'compact' }}`）中写 `valueType: 'textRange'` 即可，无需改 CompactFilter 代码。QueryFilter 同样可用（直接渲染编辑器，没有标签格式化这一步）；LightFilter 则需额外提供标签格式化，不能无条件照搬，见下方示例。
 
 ```tsx file="<root>/demos/form/query-filter/compact-filter-text-range.tsx" title="紧凑筛选 — 自定义 textRange 字符串范围" preview
 ```

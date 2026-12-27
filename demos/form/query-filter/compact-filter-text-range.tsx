@@ -13,7 +13,8 @@ import { useState, type FocusEvent } from 'react';
 // 订单号 / 注册号等非纯数字编号的范围筛选：pro-components 没有内置的
 // string range valueType（digitRange 是 InputNumber，输不了字母），
 // 可以通过 ProConfigProvider 的 valueTypeMap 注册一个自定义 textRange。
-// 值格式为 [string, string]，单边为空时该侧为 undefined：
+// 值格式为 [string, string]，单边为空时该侧为 undefined，
+// 两端都为空时整个值为 undefined：
 // 只有首值表示 >= 首值（标签「≥ A100」），只有尾值表示 <= 尾值（标签「≤ A200」）；
 // 两端都填且顺序颠倒时，离开编辑器失焦按字典序自动交换；
 // 焦点只是在两个 Input 之间切换时不交换，避免改首端时被旧尾端顶掉。
@@ -31,7 +32,9 @@ const TextRangeEditor = ({
   const handleChange = (index: 0 | 1, text: string) => {
     const next: TextRangeValue = [value?.[0], value?.[1]];
     next[index] = text || undefined;
-    onChange?.(next);
+    // 两端都空时在这里就归一为 undefined：提交不一定经过失焦
+    // （如 QueryFilter 里按 Enter 直接提交），不能等到失焦再清理
+    onChange?.(next[0] || next[1] ? next : undefined);
   };
 
   const handleBlur = (event: FocusEvent<HTMLElement>) => {
@@ -46,8 +49,6 @@ const TextRangeEditor = ({
     const [start, end] = value ?? [];
     if (start && end && start > end) {
       onChange?.([end, start]);
-    } else if (!start && !end) {
-      onChange?.(undefined);
     }
   };
 
