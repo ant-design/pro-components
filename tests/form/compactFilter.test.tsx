@@ -1313,6 +1313,32 @@ describe('CompactFilter', () => {
     },
   );
 
+  it.each([false, true])(
+    '🪕 reopening a labeled select keeps its value with preserve=%s',
+    async (preserve) => {
+      const formRef = React.createRef<ProFormInstance>();
+      const city = { label: '杭州', value: 'hz' };
+      render(
+        <CompactFilter formRef={formRef} preserve={preserve}>
+          <CompactFilter.select
+            name="city"
+            label="城市"
+            options={[city]}
+            fieldProps={{ mode: 'multiple', labelInValue: true }}
+          />
+        </CompactFilter>,
+      );
+      await waitFor(() => expect(formRef.current).toBeTruthy());
+      act(() => formRef.current?.setFieldsValue({ city: [city] }));
+      fireEvent.click(await screen.findByTestId('compact-filter-tag-city'));
+      const panel = await screen.findByTestId('compact-filter-panel');
+      expect(panel.textContent).toContain('杭州');
+      fireEvent.click(screen.getByTestId('compact-filter-confirm'));
+      await expectPanelClosed('compact-filter-panel');
+      expect(formRef.current?.getFieldValue('city')).toEqual([city]);
+    },
+  );
+
   it('🪕 grouped options fall back to generic editor panel', async () => {
     render(
       <CompactFilter>

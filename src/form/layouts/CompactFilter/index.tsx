@@ -11,6 +11,7 @@ import React, {
   useCallback,
   useContext,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -426,6 +427,24 @@ const CompactFilterContainer: React.FC<{
   const editingField =
     panel?.mode === 'edit' ? fieldMap.get(panel.key) : undefined;
   const editingKind = editingField ? kindMap.get(editingField.key) : undefined;
+
+  // preserve=false 时，隐藏字段卸载可能清掉选中值。只在切换到编辑面板时
+  // 恢复打开前的值，避免覆盖用户在面板内的修改。
+  useLayoutEffect(() => {
+    const snapshot = snapshotRef.current;
+    if (
+      editingField &&
+      snapshot?.key === editingField.key &&
+      getSelectBehavior(editingField.element).native &&
+      !isDeepEqualReact(
+        form.getFieldValue(editingField.namePath),
+        snapshot.value,
+      )
+    ) {
+      form.setFieldValue(editingField.namePath, snapshot.value);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [form, panel]);
 
   // 重置后标签恢复到初始条件（defaultActiveFields / initialValues 有值的字段）
   const firstResetSignal = useRef(resetSignal);
