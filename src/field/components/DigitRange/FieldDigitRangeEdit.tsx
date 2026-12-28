@@ -61,11 +61,12 @@ export function FieldDigitRangeEdit(props: Props, _ref: React.Ref<unknown>) {
     }
   };
 
-  const handleGroupKeyDown = (event: React.KeyboardEvent<HTMLElement>) => {
-    // 回车提交不会触发失焦，需在提交前纠正
-    if (event.key === 'Enter') {
+  const handlePressEnter = (event: React.KeyboardEvent<HTMLInputElement>) => {
+    // 回车提交不会触发失焦，需在提交前纠正；输入法确认候选的回车除外
+    if (!event.nativeEvent.isComposing && event.keyCode !== 229) {
       normalizeRange();
     }
+    fieldProps?.onPressEnter?.(event);
   };
 
   const handleChange = (index: number, changedValue: Value) => {
@@ -81,11 +82,7 @@ export function FieldDigitRangeEdit(props: Props, _ref: React.Ref<unknown>) {
       : placeholderValue;
 
   const dom = (
-    <Space.Compact
-      block
-      onBlur={handleGroupBlur}
-      onKeyDown={handleGroupKeyDown}
-    >
+    <Space.Compact block onBlur={handleGroupBlur}>
       <InputNumber<string | number>
         {...fieldProps}
         placeholder={getInputNumberPlaceholder(0)}
@@ -93,6 +90,7 @@ export function FieldDigitRangeEdit(props: Props, _ref: React.Ref<unknown>) {
         value={valuePair?.[0]}
         defaultValue={defaultValue?.[0] ?? undefined}
         onChange={(changedValue) => handleChange(0, changedValue)}
+        onPressEnter={handlePressEnter}
       />
       <span
         aria-hidden
@@ -121,6 +119,7 @@ export function FieldDigitRangeEdit(props: Props, _ref: React.Ref<unknown>) {
         value={valuePair?.[1]}
         defaultValue={defaultValue?.[1] ?? undefined}
         onChange={(changedValue) => handleChange(1, changedValue)}
+        onPressEnter={handlePressEnter}
       />
     </Space.Compact>
   );

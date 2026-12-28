@@ -11,7 +11,7 @@ import { cleanup, fireEvent, render, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Button, ConfigProvider, Input } from 'antd';
 import dayjs from 'dayjs';
-import React, { act, useState } from 'react';
+import React, { act, startTransition, Suspense, useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { waitForWaitTime, waitTime } from '../util';
 import { TreeSelectDemo } from './fixtures/treeSelectDemo';
@@ -2007,6 +2007,84 @@ describe('Field', () => {
 
       await waitFor(() => expect(onFinishFailed).toHaveBeenCalledTimes(1));
       expect(onFinish).not.toHaveBeenCalled();
+    });
+
+    it('🐛 sorts a reversed range before calling onPressEnter', async () => {
+      const user = userEvent.setup();
+      const onChange = vi.fn();
+      const onPressEnter = vi.fn();
+      const Demo = () => {
+        const [form] = ProForm.useForm();
+        return (
+          <ProForm form={form} initialValues={{ range: [5, 10] }}>
+            <ProFormDigitRange
+              name="range"
+              fieldProps={{
+                onChange,
+                onPressEnter: () => onPressEnter(form.getFieldValue('range')),
+              }}
+            />
+          </ProForm>
+        );
+      };
+      const html = render(<Demo />);
+      const [min] = html.getAllByRole('spinbutton');
+
+      await user.clear(min);
+      await user.type(min, '20');
+      await user.tab();
+      onChange.mockClear();
+      await user.keyboard('{Enter}');
+      await user.tab();
+
+      expect(onPressEnter.mock.calls).toEqual([[[10, 20]]]);
+      expect(onChange.mock.calls).toEqual([[[10, 20]]]);
+    });
+
+    it.each([
+      { keyCode: 13, isComposing: true },
+      { keyCode: 229, isComposing: false },
+    ])('🐛 ignores the Enter that confirms IME input: %o', (init) => {
+      const { min, max } = renderRange([5, 10]);
+
+      fireEvent.change(min, { target: { value: '30' } });
+      fireEvent.keyDown(min, { key: 'Enter', ...init });
+
+      expect([min.value, max.value]).toEqual(['30', '10']);
+    });
+
+    it('🐛 does not publish a range from a render that never commits', async () => {
+      const onChange = vi.fn();
+      const pending = new Promise<void>(() => {});
+      const Pending = () => {
+        throw pending;
+      };
+      const Demo = () => {
+        const [next, setNext] = useState(false);
+        return (
+          <Suspense fallback="loading">
+            <Button onClick={() => startTransition(() => setNext(true))}>
+              next
+            </Button>
+            <Field
+              mode="edit"
+              valueType="digitRange"
+              fieldProps={{ value: next ? [300, 100] : [10, 20], onChange }}
+            />
+            {next && <Pending />}
+          </Suspense>
+        );
+      };
+      const html = render(<Demo />);
+      const [min, max] = html.getAllByRole('spinbutton') as HTMLInputElement[];
+
+      await act(async () => {
+        fireEvent.click(html.getByText('next'));
+      });
+      expect([min.value, max.value]).toEqual(['10', '20']);
+      fireEvent.blur(max);
+
+      expect(onChange).not.toHaveBeenCalled();
     });
   });
 

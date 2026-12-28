@@ -1,4 +1,4 @@
-﻿import { useControlledState } from '@rc-component/util';
+﻿import { useControlledState, useLayoutEffect } from '@rc-component/util';
 import React, { useCallback, useRef } from 'react';
 import { proTheme } from '../../../provider/useStyle';
 import { useFieldIntl as useIntl } from '../../internal/useFieldIntl';
@@ -58,8 +58,10 @@ const FieldDigitRange: ProFieldFC<FieldDigitRangeProps> = (
     [onChange],
   );
   const valuePairRef = useRef(valuePair);
-  // 同步外部更新（如 setFieldsValue），避免失焦时写回旧值
-  valuePairRef.current = valuePair;
+  // 提交后再同步外部更新（如 setFieldsValue），避免失焦时写回旧值或未提交的值
+  useLayoutEffect(() => {
+    valuePairRef.current = valuePair;
+  });
 
   if (isProFieldReadMode(type)) {
     return FieldDigitRangeRead(
