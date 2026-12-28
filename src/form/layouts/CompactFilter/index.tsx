@@ -897,7 +897,18 @@ const CompactFilterContainer: React.FC<{
   const confirmEditor = (field: FieldMeta) => {
     if (interactiveDisabled) return;
     const current = form.getFieldValue(field.namePath);
-    if (isEmptyValue(current) && pendingNewKeyRef.current === field.key) {
+    // 编辑期间值同步会保留标签。带标签的多选清空后，确认时与普通多选一样移除。
+    const previous = snapshotRef.current?.value;
+    const clearedMultipleSelect =
+      field.valueType === 'select' &&
+      Array.isArray(previous) &&
+      previous.length > 0 &&
+      (field.element.type === compactFilterFieldComponents.searchSelect ||
+        getFieldProps(field.element)?.labelInValue);
+    if (
+      isEmptyValue(current) &&
+      (pendingNewKeyRef.current === field.key || clearedMultipleSelect)
+    ) {
       removeField(field, true);
       updatePanel(null);
       pendingNewKeyRef.current = null;

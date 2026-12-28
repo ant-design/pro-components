@@ -1272,6 +1272,41 @@ describe('CompactFilter', () => {
     },
   );
 
+  it.each(['select', 'searchSelect'] as const)(
+    '🪕 clearing an existing labeled multiple %s removes the chip on confirm',
+    async (kind) => {
+      const Field = CompactFilter[kind];
+      const city = { label: '杭州', value: 'hz' };
+      render(
+        <CompactFilter initialValues={{ city: [city] }}>
+          <Field
+            name="city"
+            label="城市"
+            options={[city]}
+            fieldProps={{
+              allowClear: true,
+              ...(kind === 'select' && {
+                mode: 'multiple',
+                labelInValue: true,
+              }),
+            }}
+          />
+        </CompactFilter>,
+      );
+
+      fireEvent.click(await screen.findByTestId('compact-filter-tag-city'));
+      const panel = await screen.findByTestId('compact-filter-panel');
+      expect(await screen.findByTestId('compact-filter-clear')).toBeTruthy();
+      fireEvent.click(panel.querySelector('.ant-select-clear')!);
+      await waitFor(() => {
+        expect(screen.queryByTestId('compact-filter-clear')).toBeFalsy();
+      });
+      fireEvent.click(screen.getByTestId('compact-filter-confirm'));
+      await expectPanelClosed('compact-filter-panel');
+      expect(screen.queryByTestId('compact-filter-tag-city')).toBeFalsy();
+    },
+  );
+
   it('🪕 grouped options fall back to generic editor panel', async () => {
     render(
       <CompactFilter>
