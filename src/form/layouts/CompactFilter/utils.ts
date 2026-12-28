@@ -343,8 +343,11 @@ export const getEditKind = (field: FieldMeta): EditKind => {
   const helperKind = (
     element.type as { compactFilterKind?: CompactFilterFieldKind }
   )?.compactFilterKind;
+  const fieldProps = getFieldProps(element);
+  // 静态选项面板只写入原始值，labelInValue 交给原控件保留标签和值。
+  if (fieldProps?.labelInValue) return 'generic';
   // ProFormSelect 支持顶层 mode，优先级与原组件一致：fieldProps.mode > 顶层 mode
-  const mode = getFieldProps(element)?.mode ?? element.props.mode;
+  const mode = fieldProps?.mode ?? element.props.mode;
   const isMultipleMode = mode === 'multiple' || mode === 'tags';
   const hasOptions = !!getFieldOptions(element);
 

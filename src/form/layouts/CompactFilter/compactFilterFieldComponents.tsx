@@ -78,9 +78,14 @@ export const compactFilterFieldComponents = {
   select: createCompactFilterField(ProFormSelect, 'select', {
     valueType: 'select',
   }),
-  searchSelect: createCompactFilterField(ProFormSelect.SearchSelect, 'select', {
-    valueType: 'select',
-  }),
+  // SearchSelect 默认启用 labelInValue 和多选，由原控件处理搜索和回填。
+  searchSelect: createCompactFilterField(
+    ProFormSelect.SearchSelect,
+    'generic',
+    {
+      valueType: 'select',
+    },
+  ),
   treeSelect: createCompactFilterField(ProFormTreeSelect, 'generic', {
     valueType: 'treeSelect',
   }),
