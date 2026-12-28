@@ -4,6 +4,7 @@ import {
   ProConfigProvider,
   ProForm,
   ProFormGroup,
+  ProFormSelect,
   ProFormText,
   ProTable,
 } from '@ant-design/pro-components';
@@ -1272,10 +1273,15 @@ describe('CompactFilter', () => {
     },
   );
 
-  it.each(['select', 'searchSelect'] as const)(
+  it.each(['select', 'searchSelect', 'direct', 'directSearch'] as const)(
     '🪕 clearing an existing labeled multiple %s removes the chip on confirm',
     async (kind) => {
-      const Field = CompactFilter[kind];
+      const Field = {
+        select: CompactFilter.select,
+        searchSelect: CompactFilter.searchSelect,
+        direct: ProFormSelect,
+        directSearch: ProFormSelect.SearchSelect,
+      }[kind];
       const city = { label: '杭州', value: 'hz' };
       render(
         <CompactFilter initialValues={{ city: [city] }}>
@@ -1285,7 +1291,7 @@ describe('CompactFilter', () => {
             options={[city]}
             fieldProps={{
               allowClear: true,
-              ...(kind === 'select' && {
+              ...((kind === 'select' || kind === 'direct') && {
                 mode: 'multiple',
                 labelInValue: true,
               }),

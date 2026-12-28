@@ -1,6 +1,9 @@
 import React from 'react';
 import { proFieldParsingValueEnumToArray } from '../../../field/internal/valueEnumToArray';
-import type { CompactFilterFieldKind } from './compactFilterFieldComponents';
+import {
+  type CompactFilterFieldKind,
+  isSearchSelect,
+} from './compactFilterFieldComponents';
 
 /**
  * CompactFilter 纯工具：字段收集、编辑形态判定、静态选项提取与标签文案格式化。
@@ -337,18 +340,27 @@ export const formatValue = (
   return formatSingleValue(element, value, texts, valueType);
 };
 
+// 直接使用 ProFormSelect 时没有 valueType，编辑和清空都应按组件的实际模式判断。
+export const getSelectBehavior = (element: FilterElement) => {
+  const props = getFieldProps(element);
+  const search = isSearchSelect(element.type);
+  const mode =
+    props?.mode ?? element.props.mode ?? (search ? 'multiple' : undefined);
+  return {
+    native: search || props?.labelInValue === true,
+    multiple: mode === 'multiple' || mode === 'tags',
+  };
+};
+
 /** 判定字段的编辑形态：字段助手标记优先，其次 valueType / 选项推断 */
 export const getEditKind = (field: FieldMeta): EditKind => {
   const { element } = field;
   const helperKind = (
     element.type as { compactFilterKind?: CompactFilterFieldKind }
   )?.compactFilterKind;
-  const fieldProps = getFieldProps(element);
-  // 静态选项面板只写入原始值，labelInValue 交给原控件保留标签和值。
-  if (fieldProps?.labelInValue) return 'generic';
-  // ProFormSelect 支持顶层 mode，优先级与原组件一致：fieldProps.mode > 顶层 mode
-  const mode = fieldProps?.mode ?? element.props.mode;
-  const isMultipleMode = mode === 'multiple' || mode === 'tags';
+  const { native, multiple: isMultipleMode } = getSelectBehavior(element);
+  // 静态选项面板只写入原始值，由原控件处理搜索和带标签的值。
+  if (native) return 'generic';
   const hasOptions = !!getFieldOptions(element);
 
   if (helperKind === 'select') {

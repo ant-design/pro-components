@@ -37,6 +37,7 @@ import {
   getEditKind,
   getFieldOptions,
   getFieldProps,
+  getSelectBehavior,
   getValueByPath,
   isEmptyValue,
 } from './utils';
@@ -899,12 +900,9 @@ const CompactFilterContainer: React.FC<{
     const current = form.getFieldValue(field.namePath);
     // 编辑期间值同步会保留标签。带标签的多选清空后，确认时与普通多选一样移除。
     const previous = snapshotRef.current?.value;
+    const { native, multiple } = getSelectBehavior(field.element);
     const clearedMultipleSelect =
-      field.valueType === 'select' &&
-      Array.isArray(previous) &&
-      previous.length > 0 &&
-      (field.element.type === compactFilterFieldComponents.searchSelect ||
-        getFieldProps(field.element)?.labelInValue);
+      native && multiple && Array.isArray(previous) && previous.length > 0;
     if (
       isEmptyValue(current) &&
       (pendingNewKeyRef.current === field.key || clearedMultipleSelect)
