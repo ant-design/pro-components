@@ -36,7 +36,7 @@ export function FieldDigitRangeEdit(props: Props, _ref: React.Ref<unknown>) {
   } = props;
   const { defaultValue } = fieldProps ?? {};
 
-  const handleGroupBlur = () => {
+  const normalizeRange = () => {
     if (Array.isArray(valuePairRef.current)) {
       const [value0, value1] = valuePairRef.current;
       if (
@@ -54,6 +54,20 @@ export function FieldDigitRangeEdit(props: Props, _ref: React.Ref<unknown>) {
     }
   };
 
+  const handleGroupBlur = (event: React.FocusEvent<HTMLElement>) => {
+    // 焦点在两个输入框之间切换时不处理，真正离开后再纠正顺序
+    if (!event.currentTarget.contains(event.relatedTarget)) {
+      normalizeRange();
+    }
+  };
+
+  const handleGroupKeyDown = (event: React.KeyboardEvent<HTMLElement>) => {
+    // 回车提交不会触发失焦，需在提交前纠正
+    if (event.key === 'Enter') {
+      normalizeRange();
+    }
+  };
+
   const handleChange = (index: number, changedValue: Value) => {
     const newValuePair = [...(valuePair || [])];
     newValuePair[index] = changedValue === null ? undefined : changedValue;
@@ -67,7 +81,11 @@ export function FieldDigitRangeEdit(props: Props, _ref: React.Ref<unknown>) {
       : placeholderValue;
 
   const dom = (
-    <Space.Compact block onBlur={handleGroupBlur}>
+    <Space.Compact
+      block
+      onBlur={handleGroupBlur}
+      onKeyDown={handleGroupKeyDown}
+    >
       <InputNumber<string | number>
         {...fieldProps}
         placeholder={getInputNumberPlaceholder(0)}

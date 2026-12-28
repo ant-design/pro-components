@@ -58,6 +58,8 @@ const FieldDigitRange: ProFieldFC<FieldDigitRangeProps> = (
     [onChange],
   );
   const valuePairRef = useRef(valuePair);
+  // 同步外部更新（如 setFieldsValue），避免失焦时写回旧值
+  valuePairRef.current = valuePair;
 
   if (isProFieldReadMode(type)) {
     return FieldDigitRangeRead(

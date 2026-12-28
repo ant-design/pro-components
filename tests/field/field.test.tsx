@@ -4,6 +4,8 @@ import {
   FieldStatus,
   FieldTimePicker,
   ProFieldBadgeColor,
+  ProForm,
+  ProFormDigitRange,
 } from '@ant-design/pro-components';
 import { cleanup, fireEvent, render, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -13,6 +15,8 @@ import React, { act, useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { waitForWaitTime, waitTime } from '../util';
 import { TreeSelectDemo } from './fixtures/treeSelectDemo';
+
+type DigitRangeValue = (number | string | null | undefined)[] | undefined;
 
 const domRef = React.createRef();
 
@@ -1873,6 +1877,137 @@ describe('Field', () => {
     });
 
     html.unmount();
+  });
+
+  describe('digitRange blur', () => {
+    const renderRange = (initialValue?: DigitRangeValue) => {
+      const onChange = vi.fn();
+      const Demo = () => {
+        const [value, setValue] = useState<DigitRangeValue>(initialValue);
+        return (
+          <>
+            <Field
+              mode="edit"
+              valueType="digitRange"
+              fieldProps={{
+                value,
+                max: 200,
+                onChange: (next: DigitRangeValue) => {
+                  onChange(next);
+                  setValue(next);
+                },
+              }}
+            />
+            <Button onClick={() => setValue([100, 200])}>preset</Button>
+          </>
+        );
+      };
+      const html = render(<Demo />);
+      const [min, max] = html.getAllByRole('spinbutton') as HTMLInputElement[];
+      return { html, min, max, onChange };
+    };
+
+    it('🐛 keeps the order while focus moves between the two inputs', () => {
+      const { html, min, max, onChange } = renderRange([5, 10]);
+
+      fireEvent.change(min, { target: { value: '20' } });
+      fireEvent.blur(min, { relatedTarget: max });
+      expect([min.value, max.value]).toEqual(['20', '10']);
+
+      fireEvent.change(max, { target: { value: '30' } });
+      fireEvent.blur(max, { relatedTarget: html.getByText('preset') });
+      expect([min.value, max.value]).toEqual(['20', '30']);
+      expect(onChange).toHaveBeenLastCalledWith([20, 30]);
+    });
+
+    it('🐛 sorts a reversed range when focus leaves the field', () => {
+      const { html, min, max, onChange } = renderRange([5, 10]);
+
+      fireEvent.change(min, { target: { value: '20' } });
+      fireEvent.blur(min, { relatedTarget: max });
+      fireEvent.blur(max, { relatedTarget: html.getByText('preset') });
+
+      expect([min.value, max.value]).toEqual(['10', '20']);
+      expect(onChange).toHaveBeenLastCalledWith([10, 20]);
+    });
+
+    it('🐛 #9048 compares the value clamped to max on blur', () => {
+      const { min, max } = renderRange();
+
+      fireEvent.change(min, { target: { value: '200' } });
+      fireEvent.blur(min, { relatedTarget: max });
+      // 逐字输入时，超过 max 前最后一次触发 onChange 的值是 50
+      fireEvent.change(max, { target: { value: '50' } });
+      fireEvent.change(max, { target: { value: '50000' } });
+      fireEvent.blur(max);
+
+      expect([min.value, max.value]).toEqual(['200', '200']);
+    });
+
+    it('🐛 does not restore an old range after an external update', () => {
+      const { html, min, max, onChange } = renderRange();
+
+      fireEvent.change(min, { target: { value: '20' } });
+      fireEvent.change(max, { target: { value: '10' } });
+      fireEvent.blur(max);
+      expect([min.value, max.value]).toEqual(['10', '20']);
+
+      fireEvent.click(html.getByText('preset'));
+      onChange.mockClear();
+      fireEvent.blur(min);
+
+      expect([min.value, max.value]).toEqual(['100', '200']);
+      expect(onChange).not.toHaveBeenCalled();
+    });
+
+    it('🐛 sorts a reversed range before Enter submits the form', async () => {
+      const user = userEvent.setup();
+      const onFinish = vi.fn();
+      const html = render(
+        <ProForm
+          isKeyPressSubmit
+          initialValues={{ range: [5, 10] }}
+          onFinish={onFinish}
+        >
+          <ProFormDigitRange name="range" />
+        </ProForm>,
+      );
+      const [min, max] = html.getAllByRole('spinbutton') as HTMLInputElement[];
+
+      await user.clear(min);
+      await user.type(min, '20');
+      await user.tab();
+      expect(document.activeElement).toBe(max);
+      await user.keyboard('{Enter}');
+
+      await waitFor(() => expect(onFinish).toHaveBeenCalledTimes(1));
+      expect(onFinish.mock.calls[0][0]).toEqual({ range: [10, 20] });
+    });
+
+    it('🐛 blocks Enter when a required range was cleared', async () => {
+      const user = userEvent.setup();
+      const onFinish = vi.fn();
+      const onFinishFailed = vi.fn();
+      const html = render(
+        <ProForm
+          isKeyPressSubmit
+          onFinish={onFinish}
+          onFinishFailed={onFinishFailed}
+        >
+          <ProFormDigitRange name="range" rules={[{ required: true }]} />
+        </ProForm>,
+      );
+      const [min, max] = html.getAllByRole('spinbutton') as HTMLInputElement[];
+
+      await user.type(min, '1');
+      await user.clear(min);
+      await user.tab();
+      expect(document.activeElement).toBe(max);
+      await user.keyboard('{Enter}');
+
+      await waitFor(() => expect(onFinishFailed).toHaveBeenCalledTimes(1));
+      expect(onFinish).not.toHaveBeenCalled();
+    });
   });
 
   ['Success', 'Processing', 'Default', 'Error', 'Warning'].forEach((item) => {
