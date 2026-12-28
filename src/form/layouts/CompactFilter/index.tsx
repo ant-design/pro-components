@@ -318,7 +318,11 @@ const CompactFilterContainer: React.FC<{
   /** 本次通过添加区新插入、尚未确认取值的空标签，放弃编辑时移除 */
   const pendingNewKeyRef = useRef<string | null>(null);
   /** 范围/通用面板打开时的值快照，取消时回滚 */
-  const snapshotRef = useRef<{ key: string; value: unknown } | null>(null);
+  const snapshotRef = useRef<{
+    key: string;
+    value: unknown;
+    openingSelect?: boolean;
+  } | null>(null);
   const inlineEditRef = useRef(inlineEdit);
   inlineEditRef.current = inlineEdit;
 
@@ -428,23 +432,27 @@ const CompactFilterContainer: React.FC<{
     panel?.mode === 'edit' ? fieldMap.get(panel.key) : undefined;
   const editingKind = editingField ? kindMap.get(editingField.key) : undefined;
 
-  // preserve=false 时，隐藏字段卸载可能清掉选中值。只在切换到编辑面板时
-  // 恢复打开前的值，避免覆盖用户在面板内的修改。
+  // 同一次点击的捕获或冒泡阶段都可能更新表单。在隐藏字段卸载前读最新值，
+  // 若 preserve=false 导致卸载时丢值，仅在面板打开时恢复一次。
+  const openingValue =
+    editingField && snapshotRef.current?.openingSelect
+      ? form.getFieldValue(editingField.namePath)
+      : undefined;
   useLayoutEffect(() => {
     const snapshot = snapshotRef.current;
     if (
-      editingField &&
-      snapshot?.key === editingField.key &&
-      getSelectBehavior(editingField.element).native &&
-      !isDeepEqualReact(
-        form.getFieldValue(editingField.namePath),
-        snapshot.value,
-      )
+      !editingField ||
+      !snapshot?.openingSelect ||
+      snapshot.key !== editingField.key
+    )
+      return;
+    snapshotRef.current = { key: snapshot.key, value: openingValue };
+    if (
+      !isDeepEqualReact(form.getFieldValue(editingField.namePath), openingValue)
     ) {
-      form.setFieldValue(editingField.namePath, snapshot.value);
+      form.setFieldValue(editingField.namePath, openingValue);
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [form, panel]);
+  }, [editingField, form, openingValue]);
 
   // 重置后标签恢复到初始条件（defaultActiveFields / initialValues 有值的字段）
   const firstResetSignal = useRef(resetSignal);
@@ -750,12 +758,17 @@ const CompactFilterContainer: React.FC<{
   const openEdit = (field: FieldMeta, anchorEl?: HTMLElement | null) => {
     if (anchorEl) anchorToElement(anchorEl);
     const kind = kindMap.get(field.key);
-    const current = getValueByPath(values, field.namePath);
+    const current = form.getFieldValue(field.namePath);
     if (kind === 'multiple') {
       setCheckedValues(Array.isArray(current) ? [...current] : []);
     }
     if (kind === 'range' || kind === 'generic') {
-      snapshotRef.current = { key: field.key, value: current };
+      snapshotRef.current = {
+        key: field.key,
+        value: current,
+        openingSelect:
+          kind === 'generic' && getSelectBehavior(field.element).native,
+      };
     }
     updatePanel({ mode: 'edit', key: field.key });
   };

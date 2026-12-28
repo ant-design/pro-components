@@ -1313,29 +1313,41 @@ describe('CompactFilter', () => {
     },
   );
 
-  it.each([false, true])(
-    '🪕 reopening a labeled select keeps its value with preserve=%s',
-    async (preserve) => {
+  it.each([
+    [false, 'onClickCapture'],
+    [true, 'onClickCapture'],
+    [false, 'onClick'],
+    [true, 'onClick'],
+  ] as const)(
+    '🪕 reopening a labeled select keeps the latest value (preserve=%s, %s)',
+    async (preserve, phase) => {
       const formRef = React.createRef<ProFormInstance>();
       const city = { label: '杭州', value: 'hz' };
+      const updated = { label: '上海', value: 'sh' };
+      const updateCity = vi.fn().mockImplementationOnce(() => {
+        formRef.current?.setFieldsValue({ city: [updated] });
+      });
       render(
-        <CompactFilter formRef={formRef} preserve={preserve}>
-          <CompactFilter.select
-            name="city"
-            label="城市"
-            options={[city]}
-            fieldProps={{ mode: 'multiple', labelInValue: true }}
-          />
-        </CompactFilter>,
+        <div {...{ [phase]: updateCity }}>
+          <CompactFilter formRef={formRef} preserve={preserve}>
+            <CompactFilter.select
+              name="city"
+              label="城市"
+              options={[city, updated]}
+              fieldProps={{ mode: 'multiple', labelInValue: true }}
+            />
+          </CompactFilter>
+        </div>,
       );
+
       await waitFor(() => expect(formRef.current).toBeTruthy());
       act(() => formRef.current?.setFieldsValue({ city: [city] }));
       fireEvent.click(await screen.findByTestId('compact-filter-tag-city'));
       const panel = await screen.findByTestId('compact-filter-panel');
-      expect(panel.textContent).toContain('杭州');
+      expect(panel.textContent).toContain('上海');
       fireEvent.click(screen.getByTestId('compact-filter-confirm'));
       await expectPanelClosed('compact-filter-panel');
-      expect(formRef.current?.getFieldValue('city')).toEqual([city]);
+      expect(formRef.current?.getFieldValue('city')).toEqual([updated]);
     },
   );
 
