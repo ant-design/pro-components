@@ -18,7 +18,7 @@ const FieldCode: ProFieldFC<
     text: string;
     language?: 'json' | 'text';
   },
-  TextAreaProps
+  React.PropsWithoutRef<TextAreaProps>
 > = ({ text, mode, language = 'text', ...rest }, ref) => {
   const code = languageFormat(text, language) as string;
   const { token } = proTheme.useToken();

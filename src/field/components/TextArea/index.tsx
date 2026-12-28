@@ -16,7 +16,7 @@ const FieldTextArea: ProFieldFC<
   {
     text: string;
   },
-  TextAreaProps
+  React.PropsWithoutRef<TextAreaProps>
 > = (props, ref) => {
   const { mode } = props;
   const intl = useIntl();
