@@ -359,7 +359,7 @@ export const fieldLocaleMessages = {
   ),
   'vi-VN': fieldMessages(
     '₫',
-    'nhập dữ liệu',
+    'Vui lòng nhập',
     'Vui lòng chọn',
     'Đề xuất',
     'mở',
