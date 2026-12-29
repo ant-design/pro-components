@@ -717,4 +717,19 @@ describe('transformKeySubmitValue', () => {
     expect(title).toBe('John');
     expect(rest).toStrictEqual(untouched);
   });
+
+  it('transforms items that have a field named constructor', () => {
+    const { users } = transformKeySubmitValue<{ users: unknown[] }>(
+      {
+        users: [
+          { constructor: null, name: 'ann' },
+          { constructor: 'x', name: 'bob' },
+        ],
+      },
+      { users: { name: (value: string) => value.toUpperCase() } },
+      false,
+    );
+
+    expect(users).toMatchObject([{ name: 'ANN' }, { name: 'BOB' }]);
+  });
 });
