@@ -3,6 +3,7 @@ import set from 'es-toolkit/compat/set';
 import { cloneDeep } from 'es-toolkit/object';
 import { isNil } from 'es-toolkit/predicate';
 import React from 'react';
+import { isPlainObject } from '../conversionMomentValue';
 import type { SearchTransformKeyFn } from '../typing';
 
 export interface DataFormatMapType {
@@ -17,32 +18,11 @@ export interface DataFormatMapType {
  * @returns 如果是普通对象返回 true，否则返回 false
  */
 export function isPlainObj(itemValue: unknown): boolean {
-  // 如果不是对象类型，直接返回 false
-  if (typeof itemValue !== 'object') {
-    return false;
-  }
-
   // Null 也要处理，不然 omit 空值会失效
-  if (itemValue === null) {
-    return true;
-  }
+  if (itemValue === null) return true;
 
-  // 排除各种特殊对象类型
-  if (React.isValidElement(itemValue)) return false;
-  if (itemValue.constructor === RegExp) return false;
-  if (itemValue instanceof Map) return false;
-  if (itemValue instanceof Set) return false;
-  // SSR 环境下 HTMLElement / Blob / File 这些 BOM 全局不存在，
-  // 直接 instanceof 会抛 ReferenceError。本函数已 export，外部可能在 node 端 import 使用，
-  // 必须用 typeof 守门确保 SSR 安全。
-  if (typeof HTMLElement !== 'undefined' && itemValue instanceof HTMLElement) {
-    return false;
-  }
-  if (typeof Blob !== 'undefined' && itemValue instanceof Blob) return false;
-  if (typeof File !== 'undefined' && itemValue instanceof File) return false;
-  if (Array.isArray(itemValue)) return false;
-
-  return true;
+  // React elements are plain objects too, but must not be traversed
+  return isPlainObject(itemValue) && !React.isValidElement(itemValue);
 }
 
 /**
