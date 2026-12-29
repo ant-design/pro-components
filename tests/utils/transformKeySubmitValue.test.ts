@@ -693,4 +693,31 @@ describe('transformKeySubmitValue', () => {
     expect(keyword).toHaveBeenCalledTimes(1);
     expect(keyword).toHaveBeenCalledWith('test', ['range', 'keyword'], values);
   });
+
+  it('does not apply a transform to nested fields with the same name', () => {
+    const values = {
+      name: 'root',
+      user: { name: 'inner' },
+      members: [{ name: 'a' }, { name: 'b' }],
+    };
+
+    expect(
+      transformKeySubmitValue(values, {
+        name: (value: string) => ({ userName: value }),
+      }),
+    ).toEqual({
+      userName: 'root',
+      user: { name: 'inner' },
+      members: [{ name: 'a' }, { name: 'b' }],
+    });
+
+    expect(
+      transformKeySubmitValue(
+        { user: { name: 'a', address: { name: 'b' }, tags: [{ name: 'c' }] } },
+        { user: { name: (value: string) => value.toUpperCase() } },
+      ),
+    ).toEqual({
+      user: { name: 'A', address: { name: 'b' }, tags: [{ name: 'c' }] },
+    });
+  });
 });
