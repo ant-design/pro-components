@@ -275,26 +275,42 @@ function isIndexedTransformMap(
     return false;
   }
 
-  // 当非空元素全部为普通对象时，区分「对象形态索引配置」与「以纯数字命名的共享业务字段配置」：
-  // 1) 所有非空普通对象行均拥有全部有效数字键 → 按共享字段配置处理（如 { users: [{ '0': 'one' }, { '0': 'two' }] } + { '0': upper }）
-  // 2) 任意有效数字键直接对应函数且至少一行拥有该数字业务字段 → 按共享字段配置处理（避免部分行缺该字段时误将整行对象传给字段函数抛 TypeError）
+  // 当存在非空元素时，区分「对象形态索引配置」与「以纯数字命名的共享业务字段配置」：
+  // 1) 非空元素全部为普通对象：所有行拥有全部有效数字键，或任意函数型数字键命中至少一行该字段 → 共享字段配置
+  // 2) 混合数组（同时包含普通对象和非对象元素）：仅当某个函数型数字键 k 对应的 items[k] 本身是拥有字段 k 的普通对象时
+  //    按共享字段配置处理，避免把行对象传给字段函数抛 TypeError，同时保留 ['one', { '0': 'two' }] 这类索引配置
   const nonNilItems = items.filter((item) => !isNil(item));
-  if (nonNilItems.length > 0 && nonNilItems.every((item) => isPlainObj(item))) {
-    const plainItems = nonNilItems as Record<string, unknown>[];
-    const allRowsHaveAllKeys = plainItems.every((item) =>
-      activeKeys.every((key) =>
-        Object.prototype.hasOwnProperty.call(item, key),
-      ),
-    );
-    const matchesNumericFieldFunction = activeKeys.some(
-      (key) =>
-        typeof getOwnProperty(transforms, key) === 'function' &&
-        plainItems.some((item) =>
+  if (nonNilItems.length > 0) {
+    if (nonNilItems.every((item) => isPlainObj(item))) {
+      const plainItems = nonNilItems as Record<string, unknown>[];
+      const allRowsHaveAllKeys = plainItems.every((item) =>
+        activeKeys.every((key) =>
           Object.prototype.hasOwnProperty.call(item, key),
         ),
-    );
-    if (allRowsHaveAllKeys || matchesNumericFieldFunction) {
-      return false;
+      );
+      const matchesNumericFieldFunction = activeKeys.some(
+        (key) =>
+          typeof getOwnProperty(transforms, key) === 'function' &&
+          plainItems.some((item) =>
+            Object.prototype.hasOwnProperty.call(item, key),
+          ),
+      );
+      if (allRowsHaveAllKeys || matchesNumericFieldFunction) {
+        return false;
+      }
+    } else {
+      const hasSharedFieldRow = activeKeys.some((key) => {
+        const item = items[Number(key)];
+        return (
+          typeof getOwnProperty(transforms, key) === 'function' &&
+          !isNil(item) &&
+          isPlainObj(item) &&
+          Object.prototype.hasOwnProperty.call(item, key)
+        );
+      });
+      if (hasSharedFieldRow) {
+        return false;
+      }
     }
   }
 

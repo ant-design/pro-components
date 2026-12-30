@@ -1000,6 +1000,9 @@ describe('transformKeySubmitValue', () => {
           mixedUndefinedIndexFallback: [{ name: 'ann' }, { name: 'bob' }],
           pureNumericFieldAllRows: [{ '0': 'one' }, { '0': 'two' }],
           pureNumericFieldPartialRows: [{ '0': 'one' }, { name: 'bob' }],
+          pureNumericFieldMixedArray: [{ '0': 'one' }, 'raw'],
+          pureIndexedRowMixedArray: [{ name: 'alice' }, 'raw'],
+          nilHeadMixedArray: [null, 'raw'],
           pureNumericNestedFieldAllRows: [
             { '0': { a: 'one' } },
             { '0': { a: 'two' } },
@@ -1034,6 +1037,15 @@ describe('transformKeySubmitValue', () => {
           pureNumericFieldPartialRows: {
             '0': upper,
           },
+          pureNumericFieldMixedArray: {
+            '0': upper,
+          },
+          pureIndexedRowMixedArray: {
+            0: (row: { name: string }) => ({ ...row, tagged: true }),
+          },
+          nilHeadMixedArray: {
+            0: (value: unknown) => `${String(value)}_0`,
+          },
           pureNumericNestedFieldAllRows: {
             '0': { a: upper },
           },
@@ -1055,6 +1067,9 @@ describe('transformKeySubmitValue', () => {
       mixedUndefinedIndexFallback: [{ name: 'ANN' }, { name: 'BOB' }],
       pureNumericFieldAllRows: [{ '0': 'ONE' }, { '0': 'TWO' }],
       pureNumericFieldPartialRows: [{ '0': 'ONE' }, { name: 'bob' }],
+      pureNumericFieldMixedArray: [{ '0': 'ONE' }, 'raw'],
+      pureIndexedRowMixedArray: [{ name: 'alice', tagged: true }, 'raw'],
+      nilHeadMixedArray: ['null_0', 'raw'],
       pureNumericNestedFieldAllRows: [
         { '0': { a: 'ONE' } },
         { '0': { a: 'TWO' } },
