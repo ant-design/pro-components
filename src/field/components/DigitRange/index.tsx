@@ -45,6 +45,7 @@ const FieldDigitRange: ProFieldFC<FieldDigitRangeProps> = (
     [onChange],
   );
   const valuePairRef = useRef(valuePair);
+  const pressingEnterIndexRef = useRef<number | null>(null);
   // 提交后再同步外部更新（如 setFieldsValue），避免失焦时写回旧值或未提交的值
   useLayoutEffect(() => {
     valuePairRef.current = valuePair;
@@ -85,6 +86,7 @@ const FieldDigitRange: ProFieldFC<FieldDigitRangeProps> = (
         separatorWidth,
         valuePair,
         valuePairRef,
+        pressingEnterIndexRef,
         setValuePair,
         token,
         placeholderValue,

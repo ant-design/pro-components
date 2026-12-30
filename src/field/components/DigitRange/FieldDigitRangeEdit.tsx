@@ -6,6 +6,7 @@ import type { FieldDigitRangeProps, Value, ValuePair } from './types';
 type Props = Parameters<ProFieldFC<FieldDigitRangeProps>>[0] & {
   valuePair: ValuePair | undefined;
   valuePairRef: MutableRefObject<ValuePair | undefined>;
+  pressingEnterIndexRef: MutableRefObject<number | null>;
   setValuePair: (next: ValuePair | undefined) => void;
   token: {
     colorBgContainer?: string;
@@ -25,6 +26,7 @@ export function FieldDigitRangeEdit(props: Props, _ref: React.Ref<unknown>) {
     separatorWidth = 30,
     valuePair,
     valuePairRef,
+    pressingEnterIndexRef,
     setValuePair,
     token,
     placeholderValue,
@@ -61,20 +63,57 @@ export function FieldDigitRangeEdit(props: Props, _ref: React.Ref<unknown>) {
       event.currentTarget.contains(event.relatedTarget)
     )) {
       normalizeRange();
-      onBlur?.(event as React.FocusEvent<HTMLInputElement>);
+      if (onBlur) {
+        const blurTarget =
+          event.target instanceof HTMLInputElement
+            ? event.target
+            : event.target instanceof HTMLElement
+              ? event.target.querySelector<HTMLInputElement>('input')
+              : null;
+        const inputBlurEvent = blurTarget
+          ? (Object.create(event, {
+              currentTarget: {
+                value: blurTarget,
+                enumerable: true,
+                configurable: true,
+              },
+              preventDefault: {
+                value: () => event.preventDefault(),
+              },
+              stopPropagation: {
+                value: () => event.stopPropagation(),
+              },
+            }) as React.FocusEvent<HTMLInputElement>)
+          : (event as React.FocusEvent<HTMLInputElement>);
+        onBlur(inputBlurEvent);
+      }
     }
   };
 
-  const handlePressEnter = (event: React.KeyboardEvent<HTMLInputElement>) => {
+  const handlePressEnter = (
+    index: number,
+    event: React.KeyboardEvent<HTMLInputElement>,
+  ) => {
     // 回车提交不会触发失焦，需在提交前纠正；输入法确认候选的回车除外
     if (!event.nativeEvent.isComposing && event.keyCode !== 229) {
       normalizeRange();
     }
-    fieldProps?.onPressEnter?.(event);
+    // RcInputNumber 在 onPressEnter 前已执行 flushInputValue(false)；
+    // 若用户回调同步触发当前输入框 blur()，在重渲染提交前会重入同索引的 flushInputValue(false)，
+    // 屏蔽该重入更新以避免旧索引覆盖刚排好序的范围或触发重复 onChange。
+    pressingEnterIndexRef.current = index;
+    try {
+      fieldProps?.onPressEnter?.(event);
+    } finally {
+      pressingEnterIndexRef.current = null;
+    }
   };
 
   const handleChange = (index: number, changedValue: Value) => {
-    const newValuePair = [...(valuePair || [])];
+    if (pressingEnterIndexRef.current === index) {
+      return;
+    }
+    const newValuePair = [...(valuePairRef.current || [])];
     newValuePair[index] = changedValue === null ? undefined : changedValue;
     valuePairRef.current = newValuePair;
     setValuePair(newValuePair);
@@ -94,7 +133,7 @@ export function FieldDigitRangeEdit(props: Props, _ref: React.Ref<unknown>) {
         value={valuePair?.[0]}
         defaultValue={defaultValue?.[0] ?? undefined}
         onChange={(changedValue) => handleChange(0, changedValue)}
-        onPressEnter={handlePressEnter}
+        onPressEnter={(event) => handlePressEnter(0, event)}
       />
       <span
         aria-hidden
@@ -123,7 +162,7 @@ export function FieldDigitRangeEdit(props: Props, _ref: React.Ref<unknown>) {
         value={valuePair?.[1]}
         defaultValue={defaultValue?.[1] ?? undefined}
         onChange={(changedValue) => handleChange(1, changedValue)}
-        onPressEnter={handlePressEnter}
+        onPressEnter={(event) => handlePressEnter(1, event)}
       />
     </Space.Compact>
   );

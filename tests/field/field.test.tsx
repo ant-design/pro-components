@@ -2123,35 +2123,43 @@ describe('Field', () => {
     it('🐛 runs fieldProps.onBlur and onBlur validation after sorting when leaving the group', async () => {
       const user = userEvent.setup();
       const onBlur = vi.fn();
+      const parentOnBlur = vi.fn();
+      let blurCurrentTarget: HTMLInputElement | null = null;
       let formApi: ReturnType<typeof ProForm.useForm>[0] | undefined;
       const Demo = () => {
         const [form] = ProForm.useForm();
         formApi = form;
         return (
           <>
-            <ProForm form={form} initialValues={{ range: [5, 10] }}>
-              <ProFormDigitRange
-                name="range"
-                validateTrigger="onBlur"
-                rules={[
-                  {
-                    validator: async (_, val?: number[]) => {
-                      if (
-                        Array.isArray(val) &&
-                        typeof val[0] === 'number' &&
-                        typeof val[1] === 'number' &&
-                        val[0] > val[1]
-                      ) {
-                        throw new Error('REVERSED_ON_BLUR');
-                      }
+            <div onBlur={parentOnBlur}>
+              <ProForm form={form} initialValues={{ range: [5, 10] }}>
+                <ProFormDigitRange
+                  name="range"
+                  validateTrigger="onBlur"
+                  rules={[
+                    {
+                      validator: async (_, val?: number[]) => {
+                        if (
+                          Array.isArray(val) &&
+                          typeof val[0] === 'number' &&
+                          typeof val[1] === 'number' &&
+                          val[0] > val[1]
+                        ) {
+                          throw new Error('REVERSED_ON_BLUR');
+                        }
+                      },
                     },
-                  },
-                ]}
-                fieldProps={{
-                  onBlur: () => onBlur(form.getFieldValue('range')),
-                }}
-              />
-            </ProForm>
+                  ]}
+                  fieldProps={{
+                    onBlur: (e) => {
+                      blurCurrentTarget = e.currentTarget;
+                      e.stopPropagation();
+                      onBlur(form.getFieldValue('range'));
+                    },
+                  }}
+                />
+              </ProForm>
+            </div>
             <Button>outside</Button>
           </>
         );
@@ -2166,11 +2174,14 @@ describe('Field', () => {
       expect(onBlur).not.toHaveBeenCalled();
       expect(formApi?.getFieldError('range')).toEqual([]);
 
+      parentOnBlur.mockClear();
       await user.click(html.getByText('outside'));
       await waitFor(() => {
         expect([min.value, max.value]).toEqual(['10', '20']);
       });
       expect(onBlur.mock.calls).toEqual([[[10, 20]]]);
+      expect(blurCurrentTarget).toBe(max);
+      expect(parentOnBlur).not.toHaveBeenCalled();
       expect(formApi?.getFieldError('range')).toEqual([]);
     });
 
@@ -2262,6 +2273,10 @@ describe('Field', () => {
 
     it('🐛 keeps both values when Enter clamps to max and onPressEnter blurs', async () => {
       const user = userEvent.setup();
+      const onChange = vi.fn();
+      const onPressEnter = vi.fn();
+      const onBlur = vi.fn();
+      let blurCurrentTarget: HTMLInputElement | null = null;
       let formApi: ReturnType<typeof ProForm.useForm>[0] | undefined;
       const Demo = () => {
         const [form] = ProForm.useForm();
@@ -2272,8 +2287,14 @@ describe('Field', () => {
               name="range"
               fieldProps={{
                 max: 200,
+                onChange,
                 onPressEnter: (e) => {
+                  onPressEnter(form.getFieldValue('range'));
                   (e.target as HTMLElement).blur();
+                },
+                onBlur: (e) => {
+                  blurCurrentTarget = e.currentTarget;
+                  onBlur(form.getFieldValue('range'));
                 },
               }}
             />
@@ -2285,10 +2306,15 @@ describe('Field', () => {
 
       await user.clear(min);
       await user.type(min, '50000');
+      onChange.mockClear();
       await user.keyboard('{Enter}');
 
       expect(formApi?.getFieldValue('range')).toEqual([100, 200]);
       expect([min.value, max.value]).toEqual(['100', '200']);
+      expect(onPressEnter.mock.calls).toEqual([[[100, 200]]]);
+      expect(onBlur.mock.calls).toEqual([[[100, 200]]]);
+      expect(blurCurrentTarget).toBe(min);
+      expect(onChange.mock.calls).toEqual([[[200, 100]], [[100, 200]]]);
     });
 
     it('🐛 does not sort a readOnly range on Enter or blur', () => {
