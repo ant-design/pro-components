@@ -20,8 +20,10 @@ describe('large menu', () => {
     );
     const lookup = createMenuMatcher(menuData);
     for (const [i, route] of routes.entries()) {
-      expect(lookup(route.path, true)).toEqual([menuData[i], menuData[1000]]);
+      expect(lookup(route.path, true)).toEqual([menuData[i]]);
     }
+    expect(lookup('/item/other', true)).toEqual([menuData[1000]]);
+    expect(lookup('/item/other', true, true)).toEqual([menuData[1000]]);
     expect(lookup('/ITEM/999/', true, true)[0]).toBe(menuData[999]);
     expect(lookup('/item/999/details', true, true)).toEqual([]);
     expect(lookup('/item/999/details', true)[0]).toBe(menuData[999]);
