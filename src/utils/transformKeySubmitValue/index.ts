@@ -233,10 +233,41 @@ type NestedObjectTransformFn = (
 
 const ARRAY_INDEX_KEY_RE = /^(0|[1-9]\d*)$/;
 
+/**
+ * 判断配置节点中是否包含至少一个有效的 transform 函数。
+ * 用于排除 null / undefined / 空对象等禁用项，避免影响索引配置分类与无配置嵌套数组的原样保留。
+ */
+function hasActiveTransform(
+  entry: unknown,
+  seen: Set<object> = new Set(),
+): boolean {
+  if (typeof entry === 'function') return true;
+  if (
+    entry === null ||
+    typeof entry !== 'object' ||
+    (!Array.isArray(entry) && !isPlainObj(entry))
+  ) {
+    return false;
+  }
+  if (seen.has(entry)) return false;
+  seen.add(entry);
+  return Object.keys(entry).some((key) =>
+    hasActiveTransform(
+      getOwnProperty(entry as Record<string, unknown>, key),
+      seen,
+    ),
+  );
+}
+
 function isIndexedTransformMap(transforms: Record<string, unknown>): boolean {
   if (Array.isArray(transforms)) return true;
-  const keys = Object.keys(transforms);
-  return keys.length > 0 && keys.every((key) => ARRAY_INDEX_KEY_RE.test(key));
+  const activeKeys = Object.keys(transforms).filter((key) =>
+    hasActiveTransform(getOwnProperty(transforms, key)),
+  );
+  return (
+    activeKeys.length > 0 &&
+    activeKeys.every((key) => ARRAY_INDEX_KEY_RE.test(key))
+  );
 }
 
 /**
@@ -256,26 +287,20 @@ function processArrayTransforms(
 
   return items.map((arrayItem, arrayIndex) => {
     const itemPath = [...parentsKey, arrayIndex.toString()];
-    const indexedTransform = getOwnProperty(
-      arrayTransforms,
-      arrayIndex.toString(),
-    );
+    const indexedTransform = isIndexedConfig
+      ? getOwnProperty(arrayTransforms, arrayIndex.toString())
+      : undefined;
     const isPlainObjectItem = arrayItem !== null && isPlainObj(arrayItem);
 
     // 显式按数组索引注册的 transform（如 name={['dates', 0]} / name={['ranges', 0]}）：
+    // - 仅在索引配置（isIndexedConfig）下生效，避免共享字段配置误把数字字段名当作数组索引
     // - 跳过 undefined 槽位（含 set({}, ['dates', 1], v) + cloneDeep 产生的稀疏空位）
     // - omitNil 未显式为 false 或 transformNil=false 时跳过 null
-    // - 当数组元素是普通对象且 arrayTransforms 为共享字段配置（非纯索引配置）时，
-    //   跳过整行转换，交由后续共享字段转换逐字段处理（避免将整行对象传给数字字段 transform）
     // - 返回值直接替换当前数组元素（与 processDotPathTransforms 对数组父节点的协议一致）
     const shouldSkipNil =
       isNil(arrayItem) &&
       (arrayItem === undefined || omitNil !== false || !transformNil);
-    if (
-      typeof indexedTransform === 'function' &&
-      !shouldSkipNil &&
-      (isIndexedConfig || !isPlainObjectItem)
-    ) {
+    if (typeof indexedTransform === 'function' && !shouldSkipNil) {
       return (indexedTransform as SearchTransformKeyFn)(
         arrayItem,
         itemPath.map((k) => String(k)),
@@ -288,14 +313,17 @@ function processArrayTransforms(
     }
 
     if (Array.isArray(arrayItem)) {
-      const nestedArrayTransforms =
-        indexedTransform && typeof indexedTransform === 'object'
-          ? (indexedTransform as Record<string, unknown>)
-          : {};
+      if (
+        !indexedTransform ||
+        typeof indexedTransform !== 'object' ||
+        !hasActiveTransform(indexedTransform)
+      ) {
+        return arrayItem;
+      }
       return processArrayTransforms(
         arrayItem,
         itemPath,
-        nestedArrayTransforms,
+        indexedTransform as Record<string, unknown>,
         rootLevelMerges,
         rootAllValues,
         omitNil,

@@ -891,4 +891,66 @@ describe('conversionMomentValue nested list paths', () => {
     });
     expect(seenTypes).toEqual(['text']);
   });
+
+  it('handles primitives, Blob, serialized dayjs-like array items, dateFormat-only descriptors, and parentKey on top-level arrays', () => {
+    const blob = new Blob(['hello']);
+    expect(conversionMomentValue('raw', 'string', {})).toBe('raw');
+    expect(conversionMomentValue(null, 'string', {})).toBeNull();
+    expect(conversionMomentValue(blob, 'string', {})).toBe(blob);
+
+    // Serialized dayjs-like objects inside arrays (with and without explicit dateFormat)
+    const serializedDate = {
+      $d: new Date(2024, 0, 15, 0, 0, 0),
+      $isDayjsObject: true,
+    };
+    expect(
+      conversionMomentValue(
+        {
+          formatted: [serializedDate],
+          fallback: [serializedDate],
+        },
+        'string',
+        {
+          formatted: { dateFormat: 'YYYY/MM/DD' },
+        },
+        true,
+      ),
+    ).toEqual({
+      formatted: ['2024/01/15'],
+      fallback: ['2024-01-15 00:00:00'],
+    });
+
+    // Top-level array with parentKey (both matched descriptor and unmatched fallback)
+    expect(
+      conversionMomentValue(
+        [dayjs('2024-01-15')],
+        'string',
+        {
+          dates: { valueType: 'date', dateFormat: 'YYYY/MM/DD' },
+        },
+        true,
+        'dates',
+      ),
+    ).toEqual(['2024/01/15']);
+
+    expect(
+      conversionMomentValue(
+        [dayjs('2024-01-15')],
+        'string',
+        {},
+        true,
+        'missing',
+      ),
+    ).toEqual(['2024-01-15 00:00:00']);
+
+    // Default dateFormatter fallback when undefined is passed at runtime
+    expect(
+      conversionMomentValue(
+        { date: dayjs('2024-01-15') },
+        undefined as unknown as 'string',
+        { date: { valueType: 'date', dateFormat: 'YYYY-MM-DD' } },
+        true,
+      ),
+    ).toEqual({ date: '2024-01-15' });
+  });
 });

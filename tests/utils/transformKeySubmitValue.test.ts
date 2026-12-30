@@ -887,8 +887,9 @@ describe('transformKeySubmitValue', () => {
     });
 
     // Shared field-level config containing numeric field key '0' transforms fields on
-    // plain object rows instead of passing the whole row object to the '0' transform,
-    // while pure indexed configs still transform row objects and non-object items
+    // plain object rows without applying '0' to non-object items (primitives, nested
+    // arrays, Maps), while pure indexed configs still transform row objects and non-object items
+    const customMap = new Map([['k', 1]]);
     expect(
       transformKeySubmitValue(
         {
@@ -900,7 +901,9 @@ describe('transformKeySubmitValue', () => {
             { '0': { label: 'one' }, name: 'alice' },
             { '0': { label: 'two' }, name: 'bob' },
           ],
-          mixedPrimitives: ['raw', ['nested']],
+          mixedNonObjects: [['nested'], 'raw', customMap],
+          indexedPrimitives: ['raw', ['nested']],
+          indexedArrayItem: [['a', 'b'], 'raw'],
           pureIndexedRow: [{ name: 'alice' }, { name: 'bob' }],
         },
         {
@@ -909,10 +912,16 @@ describe('transformKeySubmitValue', () => {
             '0': { label: upper },
             name: upper,
           },
-          mixedPrimitives: {
+          mixedNonObjects: {
             '0': upper,
             name: upper,
           },
+          indexedPrimitives: {
+            0: upper,
+          } as unknown as Record<string, never>,
+          indexedArrayItem: {
+            0: (arr: string[]) => arr.join('-'),
+          } as unknown as Record<string, never>,
           pureIndexedRow: {
             0: (row: { name: string }) => ({ ...row, tagged: true }),
           } as unknown as Record<string, never>,
@@ -928,8 +937,56 @@ describe('transformKeySubmitValue', () => {
         { '0': { label: 'ONE' }, name: 'ALICE' },
         { '0': { label: 'TWO' }, name: 'BOB' },
       ],
-      mixedPrimitives: ['RAW', ['nested']],
+      mixedNonObjects: [['nested'], 'raw', customMap],
+      indexedPrimitives: ['RAW', ['nested']],
+      indexedArrayItem: ['a-b', 'raw'],
       pureIndexedRow: [{ name: 'alice', tagged: true }, { name: 'bob' }],
+    });
+
+    // Disabled/inactive entries (undefined, null, empty nested objects, cyclic empty
+    // containers) must not demote an indexed transform map into a shared field config
+    const cyclicEmpty: Record<string, unknown> = {};
+    cyclicEmpty.self = cyclicEmpty;
+
+    expect(
+      transformKeySubmitValue(
+        {
+          usersWithUndefined: [{ name: 'ann' }, { name: 'bob' }],
+          usersWithNull: [{ name: 'ann' }, { name: 'bob' }],
+          usersWithEmptyObj: [{ name: 'ann' }, { name: 'bob' }],
+          usersWithCyclicEmpty: [{ name: 'ann' }, { name: 'bob' }],
+          unconfiguredNestedArray: [['a', null]],
+          title: 'hi',
+        },
+        {
+          usersWithUndefined: {
+            0: { name: upper },
+            disabled: undefined,
+          } as unknown as Record<string, never>,
+          usersWithNull: {
+            0: { name: upper },
+            disabled: null,
+          } as unknown as Record<string, never>,
+          usersWithEmptyObj: {
+            0: { name: upper },
+            disabled: {},
+            nestedEmpty: { a: undefined, b: null },
+          } as unknown as Record<string, never>,
+          usersWithCyclicEmpty: {
+            0: { name: upper },
+            disabled: cyclicEmpty,
+          } as unknown as Record<string, never>,
+          title: upper,
+        },
+        true,
+      ),
+    ).toEqual({
+      usersWithUndefined: [{ name: 'ANN' }, { name: 'bob' }],
+      usersWithNull: [{ name: 'ANN' }, { name: 'bob' }],
+      usersWithEmptyObj: [{ name: 'ANN' }, { name: 'bob' }],
+      usersWithCyclicEmpty: [{ name: 'ANN' }, { name: 'bob' }],
+      unconfiguredNestedArray: [['a', null]],
+      title: 'HI',
     });
   });
 });

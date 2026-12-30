@@ -154,14 +154,14 @@ const hasTransformAtPath = (
   return typeof getNestedMeta(transformMap, namePath) === 'function';
 };
 
-const isValueTypeDescriptor = (
-  meta: unknown,
-): meta is
-  | string
-  | {
-      valueType?: ProFieldValueType;
-      dateFormat?: DateFormatter;
-    } => {
+interface ValueTypeDescriptorObject {
+  valueType?: ProFieldValueType;
+  dateFormat?: DateFormatter;
+}
+
+type ValueTypeDescriptor = string | ValueTypeDescriptorObject;
+
+const isValueTypeDescriptor = (meta: unknown): meta is ValueTypeDescriptor => {
   if (typeof meta === 'string') return true;
   if (!isPlainObject(meta)) return false;
   const hasValueType =
@@ -175,7 +175,7 @@ const isValueTypeDescriptor = (
 };
 
 const resolveDateFormatter = (
-  valueFormatMap: unknown,
+  valueFormatMap: ValueTypeDescriptor,
   dateFormatter: DateFormatter,
 ): {
   valueType: ProFieldValueType;
@@ -186,7 +186,7 @@ const resolveDateFormatter = (
   let dateFormat: DateFormatter | undefined;
   if (typeof valueFormatMap === 'string') {
     valueType = valueFormatMap as ProFieldValueType;
-  } else if (isPlainObject(valueFormatMap)) {
+  } else {
     if (
       Object.prototype.hasOwnProperty.call(valueFormatMap, 'valueType') &&
       typeof valueFormatMap.valueType === 'string'
@@ -278,11 +278,15 @@ export const conversionMomentValue = <T>(
           resolved.currentDateFormatter,
         );
       }
-      if (
-        dayjs.isDayjs(arrayValue) ||
+      const serialized = normalizeSerializedDayjsLike(arrayValue);
+      const dateLikeValue =
+        serialized ??
+        (dayjs.isDayjs(arrayValue) ||
         isMoment(arrayValue) ||
         arrayValue instanceof Date
-      ) {
+          ? arrayValue
+          : null);
+      if (dateLikeValue) {
         // For arrays, if no format is defined and dateFormatter is 'string', use 'string' with default format
         const arrayDateFormatter =
           resolved.finalDateFormatter === undefined &&
@@ -290,20 +294,7 @@ export const conversionMomentValue = <T>(
             ? 'string'
             : resolved.finalDateFormatter;
         return convertMoment(
-          arrayValue,
-          arrayDateFormatter,
-          resolved.valueType,
-        );
-      }
-      const serialized = normalizeSerializedDayjsLike(arrayValue);
-      if (serialized) {
-        const arrayDateFormatter =
-          resolved.finalDateFormatter === undefined &&
-          resolved.currentDateFormatter === 'string'
-            ? 'string'
-            : resolved.finalDateFormatter;
-        return convertMoment(
-          serialized,
+          dateLikeValue,
           arrayDateFormatter,
           resolved.valueType,
         );
