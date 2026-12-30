@@ -1,4 +1,3 @@
-import { get } from '@rc-component/util';
 import dayjs from 'dayjs';
 import advancedFormat from 'dayjs/plugin/advancedFormat';
 import isoWeek from 'dayjs/plugin/isoWeek';
@@ -126,6 +125,17 @@ export const convertMoment = (
  */
 export type TransformMapType = Record<string, unknown>;
 
+const getNestedMeta = (map: unknown, path: InternalNamePath): unknown => {
+  let cursor: unknown = map;
+  for (const segment of path) {
+    if (!cursor || typeof cursor !== 'object') return undefined;
+    cursor = Object.prototype.hasOwnProperty.call(cursor, segment)
+      ? (cursor as Record<string, unknown>)[segment]
+      : undefined;
+  }
+  return cursor;
+};
+
 /**
  * 判断某个字段路径上是否配置了 transform 函数。
  *
@@ -138,31 +148,31 @@ export type TransformMapType = Record<string, unknown>;
  */
 const hasTransformAtPath = (
   transformMap: TransformMapType | undefined,
-  namePath: (string | number)[],
+  namePath: InternalNamePath,
 ): boolean => {
   if (!transformMap) return false;
-  return typeof get(transformMap, namePath) === 'function';
-};
-
-const getNestedMeta = (map: unknown, path: InternalNamePath): unknown => {
-  let cursor: unknown = map;
-  for (const segment of path) {
-    if (!cursor || typeof cursor !== 'object') return undefined;
-    cursor = Object.prototype.hasOwnProperty.call(cursor, segment)
-      ? (cursor as Record<string, unknown>)[segment]
-      : undefined;
-  }
-  return cursor;
+  return typeof getNestedMeta(transformMap, namePath) === 'function';
 };
 
 const isValueTypeDescriptor = (
   meta: unknown,
-): meta is string | { valueType?: ProFieldValueType; dateFormat?: string } =>
-  typeof meta === 'string' ||
-  (!!meta &&
-    typeof meta === 'object' &&
-    !Array.isArray(meta) &&
-    ('valueType' in meta || 'dateFormat' in meta));
+): meta is
+  | string
+  | {
+      valueType?: ProFieldValueType;
+      dateFormat?: DateFormatter;
+    } => {
+  if (typeof meta === 'string') return true;
+  if (!isPlainObject(meta)) return false;
+  const hasValueType =
+    Object.prototype.hasOwnProperty.call(meta, 'valueType') &&
+    typeof meta.valueType === 'string';
+  const hasDateFormat =
+    Object.prototype.hasOwnProperty.call(meta, 'dateFormat') &&
+    (typeof meta.dateFormat === 'string' ||
+      typeof meta.dateFormat === 'function');
+  return hasValueType || hasDateFormat;
+};
 
 const resolveDateFormatter = (
   valueFormatMap: unknown,
@@ -173,16 +183,23 @@ const resolveDateFormatter = (
   finalDateFormatter: DateFormatter;
 } => {
   let valueType: ProFieldValueType = 'text';
-  let dateFormat: string | undefined;
+  let dateFormat: DateFormatter | undefined;
   if (typeof valueFormatMap === 'string') {
     valueType = valueFormatMap as ProFieldValueType;
-  } else if (valueFormatMap && typeof valueFormatMap === 'object') {
-    const entry = valueFormatMap as {
-      valueType?: ProFieldValueType;
-      dateFormat?: string;
-    };
-    valueType = entry.valueType ?? 'text';
-    dateFormat = entry.dateFormat;
+  } else if (isPlainObject(valueFormatMap)) {
+    if (
+      Object.prototype.hasOwnProperty.call(valueFormatMap, 'valueType') &&
+      typeof valueFormatMap.valueType === 'string'
+    ) {
+      valueType = valueFormatMap.valueType as ProFieldValueType;
+    }
+    if (
+      Object.prototype.hasOwnProperty.call(valueFormatMap, 'dateFormat') &&
+      (typeof valueFormatMap.dateFormat === 'string' ||
+        typeof valueFormatMap.dateFormat === 'function')
+    ) {
+      dateFormat = valueFormatMap.dateFormat as DateFormatter;
+    }
   }
   const currentDateFormatter = dateFormatter ?? 'string';
   let finalDateFormatter: DateFormatter;
@@ -304,9 +321,11 @@ export const conversionMomentValue = <T>(
       );
     });
 
+  const hasParentKey = !isNil(parentKey) && parentKey !== '';
+
   if (Array.isArray(value)) {
-    const basePath: InternalNamePath = parentKey
-      ? ([parentKey].flat(1) as string[])
+    const basePath: InternalNamePath = hasParentKey
+      ? ([parentKey].flat(1) as InternalNamePath)
       : [];
     const baseMeta = basePath.length
       ? getNestedMeta(valueTypeMap, basePath)
@@ -325,9 +344,13 @@ export const conversionMomentValue = <T>(
     ) as T;
   }
 
+  if (!isPlainObject(value)) {
+    return value;
+  }
+
   Object.keys(value as Record<string, unknown>).forEach((valueKey) => {
-    const namePath: InternalNamePath = parentKey
-      ? ([parentKey, valueKey].flat(1) as string[])
+    const namePath: InternalNamePath = hasParentKey
+      ? ([parentKey, valueKey].flat(1) as InternalNamePath)
       : [valueKey];
     const valueFormatMap = getNestedMeta(valueTypeMap, namePath) || 'text';
     const { valueType, currentDateFormatter, finalDateFormatter } =

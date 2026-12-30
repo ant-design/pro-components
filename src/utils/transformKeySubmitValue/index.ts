@@ -221,6 +221,94 @@ function isInArrayPath(rootValues: unknown, parentsKey: React.Key[]): boolean {
   return Array.isArray(cursor);
 }
 
+type NestedObjectTransformFn = (
+  currentValues: Record<string, unknown>,
+  parentsKey: React.Key[] | undefined,
+  currentTransforms: Record<string, unknown>,
+  rootLevelMerges: unknown[],
+  rootAllValues: Record<string, unknown>,
+  omitNil: boolean | undefined,
+  transformNil: boolean,
+) => Record<string, unknown>;
+
+/**
+ * 递归处理数组字段的转换，支持按数字索引注册的元素级 transform、嵌套数组以及对象列表。
+ */
+function processArrayTransforms(
+  items: unknown[],
+  parentsKey: React.Key[],
+  arrayTransforms: Record<string, unknown>,
+  rootLevelMerges: unknown[],
+  rootAllValues: Record<string, unknown>,
+  omitNil: boolean | undefined,
+  transformNil: boolean,
+  transformNestedObject: NestedObjectTransformFn,
+): unknown[] {
+  return items.map((arrayItem, arrayIndex) => {
+    const itemPath = [...parentsKey, arrayIndex.toString()];
+    const indexedTransform = getOwnProperty(
+      arrayTransforms,
+      arrayIndex.toString(),
+    );
+
+    // 显式按数组索引注册的 transform（如 name={['dates', 0]} / name={['ranges', 0]}）：
+    // - 跳过 undefined 槽位（含 set({}, ['dates', 1], v) + cloneDeep 产生的稀疏空位）
+    // - omitNil 未显式为 false 或 transformNil=false 时跳过 null
+    // - 返回值直接替换当前数组元素（与 processDotPathTransforms 对数组父节点的协议一致）
+    const shouldSkipNil =
+      isNil(arrayItem) &&
+      (arrayItem === undefined || omitNil !== false || !transformNil);
+    if (typeof indexedTransform === 'function' && !shouldSkipNil) {
+      return (indexedTransform as SearchTransformKeyFn)(
+        arrayItem,
+        itemPath.map((k) => String(k)),
+        rootAllValues,
+      );
+    }
+
+    if (isNil(arrayItem)) {
+      return omitNil === false ? arrayItem : undefined;
+    }
+
+    if (Array.isArray(arrayItem)) {
+      const nestedArrayTransforms =
+        indexedTransform && typeof indexedTransform === 'object'
+          ? (indexedTransform as Record<string, unknown>)
+          : {};
+      return processArrayTransforms(
+        arrayItem,
+        itemPath,
+        nestedArrayTransforms,
+        rootLevelMerges,
+        rootAllValues,
+        omitNil,
+        transformNil,
+        transformNestedObject,
+      );
+    }
+
+    // 非对象元素（string/number 等）直接保留，避免被 Object.keys 展开成索引对象
+    if (!isPlainObj(arrayItem)) return arrayItem;
+
+    const itemTransforms =
+      indexedTransform && typeof indexedTransform === 'object'
+        ? (indexedTransform as Record<string, unknown>)
+        : Array.isArray(arrayTransforms)
+          ? {}
+          : arrayTransforms;
+
+    return transformNestedObject(
+      arrayItem as Record<string, unknown>,
+      itemPath,
+      itemTransforms,
+      rootLevelMerges,
+      rootAllValues,
+      omitNil,
+      transformNil,
+    );
+  });
+}
+
 /**
  * 递归处理嵌套对象转换（传统格式）
  *
@@ -318,28 +406,16 @@ function processNestedObjectTransforms(
           ? arrayTransformEntry
           : {}
       ) as Record<string, unknown>;
-      const nestedArray = itemValue.map((arrayItem, arrayIndex) => {
-        if (isNil(arrayItem)) {
-          return omitNil === false ? arrayItem : undefined;
-        }
-        // 非对象元素（string/number 等）直接保留，避免被 Object.keys 展开成索引对象
-        if (!isPlainObj(arrayItem)) return arrayItem;
-        const indexedTransforms = Array.isArray(arrayTransforms)
-          ? arrayTransforms[arrayIndex]
-          : arrayTransforms?.[arrayIndex];
-        return processNestedObjectTransforms(
-          arrayItem,
-          [...nextParentsKey, arrayIndex.toString()],
-          indexedTransforms && typeof indexedTransforms === 'object'
-            ? indexedTransforms
-            : arrayTransforms,
-          rootLevelMerges,
-          rootAllValues,
-          omitNil,
-          transformNil,
-        );
-      });
-      currentResult[entityKey] = nestedArray;
+      currentResult[entityKey] = processArrayTransforms(
+        itemValue,
+        nextParentsKey,
+        arrayTransforms,
+        rootLevelMerges,
+        rootAllValues,
+        omitNil,
+        transformNil,
+        processNestedObjectTransforms,
+      );
     } else if (isPlainObj(itemValue) && itemValue != null) {
       // 递归处理嵌套对象（但跳过 null 值）
       const nestedTransforms = getOwnProperty(currentTransforms, entityKey);

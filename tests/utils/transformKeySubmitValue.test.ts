@@ -687,7 +687,12 @@ describe('transformKeySubmitValue', () => {
     const values = { range: { updated: null, keyword: 'test' } };
 
     expect(
-      transformKeySubmitValue(values, { range: { updated, keyword } }, false, false),
+      transformKeySubmitValue(
+        values,
+        { range: { updated, keyword } },
+        false,
+        false,
+      ),
     ).toEqual({ range: { updated: null, keyword: 'TEST' } });
     expect(updated).not.toHaveBeenCalled();
     expect(keyword).toHaveBeenCalledTimes(1);
@@ -761,5 +766,104 @@ describe('transformKeySubmitValue', () => {
       { constructor: null, name: 'ANN' },
       { constructor: 'x', name: 'BOB' },
     ]);
+  });
+
+  it('transforms direct indexed array items and nested arrays while skipping nil/sparse slots properly', () => {
+    const fn0 = vi.fn((value: unknown) => `${String(value)}_0`);
+    const fn1 = vi.fn((value: unknown) => ({ wrapped: value }));
+
+    // Sparse array (e.g. from set({}, ['dates', 1], '2024-02-20')) skips index 0
+    const sparseDates: unknown[] = [];
+    sparseDates[1] = '2024-02-20';
+    const sparseResult = transformKeySubmitValue<{ dates: unknown[] }>(
+      { dates: sparseDates },
+      { dates: [fn0, fn1] as unknown as Record<string, never> },
+      true,
+    );
+    expect(fn0).not.toHaveBeenCalled();
+    expect(fn1).toHaveBeenCalledWith(
+      '2024-02-20',
+      ['dates', '1'],
+      expect.any(Object),
+    );
+    expect(sparseResult.dates[1]).toEqual({ wrapped: '2024-02-20' });
+
+    // Null element respects omitNil and transformNil
+    fn0.mockClear();
+    expect(
+      transformKeySubmitValue(
+        { dates: [null, '2024-02-20'] },
+        { dates: [fn0, fn1] as unknown as Record<string, never> },
+        true,
+        true,
+      ),
+    ).toEqual({ dates: [undefined, { wrapped: '2024-02-20' }] });
+    expect(fn0).not.toHaveBeenCalled();
+
+    expect(
+      transformKeySubmitValue(
+        { dates: [null, '2024-02-20'] },
+        { dates: [fn0, fn1] as unknown as Record<string, never> },
+        false,
+        false,
+      ),
+    ).toEqual({ dates: [null, { wrapped: '2024-02-20' }] });
+    expect(fn0).not.toHaveBeenCalled();
+
+    expect(
+      transformKeySubmitValue(
+        { dates: [null, '2024-02-20'] },
+        { dates: [fn0, fn1] as unknown as Record<string, never> },
+        false,
+        true,
+      ),
+    ).toEqual({ dates: ['null_0', { wrapped: '2024-02-20' }] });
+    expect(fn0).toHaveBeenCalledTimes(1);
+
+    // Nested 2D arrays of objects and primitives
+    expect(
+      transformKeySubmitValue(
+        {
+          matrix: [[{ date: '2024-01-15', tag: '' }]],
+          grid: [['a']],
+        },
+        {
+          matrix: [
+            [
+              {
+                date: (v: string) => `${v}_T`,
+                tag: (v: string) => ({ tag: v || 'EMPTY' }),
+              },
+            ],
+          ] as unknown as Record<string, never>,
+          grid: [[(v: string) => v.toUpperCase()]] as unknown as Record<
+            string,
+            never
+          >,
+        },
+        true,
+      ),
+    ).toEqual({
+      matrix: [[{ date: '2024-01-15_T', tag: 'EMPTY' }]],
+      grid: [['A']],
+    });
+
+    // Indexed array transform at index 0 does not leak onto index 1 when index 1 has key '0'
+    expect(
+      transformKeySubmitValue(
+        {
+          items: [{ a: 'one' }, { '0': { a: 'two' } }],
+        },
+        {
+          items: [{ a: (v: string) => v.toUpperCase() }] as unknown as Record<
+            string,
+            never
+          >,
+        },
+        true,
+      ),
+    ).toEqual({
+      items: [{ a: 'ONE' }, { '0': { a: 'two' } }],
+    });
   });
 });
