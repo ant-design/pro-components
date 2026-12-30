@@ -74,7 +74,7 @@ export function FieldDigitRangeEdit(props: Props, _ref: React.Ref<unknown>) {
   };
 
   const handleChange = (index: number, changedValue: Value) => {
-    const newValuePair = [...(valuePairRef.current || [])];
+    const newValuePair = [...(valuePair || [])];
     newValuePair[index] = changedValue === null ? undefined : changedValue;
     valuePairRef.current = newValuePair;
     setValuePair(newValuePair);

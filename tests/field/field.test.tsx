@@ -2260,6 +2260,37 @@ describe('Field', () => {
       expect(onChange.mock.calls).toEqual([[[10, 20]]]);
     });
 
+    it('🐛 keeps both values when Enter clamps to max and onPressEnter blurs', async () => {
+      const user = userEvent.setup();
+      let formApi: ReturnType<typeof ProForm.useForm>[0] | undefined;
+      const Demo = () => {
+        const [form] = ProForm.useForm();
+        formApi = form;
+        return (
+          <ProForm form={form} initialValues={{ range: [50, 100] }}>
+            <ProFormDigitRange
+              name="range"
+              fieldProps={{
+                max: 200,
+                onPressEnter: (e) => {
+                  (e.target as HTMLElement).blur();
+                },
+              }}
+            />
+          </ProForm>
+        );
+      };
+      const html = render(<Demo />);
+      const [min, max] = html.getAllByRole('spinbutton') as HTMLInputElement[];
+
+      await user.clear(min);
+      await user.type(min, '50000');
+      await user.keyboard('{Enter}');
+
+      expect(formApi?.getFieldValue('range')).toEqual([100, 200]);
+      expect([min.value, max.value]).toEqual(['100', '200']);
+    });
+
     it('🐛 does not sort a readOnly range on Enter or blur', () => {
       const onChange = vi.fn();
       const html = render(
