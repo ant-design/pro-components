@@ -693,4 +693,73 @@ describe('transformKeySubmitValue', () => {
     expect(keyword).toHaveBeenCalledTimes(1);
     expect(keyword).toHaveBeenCalledWith('test', ['range', 'keyword'], values);
   });
+
+  it('does not apply a transform to nested fields with the same name', () => {
+    const values = {
+      name: 'root',
+      user: { name: 'inner' },
+      members: [{ name: 'a' }, { name: 'b' }],
+    };
+
+    expect(
+      transformKeySubmitValue(values, {
+        name: (value: string) => ({ userName: value }),
+      }),
+    ).toEqual({
+      userName: 'root',
+      user: { name: 'inner' },
+      members: [{ name: 'a' }, { name: 'b' }],
+    });
+
+    expect(
+      transformKeySubmitValue(
+        { user: { name: 'a', address: { name: 'b' }, tags: [{ name: 'c' }] } },
+        { user: { name: (value: string) => value.toUpperCase() } },
+      ),
+    ).toEqual({
+      user: { name: 'A', address: { name: 'b' }, tags: [{ name: 'c' }] },
+    });
+  });
+
+  it('keeps dates and class instances when another field has a transform', () => {
+    class Money {
+      constructor(public cents: number) {}
+    }
+    const values = {
+      name: 'John',
+      date: new Date(0),
+      day: dayjs(0),
+      range: [dayjs(0), dayjs(1)],
+      nested: { date: new Date(1) },
+      price: new Money(100),
+    };
+
+    const { name: _, ...untouched } = values;
+
+    const { title, ...rest } = transformKeySubmitValue<Record<string, unknown>>(
+      values,
+      { name: (value: string) => ({ title: value }) },
+    );
+
+    expect(title).toBe('John');
+    expect(rest).toStrictEqual(untouched);
+  });
+
+  it('transforms items that have a field named constructor', () => {
+    const { users } = transformKeySubmitValue<{ users: unknown[] }>(
+      {
+        users: [
+          { constructor: null, name: 'ann' },
+          { constructor: 'x', name: 'bob' },
+        ],
+      },
+      { users: { name: (value: string) => value.toUpperCase() } },
+      false,
+    );
+
+    expect(users).toStrictEqual([
+      { constructor: null, name: 'ANN' },
+      { constructor: 'x', name: 'BOB' },
+    ]);
+  });
 });

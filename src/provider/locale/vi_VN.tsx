@@ -6,7 +6,7 @@ const viVN: ProLocale = {
   copyThisLine: 'Sao chép dòng này',
   form: {
     lightFilter: {
-      more: 'Nhiều hơn',
+      more: 'Bộ lọc khác',
       clear: 'Xóa',
       confirm: 'Xác nhận',
       itemUnit: 'Mục',
@@ -29,23 +29,23 @@ const viVN: ProLocale = {
   },
   tableForm: {
     search: 'Tìm kiếm',
-    reset: 'Làm lại',
+    reset: 'Đặt lại',
     submit: 'Gửi đi',
     collapsed: 'Mở rộng',
     expand: 'Thu gọn',
-    inputPlaceholder: 'nhập dữ liệu',
+    inputPlaceholder: 'Vui lòng nhập',
     selectPlaceholder: 'Vui lòng chọn',
   },
   alert: {
-    clear: 'Xóa',
-    selected: 'đã chọn',
+    clear: 'Bỏ chọn',
+    selected: 'Đã chọn',
     item: 'mục',
   },
   pagination: {
     total: {
       range: ' ',
       total: 'trên',
-      item: 'mặt hàng',
+      item: 'mục',
     },
   },
   tableToolBar: {
@@ -55,7 +55,7 @@ const viVN: ProLocale = {
     leftFixedTitle: 'Cố định trái',
     rightFixedTitle: 'Cố định phải',
     noFixedTitle: 'Chưa cố định',
-    reset: 'Làm lại',
+    reset: 'Đặt lại',
     columnDisplay: 'Cột hiển thị',
     columnSetting: 'Cấu hình',
     fullScreen: 'Chế độ toàn màn hình',
@@ -65,10 +65,10 @@ const viVN: ProLocale = {
     densityDefault: 'Mặc định',
     densityLarger: 'Lớn hơn',
     densityMiddle: 'Trung bình',
-    densitySmall: 'Chật',
+    densitySmall: 'Gọn',
   },
   stepsForm: {
-    next: 'Sau',
+    next: 'Tiếp theo',
     prev: 'Trước',
     submit: 'Kết thúc',
   },

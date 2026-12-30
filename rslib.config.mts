@@ -5,14 +5,7 @@ import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 const typescriptPath = require.resolve('@typescript/native');
 
-const browsers = [
-  'Edge >= 141',
-  'Firefox >= 140',
-  'Chrome >= 109',
-  'Safari >= 18',
-  'Opera >= 124',
-  'Electron >= 39',
-];
+const overrideBrowserslist = ['defaults'];
 
 const bundlelessEntry = {
   index: ['./src/**'],
@@ -20,7 +13,7 @@ const bundlelessEntry = {
 
 const bundlelessOutput = (root: string) => ({
   target: 'web' as const,
-  overrideBrowserslist: browsers,
+  overrideBrowserslist,
   distPath: { root },
   cleanDistPath: true,
 });
@@ -71,7 +64,7 @@ export default defineConfig({
       },
       output: {
         target: 'web',
-        overrideBrowserslist: browsers,
+        overrideBrowserslist,
         distPath: { root: 'dist' },
         cleanDistPath: true,
         filename: {
