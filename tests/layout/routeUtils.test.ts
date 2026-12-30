@@ -241,6 +241,49 @@ describe('layout route utilities', () => {
         ),
       ).toEqual(['msg', 'msg-list', 'msg-opt-tab']);
     }
+
+    // Segments swallowed by a wildcard must not boost its menu depth above
+    // a deeper static prefix (regardless of menu order or trailing slash).
+    const catchAllRoutes = [
+      { path: '/users/list', name: 'users-list', key: 'users-list' },
+      { path: '/*rest', name: 'catch-all', key: 'catch-all' },
+    ];
+    for (const ordered of [catchAllRoutes, [...catchAllRoutes].reverse()]) {
+      const { menuData } = transformRoute(ordered, false);
+      const matched = getMatchMenu('/users/list/1', menuData, true);
+      expect(matched[matched.length - 1]?.key).toBe('users-list');
+      const trailing = getMatchMenu('/users/list/', menuData, true);
+      expect(trailing[trailing.length - 1]?.key).toBe('users-list');
+    }
+
+    // Optional segment omitted + wildcard swallowing extra segments must not
+    // inflate depth past the actual non-wildcard route depth.
+    const optWildRoutes = [
+      { path: '/x/sub', name: 'x-sub', key: 'x-sub' },
+      { path: '/x{/opt}/*rest', name: 'x-opt-wild', key: 'x-opt-wild' },
+    ];
+    for (const ordered of [optWildRoutes, [...optWildRoutes].reverse()]) {
+      const { menuData } = transformRoute(ordered, false);
+      expect(
+        getMatchMenu('/x/sub/a/b', menuData, true).map((item) => item.key),
+      ).toEqual(['x-sub']);
+      const matchedOpt = getMatchMenu('/x/opt/a/b', menuData, true);
+      expect(matchedOpt[matchedOpt.length - 1]?.key).toBe('x-opt-wild');
+    }
+
+    // Legacy /* fallback must also cap depth at pattern depth.
+    const legacyDepthRoutes = [
+      { path: '/legacy/a/b', name: 'legacy-ab', key: 'legacy-ab' },
+      { path: '/legacy/*', name: 'legacy-wild', key: 'legacy-wild' },
+    ];
+    for (const ordered of [
+      legacyDepthRoutes,
+      [...legacyDepthRoutes].reverse(),
+    ]) {
+      const { menuData } = transformRoute(ordered, false);
+      const matched = getMatchMenu('/legacy/a/b/c', menuData, true);
+      expect(matched[matched.length - 1]?.key).toBe('legacy-ab');
+    }
   });
 
   it('gives pathless sibling layouts stable unique keys', () => {

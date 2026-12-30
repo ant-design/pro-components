@@ -133,11 +133,11 @@ const pathDepth = (path: string) => {
 // Literal routes need only a case-insensitive segment boundary check.
 // Keep the dynamic matcher cache bounded across tenant/menu changes.
 const patterns = new Map<string, ReturnType<typeof match>>();
-const getMatchedPath = (
+const getMatchedDepth = (
   pattern: string,
   pathname: string,
   end = true,
-): string | undefined => {
+): number | undefined => {
   if (/^[a-zA-Z0-9_./-]+$/.test(pattern) && /^\p{ASCII}*$/u.test(pathname)) {
     const path = pathname.toLowerCase();
     const literal = pattern.toLowerCase();
@@ -145,7 +145,7 @@ const getMatchedPath = (
       path === literal ||
       (end ? path === literal + '/' : path.startsWith(literal + '/'))
     ) {
-      return pattern;
+      return pathDepth(pattern);
     }
     return undefined;
   }
@@ -157,22 +157,34 @@ const getMatchedPath = (
     patterns.set(key, matcher);
   }
   const matched = matcher(pathname);
-  return matched ? matched.path : undefined;
+  if (!matched) return undefined;
+  // Exclude extra path segments swallowed by wildcard params so a catch-all
+  // like /*rest does not outrank a deeper static prefix like /users/list.
+  let extra = 0;
+  for (const value of Object.values(matched.params)) {
+    if (!Array.isArray(value)) continue;
+    let len = value.length;
+    if (matched.path.endsWith('/')) {
+      while (len > 0 && value[len - 1] === '') len -= 1;
+    }
+    if (len > 1) extra += len - 1;
+  }
+  return Math.max(0, pathDepth(matched.path) - extra);
 };
 
 export function matchesRoute(pattern: string, pathname: string, end = true) {
-  return getMatchedPath(pattern, pathname, end) !== undefined;
+  return getMatchedDepth(pattern, pathname, end) !== undefined;
 }
 
-const matchPath = (
+const matchDepth = (
   pattern: string,
   pathname: string,
   end: boolean,
-): string | undefined => {
+): number | undefined => {
   if (!pattern || isUrl(pattern)) return undefined;
-  if (pattern === '/') return pathname === '/' ? '/' : undefined;
+  if (pattern === '/') return pathname === '/' ? 0 : undefined;
   try {
-    return getMatchedPath(pattern, pathname, end);
+    return getMatchedDepth(pattern, pathname, end);
   } catch {
     const stripped = stripQueryAndHash(pattern);
     const clean = stripped.replace(/\/\*$/, '');
@@ -180,12 +192,14 @@ const matchPath = (
       ? pathname === clean
       : pathname === clean || pathname.startsWith(`${clean}/`);
     if (!matched) return undefined;
-    return clean !== stripped ? pathname : clean;
+    return clean !== stripped
+      ? Math.min(pathDepth(stripped), pathDepth(pathname))
+      : pathDepth(clean);
   }
 };
 
 const pathMatches = (pattern: string, pathname: string, end: boolean) =>
-  matchPath(pattern, pathname, end) !== undefined;
+  matchDepth(pattern, pathname, end) !== undefined;
 
 // Specificity vector: [isStatic, ...segmentScores]
 // isStatic: 1 for pure static literal routes (no params, wildcards, or groups),
@@ -362,10 +376,10 @@ export function createMenuMatcher(menuData: readonly MenuDataItem[]) {
     const matchedDepth = new Map<string, number>();
     const paths: string[] = [];
     for (const path of patterns) {
-      const matched = matchPath(path, url, exact);
-      if (matched !== undefined) {
+      const depth = matchDepth(path, url, exact);
+      if (depth !== undefined) {
         paths.push(path);
-        matchedDepth.set(path, pathDepth(matched));
+        matchedDepth.set(path, depth);
       }
     }
     const addLiteral = (key: string) => {
