@@ -160,13 +160,14 @@ const pathMatches = (pattern: string, pathname: string, end: boolean) => {
   }
 };
 
+// Specificity vector: [isStatic, ...segmentScores]
+// isStatic: 1 for pure static literal routes (no params, wildcards, or groups),
+//           0 otherwise so an exact static route always beats an optional-group
+//           route even when an optional prefix is omitted (e.g. /abar vs /a{/foo}bar).
 // Per-segment specificity scores:
 // 5 = required literal, 4 = required literal with optional literal suffix/part,
 // 3 = required param, 2 = absent tail segment, 1 = optional segment,
 // 0 = wildcard segment.
-// Used so that, at the same depth, a static route (e.g. /msg-trans/list)
-// beats a dynamic param (/msg-trans/:modelCode), which beats optional segments
-// and wildcards (including inline wildcards like /files/pre*rest).
 const specificityCache = new Map<string, readonly number[]>();
 
 const getPathSpecificity = (pattern: string): readonly number[] => {
@@ -175,7 +176,7 @@ const getPathSpecificity = (pattern: string): readonly number[] => {
       ? pattern.slice(0, -1)
       : pattern;
   if (!/[:*{}\\]/.test(normalized)) {
-    return normalized.split('/').map(() => 5);
+    return [1, ...normalized.split('/').map(() => 5)];
   }
   const cached = specificityCache.get(normalized);
   if (cached) return cached;
@@ -183,7 +184,7 @@ const getPathSpecificity = (pattern: string): readonly number[] => {
   let scores: number[];
   try {
     const { tokens } = parse(normalized);
-    scores = [];
+    scores = [tokens.every((token) => token.type === 'text') ? 1 : 0];
     let optionalSegment = false;
     let hasRequiredText = false;
     let hasOptionalText = false;
@@ -242,9 +243,12 @@ const getPathSpecificity = (pattern: string): readonly number[] => {
     walk(tokens, false);
     scores.push(finalize());
   } catch {
-    scores = normalized
-      .split('/')
-      .map((segment) => (segment.includes('*') ? 0 : 5));
+    scores = [
+      0,
+      ...normalized
+        .split('/')
+        .map((segment) => (segment.includes('*') ? 0 : 5)),
+    ];
   }
 
   if (specificityCache.size >= 2048) {

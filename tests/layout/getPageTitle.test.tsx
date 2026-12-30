@@ -261,5 +261,27 @@ describe('getPageTitle', () => {
         }),
       ).toBe('Pro');
     }
+
+    // Pure static exact match beats optional-prefix routes when the optional prefix is omitted
+    const staticAbar = { path: '/abar', name: 'Static' };
+    const optAbar = { path: '/a{/foo}bar', name: 'Optional' };
+    for (const entries of [
+      [optAbar, staticAbar],
+      [staticAbar, optAbar],
+    ]) {
+      const { breadcrumb: routeMap } = transformRoute(entries, false);
+      for (const pathname of ['/ABAR', '/abar/']) {
+        expect(
+          getPageTitle({ pathname, breadcrumbMap: routeMap, title: 'Pro' }),
+        ).toBe('Static - Pro');
+      }
+      expect(
+        getPageTitle({
+          pathname: '/a/foobar',
+          breadcrumbMap: routeMap,
+          title: 'Pro',
+        }),
+      ).toBe('Optional - Pro');
+    }
   });
 });

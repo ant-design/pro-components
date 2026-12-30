@@ -150,11 +150,14 @@ describe('layout route utilities', () => {
       expect(breadcrumb.get('/c/item')?.key).toBe('c-opt');
     }
 
-    // Optional group slash followed by required text or param still ranks as required
+    // Optional group slash followed by required text or param still ranks as required,
+    // while pure static exact matches still beat omitted optional-prefix routes.
     const optPrefixRoutes = [
       { path: '/a/:id', name: 'param', key: 'a-param' },
       { path: '/a{/foo}bar', name: 'opt-prefix-lit', key: 'a-opt-prefix-lit' },
+      { path: '/abar', name: 'static-abar', key: 'static-abar' },
       { path: '/a{/}baz', name: 'opt-slash-lit', key: 'a-opt-slash-lit' },
+      { path: '/abaz', name: 'static-abaz', key: 'static-abaz' },
       {
         path: '/a{/foo}:id',
         name: 'opt-prefix-param',
@@ -164,6 +167,7 @@ describe('layout route utilities', () => {
     ];
     for (const ordered of [optPrefixRoutes, [...optPrefixRoutes].reverse()]) {
       const { breadcrumb, menuData } = transformRoute(ordered, false);
+      const plainMap = new Map(ordered.map((item) => [item.path, item]));
       expect(
         getMatchMenu('/a/foobar', menuData, true).map((item) => item.key),
       ).toEqual(['a-opt-prefix-lit']);
@@ -172,6 +176,14 @@ describe('layout route utilities', () => {
         getMatchMenu('/a/baz', menuData, true).map((item) => item.key),
       ).toEqual(['a-opt-slash-lit']);
       expect(breadcrumb.get('/a/baz')?.key).toBe('a-opt-slash-lit');
+      for (const path of ['/ABAR', '/abar/']) {
+        expect(breadcrumb.get(path)?.key).toBe('static-abar');
+        expect(getBreadcrumb(plainMap, path).key).toBe('static-abar');
+      }
+      for (const path of ['/ABAZ', '/abaz/']) {
+        expect(breadcrumb.get(path)?.key).toBe('static-abaz');
+        expect(getBreadcrumb(plainMap, path).key).toBe('static-abaz');
+      }
       expect(
         getMatchMenu('/a/foo123', menuData, true).map((item) => item.key),
       ).toEqual(
