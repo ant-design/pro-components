@@ -908,16 +908,19 @@ describe('conversionMomentValue nested list paths', () => {
         {
           formatted: [serializedDate],
           fallback: [serializedDate],
+          serializedField: serializedDate,
         },
         'string',
         {
           formatted: { dateFormat: 'YYYY/MM/DD' },
+          serializedField: { valueType: 'date', dateFormat: 'YYYY-MM-DD' },
         },
         true,
       ),
     ).toEqual({
       formatted: ['2024/01/15'],
       fallback: ['2024-01-15 00:00:00'],
+      serializedField: '2024-01-15',
     });
 
     // Top-level array with parentKey (both matched descriptor and unmatched fallback)
@@ -952,5 +955,47 @@ describe('conversionMomentValue nested list paths', () => {
         true,
       ),
     ).toEqual({ date: '2024-01-15' });
+  });
+
+  it('preserves own __proto__ property without mutating prototype in top-level and 2D arrays', () => {
+    const topLevelRows = JSON.parse(
+      '[{"__proto__":{"keep":"yes"},"name":"ann"}]',
+    ) as Record<string, unknown>[];
+    const topLevelResult = conversionMomentValue(
+      topLevelRows,
+      false,
+      {},
+      false,
+    );
+
+    expect(Object.getPrototypeOf(topLevelResult[0])).toBe(Object.prototype);
+    expect(
+      Object.prototype.hasOwnProperty.call(topLevelResult[0], '__proto__'),
+    ).toBe(true);
+    expect(
+      Object.getOwnPropertyDescriptor(topLevelResult[0], '__proto__')?.value,
+    ).toEqual({ keep: 'yes' });
+    expect('keep' in topLevelResult[0]).toBe(false);
+    expect(JSON.stringify(topLevelResult)).toBe(
+      '[{"__proto__":{"keep":"yes"},"name":"ann"}]',
+    );
+
+    const nestedMatrix = JSON.parse(
+      '{"matrix":[[{"__proto__":{"keep":"yes"},"name":"ann"}]]}',
+    ) as { matrix: Record<string, unknown>[][] };
+    const nestedResult = conversionMomentValue(nestedMatrix, false, {}, false);
+    const nestedRow = nestedResult.matrix[0][0];
+
+    expect(Object.getPrototypeOf(nestedRow)).toBe(Object.prototype);
+    expect(Object.prototype.hasOwnProperty.call(nestedRow, '__proto__')).toBe(
+      true,
+    );
+    expect(
+      Object.getOwnPropertyDescriptor(nestedRow, '__proto__')?.value,
+    ).toEqual({ keep: 'yes' });
+    expect('keep' in nestedRow).toBe(false);
+    expect(JSON.stringify(nestedResult)).toBe(
+      '{"matrix":[[{"__proto__":{"keep":"yes"},"name":"ann"}]]}',
+    );
   });
 });

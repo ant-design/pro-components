@@ -125,6 +125,19 @@ export const convertMoment = (
  */
 export type TransformMapType = Record<string, unknown>;
 
+const setOwnProperty = (
+  target: Record<string, unknown>,
+  key: string,
+  val: unknown,
+): void => {
+  Object.defineProperty(target, key, {
+    value: val,
+    writable: true,
+    enumerable: true,
+    configurable: true,
+  });
+};
+
 const getNestedMeta = (map: unknown, path: InternalNamePath): unknown => {
   let cursor: unknown = map;
   for (const segment of path) {
@@ -367,10 +380,10 @@ export const conversionMomentValue = <T>(
 
     const serializedDayjs = normalizeSerializedDayjsLike(itemValue);
     if (serializedDayjs) {
-      tmpValue[valueKey] = convertMoment(
-        serializedDayjs,
-        finalDateFormatter,
-        valueType,
+      setOwnProperty(
+        tmpValue,
+        valueKey,
+        convertMoment(serializedDayjs, finalDateFormatter, valueType),
       );
       return;
     }
@@ -385,31 +398,39 @@ export const conversionMomentValue = <T>(
       // 不是 moment
       !isMoment(itemValue)
     ) {
-      tmpValue[valueKey] = conversionMomentValue(
-        itemValue,
-        dateFormatter,
-        valueTypeMap,
-        omitNil,
-        namePath,
-        transformMap,
+      setOwnProperty(
+        tmpValue,
+        valueKey,
+        conversionMomentValue(
+          itemValue,
+          dateFormatter,
+          valueTypeMap,
+          omitNil,
+          namePath,
+          transformMap,
+        ),
       );
       return;
     }
     // 处理 FormList 的 value
     if (Array.isArray(itemValue)) {
-      tmpValue[valueKey] = convertArrayItems(
-        itemValue,
-        namePath,
-        valueType,
-        finalDateFormatter,
-        currentDateFormatter,
+      setOwnProperty(
+        tmpValue,
+        valueKey,
+        convertArrayItems(
+          itemValue,
+          namePath,
+          valueType,
+          finalDateFormatter,
+          currentDateFormatter,
+        ),
       );
       return;
     }
-    tmpValue[valueKey] = convertMoment(
-      itemValue,
-      finalDateFormatter,
-      valueType,
+    setOwnProperty(
+      tmpValue,
+      valueKey,
+      convertMoment(itemValue, finalDateFormatter, valueType),
     );
   });
 
