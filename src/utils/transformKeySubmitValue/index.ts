@@ -1,7 +1,7 @@
 import { get } from '@rc-component/util';
 import set from 'es-toolkit/compat/set';
 import { cloneDeep } from 'es-toolkit/object';
-import { isNil } from 'es-toolkit/predicate';
+import { isNil, isPlainObject } from 'es-toolkit/predicate';
 import React from 'react';
 import type { SearchTransformKeyFn } from '../typing';
 
@@ -17,32 +17,11 @@ export interface DataFormatMapType {
  * @returns 如果是普通对象返回 true，否则返回 false
  */
 export function isPlainObj(itemValue: unknown): boolean {
-  // 如果不是对象类型，直接返回 false
-  if (typeof itemValue !== 'object') {
-    return false;
-  }
-
   // Null 也要处理，不然 omit 空值会失效
-  if (itemValue === null) {
-    return true;
-  }
+  if (itemValue === null) return true;
 
-  // 排除各种特殊对象类型
-  if (React.isValidElement(itemValue)) return false;
-  if (itemValue.constructor === RegExp) return false;
-  if (itemValue instanceof Map) return false;
-  if (itemValue instanceof Set) return false;
-  // SSR 环境下 HTMLElement / Blob / File 这些 BOM 全局不存在，
-  // 直接 instanceof 会抛 ReferenceError。本函数已 export，外部可能在 node 端 import 使用，
-  // 必须用 typeof 守门确保 SSR 安全。
-  if (typeof HTMLElement !== 'undefined' && itemValue instanceof HTMLElement) {
-    return false;
-  }
-  if (typeof Blob !== 'undefined' && itemValue instanceof Blob) return false;
-  if (typeof File !== 'undefined' && itemValue instanceof File) return false;
-  if (Array.isArray(itemValue)) return false;
-
-  return true;
+  // React elements are plain objects too, but must not be traversed
+  return isPlainObject(itemValue) && !React.isValidElement(itemValue);
 }
 
 /**
@@ -187,15 +166,19 @@ function processDotPathTransforms(
   }
 }
 
+const getOwnProperty = (
+  target: Record<string, unknown>,
+  key: string,
+): unknown =>
+  Object.prototype.hasOwnProperty.call(target, key) ? target[key] : undefined;
+
 /**
  * 在嵌套转换配置中查找转换函数
  *
  * 等价于沿 `[...parentsKey, entityKey]` 路径在 `currentTransforms` 上下钻：
+ *  - 只读取对象自身属性，避免命中原型链上的 `constructor` / `toString` 等继承函数；
  *  - 中间任意一段不是对象（缺失 / null / 原始值 / 函数等） → 视为找不到，返回 undefined；
  *  - 最终落点必须是 function 才返回，否则返回 undefined。
- *
- * 旧实现是 28 行手写循环，这里改用路径读取：`get` 在路径走不下去时
- * 返回 undefined，与原循环里 `nestedTransforms = null; break;` 行为等价。
  *
  * @param currentTransforms - 当前转换配置
  * @param parentsKey - 父级路径
@@ -207,12 +190,14 @@ function findNestedTransformFunction(
   parentsKey: React.Key[],
   entityKey: string,
 ): SearchTransformKeyFn | undefined {
-  // React.Key = string | number | bigint，但 lodash get 的 path 段不接受 bigint，
-  // 所以这里把整条路径段都用 String() 归一化为字符串再传入。lodash get 内部会按
-  // 数字字符串自动处理数组索引，行为与原循环里 `String(parentKey)` 等价。
-  const path = [...parentsKey.map(String), entityKey];
-  const candidate = get(currentTransforms, path);
-  return typeof candidate === 'function' ? candidate : undefined;
+  let cursor: unknown = currentTransforms;
+  for (const segment of [...parentsKey.map(String), entityKey]) {
+    if (!cursor || typeof cursor !== 'object') return undefined;
+    cursor = getOwnProperty(cursor as Record<string, unknown>, segment);
+  }
+  return typeof cursor === 'function'
+    ? (cursor as SearchTransformKeyFn)
+    : undefined;
 }
 
 /**
@@ -280,8 +265,8 @@ function processNestedObjectTransforms(
       : [entityKey];
     const itemValue = currentValues[entityKey];
 
-    // 查找转换函数
-    let transformFunction = currentTransforms[entityKey];
+    // 查找转换函数（仅读自身属性，避免命中原型链上的 constructor / toString 等方法）
+    let transformFunction = getOwnProperty(currentTransforms, entityKey);
 
     // 如果没找到并且是嵌套路径，尝试在嵌套对象中查找
     if (!transformFunction && parentsKey) {
@@ -327,10 +312,10 @@ function processNestedObjectTransforms(
       // transform 配置树可能是数组（namePathSet 按数字索引生成）或对象（'0' 作为 key），
       // 都按索引下钻，保持两种形态兼容（#9129/#9238）。
       // 当前数组没有配置时不能沿用外层配置，否则会误命中列表项里的同名字段。
+      const arrayTransformEntry = getOwnProperty(currentTransforms, entityKey);
       const arrayTransforms = (
-        currentTransforms[entityKey] &&
-        typeof currentTransforms[entityKey] === 'object'
-          ? currentTransforms[entityKey]
+        arrayTransformEntry && typeof arrayTransformEntry === 'object'
+          ? arrayTransformEntry
           : {}
       ) as Record<string, unknown>;
       const nestedArray = itemValue.map((arrayItem, arrayIndex) => {
@@ -357,7 +342,7 @@ function processNestedObjectTransforms(
       currentResult[entityKey] = nestedArray;
     } else if (isPlainObj(itemValue) && itemValue != null) {
       // 递归处理嵌套对象（但跳过 null 值）
-      const nestedTransforms = currentTransforms[entityKey];
+      const nestedTransforms = getOwnProperty(currentTransforms, entityKey);
       if (nestedTransforms && typeof nestedTransforms === 'object') {
         // 如果当前键有嵌套转换配置，传递嵌套配置
         const nested = processNestedObjectTransforms(
