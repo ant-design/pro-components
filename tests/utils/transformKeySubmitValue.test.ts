@@ -994,6 +994,10 @@ describe('transformKeySubmitValue', () => {
       transformKeySubmitValue(
         {
           mixedIndexOverride: [{ name: 'ann' }, { name: 'bob' }],
+          mixedEmptyObjectOverride: [{ name: 'ann' }, { name: 'bob' }],
+          mixedDisabledObjectOverride: [{ name: 'ann' }, { name: 'bob' }],
+          mixedNullIndexFallback: [{ name: 'ann' }, { name: 'bob' }],
+          mixedUndefinedIndexFallback: [{ name: 'ann' }, { name: 'bob' }],
           pureNumericFieldAllRows: [{ '0': 'one' }, { '0': 'two' }],
           pureNumericFieldPartialRows: [{ '0': 'one' }, { name: 'bob' }],
           pureNumericNestedFieldAllRows: [
@@ -1006,6 +1010,22 @@ describe('transformKeySubmitValue', () => {
         {
           mixedIndexOverride: {
             0: { name: (value: string) => `SPECIAL:${value}` },
+            name: upper,
+          },
+          mixedEmptyObjectOverride: {
+            0: {},
+            name: upper,
+          },
+          mixedDisabledObjectOverride: {
+            0: { name: undefined },
+            name: upper,
+          },
+          mixedNullIndexFallback: {
+            0: null,
+            name: upper,
+          },
+          mixedUndefinedIndexFallback: {
+            0: undefined,
             name: upper,
           },
           pureNumericFieldAllRows: {
@@ -1029,6 +1049,10 @@ describe('transformKeySubmitValue', () => {
       ),
     ).toEqual({
       mixedIndexOverride: [{ name: 'SPECIAL:ann' }, { name: 'BOB' }],
+      mixedEmptyObjectOverride: [{ name: 'ann' }, { name: 'BOB' }],
+      mixedDisabledObjectOverride: [{ name: 'ann' }, { name: 'BOB' }],
+      mixedNullIndexFallback: [{ name: 'ANN' }, { name: 'BOB' }],
+      mixedUndefinedIndexFallback: [{ name: 'ANN' }, { name: 'BOB' }],
       pureNumericFieldAllRows: [{ '0': 'ONE' }, { '0': 'TWO' }],
       pureNumericFieldPartialRows: [{ '0': 'ONE' }, { name: 'bob' }],
       pureNumericNestedFieldAllRows: [

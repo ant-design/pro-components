@@ -373,7 +373,6 @@ function processArrayTransforms(
       !isIndexedConfig &&
       rawIndexedTransform != null &&
       typeof rawIndexedTransform === 'object' &&
-      hasActiveTransform(rawIndexedTransform) &&
       !Object.prototype.hasOwnProperty.call(arrayItem, itemKey);
 
     const itemTransforms = isIndexedConfig
