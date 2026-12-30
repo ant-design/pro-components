@@ -757,6 +757,9 @@ describe('transformKeySubmitValue', () => {
       false,
     );
 
-    expect(users).toMatchObject([{ name: 'ANN' }, { name: 'BOB' }]);
+    expect(users).toStrictEqual([
+      { constructor: null, name: 'ANN' },
+      { constructor: 'x', name: 'BOB' },
+    ]);
   });
 });
