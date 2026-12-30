@@ -125,8 +125,14 @@ const filterMenuData = (menuData: readonly MenuDataItem[]): MenuDataItem[] =>
     return [next];
   });
 
+const trimTrailingSlashes = (path: string) => {
+  let end = path.length;
+  while (end > 1 && path.charCodeAt(end - 1) === 47) end -= 1;
+  return end === path.length ? path : path.slice(0, end);
+};
+
 const pathDepth = (path: string) => {
-  const normalized = path.replace(/\/+$/, '') || '/';
+  const normalized = trimTrailingSlashes(path);
   return normalized === '/' ? 0 : normalized.split('/').length - 1;
 };
 
@@ -212,10 +218,7 @@ const pathMatches = (pattern: string, pathname: string, end: boolean) =>
 const specificityCache = new Map<string, readonly number[]>();
 
 const getPathSpecificity = (pattern: string): readonly number[] => {
-  const normalized =
-    pattern.length > 1 && pattern.endsWith('/')
-      ? pattern.slice(0, -1)
-      : pattern;
+  const normalized = trimTrailingSlashes(pattern);
   if (!/[:*{}\\]/.test(normalized)) {
     return [1, ...normalized.split('/').map(() => 5)];
   }
