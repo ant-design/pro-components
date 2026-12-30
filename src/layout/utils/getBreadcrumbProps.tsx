@@ -8,7 +8,7 @@ import type { ProSettings } from '../defaultSettings';
 import type { ProLayoutProps } from '../ProLayout';
 import type { MenuDataItem, MessageDescriptor, WithFalse } from '../typing';
 import { urlToList } from './pathTools';
-import { matchesRoute } from './routeUtils';
+import { compareSpecificity, matchesRoute } from './routeUtils';
 
 export type BreadcrumbProLayoutProps = {
   breadcrumbList?: { title: string; href: string }[];
@@ -71,20 +71,26 @@ export const getBreadcrumb = (
 ): MenuDataItem => {
   let breadcrumbItem = breadcrumbMap.get(url);
   if (!breadcrumbItem) {
-    // Find the first matching path in the order defined by route config
-    // 按照 route config 定义的顺序找到第一个匹配的路径
-    const keys: string[] = Array.from(breadcrumbMap.keys()) || [];
-    const targetPath = keys.find(
-      (path) => {
-        try {
-          if (path?.startsWith('http')) return false;
-          return matchesRoute(path.replace('?', ''), url);
-        } catch (_error) {
-          return false;
+    // Prefer the most specific matching path, falling back to route config order on ties
+    let targetPath: string | undefined;
+    let targetNormalized = '';
+    for (const path of breadcrumbMap.keys()) {
+      try {
+        if (!path || path.startsWith('http')) continue;
+        // remove ? ,不然会重复
+        const normalized = path.replace('?', '');
+        if (!matchesRoute(normalized, url)) continue;
+        if (
+          targetPath === undefined ||
+          compareSpecificity(normalized, targetNormalized) > 0
+        ) {
+          targetPath = path;
+          targetNormalized = normalized;
         }
-      },
-      // remove ? ,不然会重复
-    );
+      } catch (_error) {
+        // ignore invalid route patterns
+      }
+    }
     if (targetPath) breadcrumbItem = breadcrumbMap.get(targetPath);
   }
   return breadcrumbItem || { path: '' };

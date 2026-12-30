@@ -1,49 +1,61 @@
 import type { ProSettings } from './defaultSettings';
 import type { MenuDataItem } from './typing';
-import { matchesRoute } from './utils/routeUtils';
+import { compareSpecificity, matchesRoute, RouteMap } from './utils/routeUtils';
 
 type BreadcrumbItem = Omit<MenuDataItem<{}>, 'children' | 'routes'> &
   Record<string, unknown> & {
     routes?: BreadcrumbItem | BreadcrumbItem[];
   };
+
+const findMostSpecificMatch = (
+  keys: Iterable<string>,
+  pathname: string,
+): string | undefined => {
+  let bestKey: string | undefined;
+  for (const key of keys) {
+    try {
+      if (!key || key.startsWith('http')) {
+        continue;
+      }
+      if (!matchesRoute(key, pathname)) {
+        continue;
+      }
+      if (bestKey === undefined || compareSpecificity(key, bestKey) > 0) {
+        bestKey = key;
+      }
+    } catch (error) {
+      console.log('key', key, error);
+    }
+  }
+  return bestKey;
+};
+
 export const matchParamsPath = (
   pathname: string,
   breadcrumb?: Record<string, BreadcrumbItem>,
   breadcrumbMap?: Map<string, BreadcrumbItem>,
 ): BreadcrumbItem => {
-  // Internal logic use breadcrumbMap to ensure the order
-  // 内部逻辑使用 breadcrumbMap 来确保查询顺序
+  // Internal logic uses breadcrumbMap, preferring the most specific match
+  // and falling back to route definition order on ties.
   if (breadcrumbMap) {
-    const pathKey = [...breadcrumbMap.keys()].find((key) => {
-      try {
-        if (key.startsWith('http')) {
-          return false;
-        }
-        return matchesRoute(key, pathname);
-      } catch (error) {
-        console.log('key', key, error);
-        return false;
+    if (pathname && !pathname.startsWith('http')) {
+      const direct = breadcrumbMap.get(pathname);
+      if (direct) {
+        return direct;
       }
-    });
-    if (pathKey) {
-      return breadcrumbMap.get(pathKey) as BreadcrumbItem;
+    }
+    if (!(breadcrumbMap instanceof RouteMap)) {
+      const pathKey = findMostSpecificMatch(breadcrumbMap.keys(), pathname);
+      if (pathKey) {
+        return breadcrumbMap.get(pathKey) as BreadcrumbItem;
+      }
     }
   }
 
-  // External uses use breadcrumb
+  // External users use breadcrumb
   // 外部用户使用 breadcrumb 参数
   if (breadcrumb) {
-    const pathKey = Object.keys(breadcrumb).find((key) => {
-      try {
-        if (key?.startsWith('http')) {
-          return false;
-        }
-        return matchesRoute(key, pathname);
-      } catch (error) {
-        console.log('key', key, error);
-        return false;
-      }
-    });
+    const pathKey = findMostSpecificMatch(Object.keys(breadcrumb), pathname);
 
     if (pathKey) {
       return breadcrumb[pathKey];

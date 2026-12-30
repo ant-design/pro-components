@@ -1,6 +1,7 @@
 ﻿import { getPageTitle } from '@ant-design/pro-components';
 import { cleanup } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
+import { transformRoute } from '../../src/layout/utils/routeUtils';
 
 const pageProps = {
   pathname: '/welcome',
@@ -146,5 +147,94 @@ describe('getPageTitle', () => {
       breadcrumb: {},
     });
     expect(title).toBe('Ant Design Pro');
+  });
+
+  it('prefers static route over dynamic sibling in RouteMap, plain Map, and breadcrumb object', () => {
+    const detail = { path: '/msg-trans/:modelCode', name: 'Detail' };
+    const list = { path: '/msg-trans/list', name: 'List' };
+    const external = { path: 'https://example.com', name: 'External' };
+
+    for (const entries of [
+      [detail, list, external],
+      [list, detail, external],
+    ]) {
+      const { breadcrumb: routeMap } = transformRoute(entries, false);
+      expect(
+        getPageTitle({
+          pathname: '/msg-trans/list',
+          breadcrumbMap: routeMap,
+          title: 'Pro',
+        }),
+      ).toBe('List - Pro');
+      expect(
+        getPageTitle({
+          pathname: '/MSG-TRANS/LIST',
+          breadcrumbMap: routeMap,
+          title: 'Pro',
+        }),
+      ).toBe('List - Pro');
+      expect(
+        getPageTitle({
+          pathname: '/msg-trans/abc',
+          breadcrumbMap: routeMap,
+          title: 'Pro',
+        }),
+      ).toBe('Detail - Pro');
+      expect(
+        getPageTitle({
+          pathname: 'https://example.com',
+          breadcrumbMap: routeMap,
+          title: 'Pro',
+        }),
+      ).toBe('Pro');
+
+      const plainMap = new Map(entries.map((item) => [item.path, item]));
+      expect(
+        getPageTitle({
+          pathname: '/msg-trans/list',
+          breadcrumbMap: plainMap,
+          title: 'Pro',
+        }),
+      ).toBe('List - Pro');
+      expect(
+        getPageTitle({
+          pathname: '/MSG-TRANS/LIST',
+          breadcrumbMap: plainMap,
+          title: 'Pro',
+        }),
+      ).toBe('List - Pro');
+      expect(
+        getPageTitle({
+          pathname: '/msg-trans/abc',
+          breadcrumbMap: plainMap,
+          title: 'Pro',
+        }),
+      ).toBe('Detail - Pro');
+
+      const plainBreadcrumb = Object.fromEntries(
+        entries.map((item) => [item.path, item]),
+      );
+      expect(
+        getPageTitle({
+          pathname: '/msg-trans/list',
+          breadcrumb: plainBreadcrumb,
+          title: 'Pro',
+        }),
+      ).toBe('List - Pro');
+      expect(
+        getPageTitle({
+          pathname: '/MSG-TRANS/LIST',
+          breadcrumb: plainBreadcrumb,
+          title: 'Pro',
+        }),
+      ).toBe('List - Pro');
+      expect(
+        getPageTitle({
+          pathname: '/msg-trans/abc',
+          breadcrumb: plainBreadcrumb,
+          title: 'Pro',
+        }),
+      ).toBe('Detail - Pro');
+    }
   });
 });

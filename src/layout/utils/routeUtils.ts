@@ -1,4 +1,4 @@
-import { match } from 'path-to-regexp';
+import { match, parse, type Token } from 'path-to-regexp';
 import type { MenuDataItem, MessageDescriptor, Route } from '../typing';
 
 const hasItems = (value: unknown): value is Route[] =>
@@ -160,31 +160,113 @@ const pathMatches = (pattern: string, pathname: string, end: boolean) => {
   }
 };
 
-// Specificity of one path segment: a literal segment beats a parameter,
-// which beats a wildcard. Used so that, at the same depth, a static route
-// (e.g. /msg-trans/list) wins over a dynamic sibling (/msg-trans/:modelCode)
-// regardless of menu order.
-const segmentSpecificity = (segment: string) => {
-  if (segment === '*' || segment.startsWith('*')) return 0;
-  if (/[:{]/.test(segment)) return 1;
-  return 2;
+// Per-segment specificity scores:
+// 5 = required literal, 4 = required literal with optional literal suffix/part,
+// 3 = required param, 2 = absent tail segment, 1 = optional segment,
+// 0 = wildcard segment.
+// Used so that, at the same depth, a static route (e.g. /msg-trans/list)
+// beats a dynamic param (/msg-trans/:modelCode), which beats optional segments
+// and wildcards (including inline wildcards like /files/pre*rest).
+const specificityCache = new Map<string, readonly number[]>();
+
+const getPathSpecificity = (pattern: string): readonly number[] => {
+  const normalized =
+    pattern.length > 1 && pattern.endsWith('/')
+      ? pattern.slice(0, -1)
+      : pattern;
+  if (!/[:*{}\\]/.test(normalized)) {
+    return normalized.split('/').map(() => 5);
+  }
+  const cached = specificityCache.get(normalized);
+  if (cached) return cached;
+
+  let scores: number[];
+  try {
+    const { tokens } = parse(normalized);
+    scores = [];
+    let optionalSegment = false;
+    let hasRequiredText = false;
+    let hasOptionalText = false;
+    let hasRequiredParam = false;
+    let hasOptionalParam = false;
+    let hasWildcard = false;
+
+    const finalize = () => {
+      if (hasWildcard) return 0;
+      if (optionalSegment) return 1;
+      if (hasRequiredParam) return 3;
+      if (hasOptionalParam) return hasRequiredText ? 3 : 1;
+      if (hasOptionalText) return hasRequiredText ? 4 : 1;
+      return 5;
+    };
+
+    const reset = (inGroup: boolean) => {
+      optionalSegment = inGroup;
+      hasRequiredText = false;
+      hasOptionalText = false;
+      hasRequiredParam = false;
+      hasOptionalParam = false;
+      hasWildcard = false;
+    };
+
+    const walk = (list: readonly Token[], inGroup: boolean) => {
+      for (const token of list) {
+        switch (token.type) {
+          case 'text': {
+            const parts = token.value.split('/');
+            for (let i = 0; i < parts.length; i++) {
+              if (i > 0) {
+                scores.push(finalize());
+                reset(inGroup);
+              }
+              if (parts[i].length > 0) {
+                if (inGroup) hasOptionalText = true;
+                else hasRequiredText = true;
+              }
+            }
+            break;
+          }
+          case 'wildcard':
+            hasWildcard = true;
+            break;
+          case 'param':
+            if (inGroup) hasOptionalParam = true;
+            else hasRequiredParam = true;
+            break;
+          case 'group':
+            walk(token.tokens, true);
+            break;
+        }
+      }
+    };
+    walk(tokens, false);
+    scores.push(finalize());
+  } catch {
+    scores = normalized
+      .split('/')
+      .map((segment) => (segment.includes('*') ? 0 : 5));
+  }
+
+  if (specificityCache.size >= 2048) {
+    specificityCache.delete(specificityCache.keys().next().value!);
+  }
+  specificityCache.set(normalized, scores);
+  return scores;
 };
 
 // Negative when `a` is less specific than `b` (segment by segment).
-const compareSpecificity = (a: string, b: string) => {
-  const aSegments = a.split('/');
-  const bSegments = b.split('/');
-  const length = Math.max(aSegments.length, bSegments.length);
+export const compareSpecificity = (a: string, b: string) => {
+  const aScores = getPathSpecificity(a);
+  const bScores = getPathSpecificity(b);
+  const length = Math.max(aScores.length, bScores.length);
   for (let i = 0; i < length; i++) {
-    const diff =
-      segmentSpecificity(aSegments[i] || '') -
-      segmentSpecificity(bSegments[i] || '');
+    const diff = (aScores[i] ?? 2) - (bScores[i] ?? 2);
     if (diff) return diff;
   }
   return 0;
 };
 
-class RouteMap extends Map<string, MenuDataItem> {
+export class RouteMap extends Map<string, MenuDataItem> {
   override get(pathname: string) {
     const direct = super.get(pathname);
     if (direct) return direct;
@@ -278,21 +360,16 @@ export function createMenuMatcher(menuData: readonly MenuDataItem[]) {
     );
     // Drop less specific matches at a depth that has a more specific one:
     // a dynamic sibling that also matches must not stay selected next to
-    // the static route that won.
+    // the static route that won. `paths` is already sorted by (depth, specificity),
+    // so the last entry at each depth is the most specific.
     const bestByDepth = new Map<number, string>();
     for (const path of paths) {
-      const depth = path.split('/').length;
-      const best = bestByDepth.get(depth);
-      if (!best || compareSpecificity(path, best) > 0) {
-        bestByDepth.set(depth, path);
-      }
+      bestByDepth.set(path.split('/').length, path);
     }
     const specificPaths = paths.filter(
       (path) =>
-        compareSpecificity(
-          path,
-          bestByDepth.get(path.split('/').length)!,
-        ) === 0,
+        compareSpecificity(path, bestByDepth.get(path.split('/').length)!) ===
+        0,
     );
     const seen = new Set<string>();
     const result: MenuDataItem[] = [];
