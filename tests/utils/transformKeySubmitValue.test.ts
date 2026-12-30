@@ -849,21 +849,41 @@ describe('transformKeySubmitValue', () => {
     });
 
     // Indexed array transform at index 0 does not leak onto index 1 when index 1 has key '0'
+    const upper = (v: string) => v.toUpperCase();
     expect(
       transformKeySubmitValue(
         {
           items: [{ a: 'one' }, { '0': { a: 'two' } }],
         },
         {
-          items: [{ a: (v: string) => v.toUpperCase() }] as unknown as Record<
-            string,
-            never
-          >,
+          items: [{ a: upper }] as unknown as Record<string, never>,
         },
         true,
       ),
     ).toEqual({
       items: [{ a: 'ONE' }, { '0': { a: 'two' } }],
+    });
+
+    // Object-shaped indexed transform maps also isolate unconfigured indices
+    // while preserving shared field-level configs like { users: { name: fn } }
+    expect(
+      transformKeySubmitValue(
+        {
+          matrix: [['one', { '0': 'two' }]],
+          items: [{ a: 'one' }, { '0': { a: 'two' } }],
+          users: [{ name: 'alice' }, { name: 'bob' }],
+        },
+        {
+          matrix: { 0: { 0: upper } } as unknown as Record<string, never>,
+          items: { 0: { a: upper } } as unknown as Record<string, never>,
+          users: { name: upper },
+        },
+        true,
+      ),
+    ).toEqual({
+      matrix: [['ONE', { '0': 'two' }]],
+      items: [{ a: 'ONE' }, { '0': { a: 'two' } }],
+      users: [{ name: 'ALICE' }, { name: 'BOB' }],
     });
   });
 });

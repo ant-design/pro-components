@@ -231,6 +231,14 @@ type NestedObjectTransformFn = (
   transformNil: boolean,
 ) => Record<string, unknown>;
 
+const ARRAY_INDEX_KEY_RE = /^(0|[1-9]\d*)$/;
+
+function isIndexedTransformMap(transforms: Record<string, unknown>): boolean {
+  if (Array.isArray(transforms)) return true;
+  const keys = Object.keys(transforms);
+  return keys.length > 0 && keys.every((key) => ARRAY_INDEX_KEY_RE.test(key));
+}
+
 /**
  * 递归处理数组字段的转换，支持按数字索引注册的元素级 transform、嵌套数组以及对象列表。
  */
@@ -244,6 +252,8 @@ function processArrayTransforms(
   transformNil: boolean,
   transformNestedObject: NestedObjectTransformFn,
 ): unknown[] {
+  const isIndexedConfig = isIndexedTransformMap(arrayTransforms);
+
   return items.map((arrayItem, arrayIndex) => {
     const itemPath = [...parentsKey, arrayIndex.toString()];
     const indexedTransform = getOwnProperty(
@@ -293,7 +303,7 @@ function processArrayTransforms(
     const itemTransforms =
       indexedTransform && typeof indexedTransform === 'object'
         ? (indexedTransform as Record<string, unknown>)
-        : Array.isArray(arrayTransforms)
+        : isIndexedConfig
           ? {}
           : arrayTransforms;
 

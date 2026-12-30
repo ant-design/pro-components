@@ -350,9 +350,9 @@ describe('conversionMomentValue nested list paths', () => {
   });
 
   it('matches metadata and transforms when reading numeric-index list fields via getFieldFormatValue and getFieldFormatValueObject', async () => {
-    type ListFormValues = {
+    interface ListFormValues {
       items: Array<Record<string, unknown>>;
-    };
+    }
     const formRef = React.createRef<ProFormInstance<ListFormValues>>();
 
     render(
@@ -463,14 +463,14 @@ describe('conversionMomentValue nested list paths', () => {
   });
 
   it('matches metadata and transforms for nested list paths, direct array indices, root numeric key 0, and nested objects on field reads', async () => {
-    type MixedFormValues = {
+    interface MixedFormValues {
       labels: {
         test: Array<Record<string, unknown>>;
       };
       dates: string[];
       nested: Record<string, unknown>;
       0: Record<string, unknown>;
-    };
+    }
     const formRef = React.createRef<ProFormInstance<MixedFormValues>>();
 
     render(
@@ -625,11 +625,11 @@ describe('conversionMomentValue nested list paths', () => {
   });
 
   it('applies transforms on direct numeric array indices without invoking transforms for sparse slots', async () => {
-    type DirectArrayFormValues = {
+    interface DirectArrayFormValues {
       dates: string[];
       tags: string[];
       ranges: Array<{ start: string; end: string }>;
-    };
+    }
     const formRef = React.createRef<ProFormInstance<DirectArrayFormValues>>();
     const transformDate0 = vi.fn((value: string) => `${value}_T0`);
     const transformDate1 = vi.fn((value: string) => `${value}_T1`);
