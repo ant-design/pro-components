@@ -270,7 +270,11 @@ export const conversionMomentValue = <T>(
           resolved.currentDateFormatter,
         );
       }
-      if (dayjs.isDayjs(arrayValue) || isMoment(arrayValue)) {
+      if (
+        dayjs.isDayjs(arrayValue) ||
+        isMoment(arrayValue) ||
+        arrayValue instanceof Date
+      ) {
         // For arrays, if no format is defined and dateFormatter is 'string', use 'string' with default format
         const arrayDateFormatter =
           resolved.finalDateFormatter === undefined &&
@@ -295,6 +299,9 @@ export const conversionMomentValue = <T>(
           arrayDateFormatter,
           resolved.valueType,
         );
+      }
+      if (!isPlainObject(arrayValue)) {
+        return arrayValue;
       }
       return conversionMomentValue(
         arrayValue,

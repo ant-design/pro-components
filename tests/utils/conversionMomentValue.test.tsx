@@ -161,4 +161,55 @@ describe('conversionMomentValue nested list paths', () => {
     );
     expect(topLevelArray).toEqual(['2024-01-15']);
   });
+
+  it('formats native Date and preserves non-plain objects inside top-level and nested arrays', () => {
+    const rawDate = new Date(2024, 0, 15, 12, 0, 0);
+    const customMap = new Map([['k', 1]]);
+
+    expect(
+      conversionMomentValue(
+        [rawDate, customMap],
+        'string',
+        { 0: { valueType: 'date', dateFormat: 'YYYY-MM-DD' } },
+        true,
+      ),
+    ).toEqual(['2024-01-15', customMap]);
+
+    const keptTopLevel = conversionMomentValue([rawDate], false, {}, true);
+    expect(keptTopLevel[0]).toBe(rawDate);
+
+    expect(
+      conversionMomentValue(
+        {
+          labels: {
+            test: [[rawDate, customMap]],
+          },
+        },
+        'string',
+        {
+          labels: {
+            test: [[{ valueType: 'date', dateFormat: 'YYYY-MM-DD' }]],
+          },
+        },
+        true,
+      ),
+    ).toEqual({
+      labels: {
+        test: [['2024-01-15', customMap]],
+      },
+    });
+
+    const keptNested = conversionMomentValue(
+      {
+        labels: {
+          test: [[rawDate, customMap]],
+        },
+      },
+      false,
+      {},
+      true,
+    );
+    expect(keptNested.labels.test[0][0]).toBe(rawDate);
+    expect(keptNested.labels.test[0][1]).toBe(customMap);
+  });
 });
