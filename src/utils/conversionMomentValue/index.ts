@@ -153,6 +153,65 @@ const hasTransformAtPath = (
   return typeof get(transformMap, namePath) === 'function';
 };
 
+const getNestedMeta = (map: unknown, path: InternalNamePath): unknown => {
+  let cursor: unknown = map;
+  for (const segment of path) {
+    if (!cursor || typeof cursor !== 'object') return undefined;
+    cursor = Object.prototype.hasOwnProperty.call(cursor, segment)
+      ? (cursor as Record<string, unknown>)[segment]
+      : undefined;
+  }
+  return cursor;
+};
+
+const isValueTypeDescriptor = (
+  meta: unknown,
+): meta is string | { valueType?: ProFieldValueType; dateFormat?: string } =>
+  typeof meta === 'string' ||
+  (!!meta &&
+    typeof meta === 'object' &&
+    !Array.isArray(meta) &&
+    ('valueType' in meta || 'dateFormat' in meta));
+
+const resolveDateFormatter = (
+  valueFormatMap: unknown,
+  dateFormatter: DateFormatter,
+): {
+  valueType: ProFieldValueType;
+  currentDateFormatter: DateFormatter;
+  finalDateFormatter: DateFormatter;
+} => {
+  let valueType: ProFieldValueType = 'text';
+  let dateFormat: string | undefined;
+  if (typeof valueFormatMap === 'string') {
+    valueType = valueFormatMap as ProFieldValueType;
+  } else if (valueFormatMap && typeof valueFormatMap === 'object') {
+    const entry = valueFormatMap as {
+      valueType?: ProFieldValueType;
+      dateFormat?: string;
+    };
+    valueType = entry.valueType ?? 'text';
+    dateFormat = entry.dateFormat;
+  }
+  const currentDateFormatter = dateFormatter ?? 'string';
+  let finalDateFormatter: DateFormatter;
+  if (
+    currentDateFormatter === 'number' ||
+    currentDateFormatter === false ||
+    typeof currentDateFormatter === 'function'
+  ) {
+    finalDateFormatter = currentDateFormatter;
+  } else if (currentDateFormatter === 'string') {
+    finalDateFormatter =
+      dateFormat ||
+      dateFormatterMap[valueType as keyof typeof dateFormatterMap];
+  } else {
+    // Custom format string
+    finalDateFormatter = currentDateFormatter;
+  }
+  return { valueType, currentDateFormatter, finalDateFormatter };
+};
+
 /**
  * 这里主要是来转化一下数据 将 dayjs 转化为 string 将 all 默认删除
  * @param  {T} value
@@ -181,28 +240,104 @@ export const conversionMomentValue = <T>(
   if (typeof window === 'undefined') return value;
   // 如果 value 是 string | null | Blob类型 其中之一，直接返回
   // 形如 {key: [File, File]} 的表单字段当进行第二次递归时会导致其直接越过 typeof value !== 'object' 这一判断 https://github.com/ant-design/pro-components/issues/2071
-  if (
-    typeof value !== 'object' ||
-    isNil(value) ||
-    value instanceof Blob ||
-    Array.isArray(value)
-  ) {
+  if (typeof value !== 'object' || isNil(value) || value instanceof Blob) {
     return value;
   }
+
+  const convertArrayItems = (
+    items: unknown[],
+    arrayPath: InternalNamePath,
+    fallbackValueType: ProFieldValueType,
+    fallbackFormatter: DateFormatter,
+    currentDateFormatter: DateFormatter,
+  ): unknown[] =>
+    items.map((arrayValue, index) => {
+      const itemPath: InternalNamePath = [...arrayPath, `${index}`];
+      const itemMeta = getNestedMeta(valueTypeMap, itemPath);
+      const resolved = isValueTypeDescriptor(itemMeta)
+        ? resolveDateFormatter(itemMeta, dateFormatter)
+        : {
+            valueType: fallbackValueType,
+            currentDateFormatter,
+            finalDateFormatter: fallbackFormatter,
+          };
+      if (Array.isArray(arrayValue)) {
+        return convertArrayItems(
+          arrayValue,
+          itemPath,
+          resolved.valueType,
+          resolved.finalDateFormatter,
+          resolved.currentDateFormatter,
+        );
+      }
+      if (dayjs.isDayjs(arrayValue) || isMoment(arrayValue)) {
+        // For arrays, if no format is defined and dateFormatter is 'string', use 'string' with default format
+        const arrayDateFormatter =
+          resolved.finalDateFormatter === undefined &&
+          resolved.currentDateFormatter === 'string'
+            ? 'string'
+            : resolved.finalDateFormatter;
+        return convertMoment(
+          arrayValue,
+          arrayDateFormatter,
+          resolved.valueType,
+        );
+      }
+      const serialized = normalizeSerializedDayjsLike(arrayValue);
+      if (serialized) {
+        const arrayDateFormatter =
+          resolved.finalDateFormatter === undefined &&
+          resolved.currentDateFormatter === 'string'
+            ? 'string'
+            : resolved.finalDateFormatter;
+        return convertMoment(
+          serialized,
+          arrayDateFormatter,
+          resolved.valueType,
+        );
+      }
+      return conversionMomentValue(
+        arrayValue,
+        dateFormatter,
+        valueTypeMap,
+        omitNil,
+        itemPath,
+        transformMap,
+      );
+    });
+
+  if (Array.isArray(value)) {
+    const basePath: InternalNamePath = parentKey
+      ? ([parentKey].flat(1) as string[])
+      : [];
+    const baseMeta = basePath.length
+      ? getNestedMeta(valueTypeMap, basePath)
+      : undefined;
+    const { valueType, currentDateFormatter, finalDateFormatter } =
+      resolveDateFormatter(
+        isValueTypeDescriptor(baseMeta) ? baseMeta : 'text',
+        dateFormatter,
+      );
+    return convertArrayItems(
+      value,
+      basePath,
+      valueType,
+      finalDateFormatter,
+      currentDateFormatter,
+    ) as T;
+  }
+
   Object.keys(value as Record<string, unknown>).forEach((valueKey) => {
     const namePath: InternalNamePath = parentKey
       ? ([parentKey, valueKey].flat(1) as string[])
       : [valueKey];
-    const valueFormatMap = get(valueTypeMap, namePath) || 'text';
+    const valueFormatMap = getNestedMeta(valueTypeMap, namePath) || 'text';
+    const { valueType, currentDateFormatter, finalDateFormatter } =
+      resolveDateFormatter(
+        isValueTypeDescriptor(valueFormatMap) ? valueFormatMap : 'text',
+        dateFormatter,
+      );
 
-    let valueType: ProFieldValueType = 'text';
-    let dateFormat: string | undefined;
-    if (typeof valueFormatMap === 'string') {
-      valueType = valueFormatMap as ProFieldValueType;
-    } else if (valueFormatMap) {
-      valueType = valueFormatMap.valueType;
-      dateFormat = valueFormatMap.dateFormat;
-    }
     const itemValue = (value as Record<string, unknown>)[valueKey];
     if (isNil(itemValue) && omitNil) {
       return;
@@ -216,22 +351,6 @@ export const conversionMomentValue = <T>(
       !hasTransformAtPath(transformMap, namePath)
     ) {
       return;
-    }
-    const currentDateFormatter = dateFormatter ?? 'string';
-    let finalDateFormatter: DateFormatter;
-    if (
-      currentDateFormatter === 'number' ||
-      currentDateFormatter === false ||
-      typeof currentDateFormatter === 'function'
-    ) {
-      finalDateFormatter = currentDateFormatter;
-    } else if (currentDateFormatter === 'string') {
-      finalDateFormatter =
-        dateFormat ||
-        dateFormatterMap[valueType as keyof typeof dateFormatterMap];
-    } else {
-      // Custom format string
-      finalDateFormatter = currentDateFormatter;
     }
 
     const serializedDayjs = normalizeSerializedDayjsLike(itemValue);
@@ -266,34 +385,13 @@ export const conversionMomentValue = <T>(
     }
     // 处理 FormList 的 value
     if (Array.isArray(itemValue)) {
-      tmpValue[valueKey] = itemValue.map((arrayValue, index) => {
-        if (dayjs.isDayjs(arrayValue) || isMoment(arrayValue)) {
-          // For arrays, if no format is defined and dateFormatter is 'string', use 'string' with default format
-          const arrayDateFormatter =
-            finalDateFormatter === undefined &&
-            currentDateFormatter === 'string'
-              ? 'string'
-              : finalDateFormatter;
-          return convertMoment(arrayValue, arrayDateFormatter, valueType);
-        }
-        const serialized = normalizeSerializedDayjsLike(arrayValue);
-        if (serialized) {
-          const arrayDateFormatter =
-            finalDateFormatter === undefined &&
-            currentDateFormatter === 'string'
-              ? 'string'
-              : finalDateFormatter;
-          return convertMoment(serialized, arrayDateFormatter, valueType);
-        }
-        return conversionMomentValue(
-          arrayValue,
-          dateFormatter,
-          valueTypeMap,
-          omitNil,
-          [...namePath, `${index}`],
-          transformMap,
-        );
-      });
+      tmpValue[valueKey] = convertArrayItems(
+        itemValue,
+        namePath,
+        valueType,
+        finalDateFormatter,
+        currentDateFormatter,
+      );
       return;
     }
     tmpValue[valueKey] = convertMoment(

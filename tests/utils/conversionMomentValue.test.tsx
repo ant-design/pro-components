@@ -124,4 +124,41 @@ describe('conversionMomentValue nested list paths', () => {
       },
     });
   });
+
+  it('formats dates inside nested arrays while preserving full namePath', () => {
+    const result = conversionMomentValue(
+      {
+        labels: {
+          test: [[dayjs('2024-01-15')]],
+          ranges: [[dayjs('2024-01-15'), dayjs('2024-01-20')]],
+          rows: [[{ date: dayjs('2024-01-15') }]],
+        },
+      },
+      'string',
+      {
+        labels: {
+          test: [[{ valueType: 'date', dateFormat: 'YYYY-MM-DD' }]],
+          ranges: [{ valueType: 'dateRange', dateFormat: 'YYYY/MM/DD' }],
+          rows: [[{ date: { valueType: 'date', dateFormat: 'YYYY-MM-DD' } }]],
+        },
+      },
+      true,
+    );
+
+    expect(result).toEqual({
+      labels: {
+        test: [['2024-01-15']],
+        ranges: [['2024/01/15', '2024/01/20']],
+        rows: [[{ date: '2024-01-15' }]],
+      },
+    });
+
+    const topLevelArray = conversionMomentValue(
+      [dayjs('2024-01-15')],
+      'string',
+      { 0: { valueType: 'date', dateFormat: 'YYYY-MM-DD' } },
+      true,
+    );
+    expect(topLevelArray).toEqual(['2024-01-15']);
+  });
 });
