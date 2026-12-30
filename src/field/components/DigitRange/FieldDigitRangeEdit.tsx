@@ -51,6 +51,7 @@ export function FieldDigitRangeEdit(props: Props, _ref: React.Ref<unknown>) {
       }
 
       if (value0 === undefined && value1 === undefined) {
+        valuePairRef.current = undefined;
         setValuePair(undefined);
       }
     }
@@ -65,11 +66,7 @@ export function FieldDigitRangeEdit(props: Props, _ref: React.Ref<unknown>) {
       normalizeRange();
       if (onBlur) {
         const blurTarget =
-          event.target instanceof HTMLInputElement
-            ? event.target
-            : event.target instanceof HTMLElement
-              ? event.target.querySelector<HTMLInputElement>('input')
-              : null;
+          event.target instanceof HTMLInputElement ? event.target : null;
         const inputBlurEvent = blurTarget
           ? (Object.create(event, {
               currentTarget: {

@@ -2153,7 +2153,10 @@ describe('Field', () => {
                   fieldProps={{
                     onBlur: (e) => {
                       blurCurrentTarget = e.currentTarget;
+                      e.preventDefault();
                       e.stopPropagation();
+                      expect(e.isDefaultPrevented()).toBe(true);
+                      expect(e.isPropagationStopped()).toBe(true);
                       onBlur(form.getFieldValue('range'));
                     },
                   }}
@@ -2315,6 +2318,53 @@ describe('Field', () => {
       expect(onBlur.mock.calls).toEqual([[[100, 200]]]);
       expect(blurCurrentTarget).toBe(min);
       expect(onChange.mock.calls).toEqual([[[200, 100]], [[100, 200]]]);
+    });
+
+    it('🐛 does not fire duplicate onChange(undefined) when cleared range blurs synchronously on Enter', async () => {
+      const user = userEvent.setup();
+      const onChange = vi.fn();
+      const html = render(
+        <ProForm initialValues={{ range: [1, undefined] }}>
+          <ProFormDigitRange
+            name="range"
+            fieldProps={{
+              onChange,
+              onPressEnter: (e) => {
+                (e.target as HTMLElement).blur();
+              },
+            }}
+          />
+        </ProForm>,
+      );
+      const [min] = html.getAllByRole('spinbutton') as HTMLInputElement[];
+
+      await user.clear(min);
+      onChange.mockClear();
+      await user.keyboard('{Enter}');
+
+      expect(onChange.mock.calls).toEqual([[undefined]]);
+    });
+
+    it('🐛 passes through blur event when blur originates from a non-input element in the group', () => {
+      let blurCurrentTarget: EventTarget | null = null;
+      const onBlur = vi.fn((e: React.FocusEvent<HTMLInputElement>) => {
+        blurCurrentTarget = e.currentTarget;
+      });
+      const html = render(
+        <Field
+          mode="edit"
+          valueType="digitRange"
+          fieldProps={{
+            value: [5, 10],
+            onBlur,
+          }}
+        />,
+      );
+      const group = html.container.firstElementChild as HTMLElement;
+      fireEvent.blur(group);
+
+      expect(onBlur).toHaveBeenCalledTimes(1);
+      expect(blurCurrentTarget).toBe(group);
     });
 
     it('🐛 does not sort a readOnly range on Enter or blur', () => {
