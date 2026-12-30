@@ -562,7 +562,8 @@ describe('conversionMomentValue nested list paths', () => {
       formRef.current?.getFieldFormatValueObject?.(['dates', 1])?.dates[1],
     ).toBe('2024/02/20');
 
-    // Nested plain object path
+    // Nested plain object path (regular non-array field keeps first-property unwrap)
+    expect(formRef.current?.getFieldFormatValue?.('nested')).toBe('2024-03-10');
     expect(formRef.current?.getFieldFormatValue?.(['nested', 'date'])).toBe(
       '2024-03-10',
     );
@@ -683,6 +684,10 @@ describe('conversionMomentValue nested list paths', () => {
       '2024-01_T0',
     );
     expect(formRef.current?.getFieldFormatValue?.(['tags', 0])).toBe('EMPTY');
+    expect(formRef.current?.getFieldFormatValue?.(['ranges', 0])).toEqual({
+      start: '2024-01-01',
+      end: '2024-01-10',
+    });
     expect(
       formRef.current?.getFieldFormatValueObject?.(['ranges', 0])?.ranges[0],
     ).toEqual({

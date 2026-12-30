@@ -885,5 +885,51 @@ describe('transformKeySubmitValue', () => {
       items: [{ a: 'ONE' }, { '0': { a: 'two' } }],
       users: [{ name: 'ALICE' }, { name: 'BOB' }],
     });
+
+    // Shared field-level config containing numeric field key '0' transforms fields on
+    // plain object rows instead of passing the whole row object to the '0' transform,
+    // while pure indexed configs still transform row objects and non-object items
+    expect(
+      transformKeySubmitValue(
+        {
+          sharedNumericField: [
+            { '0': 'one', name: 'alice' },
+            { '0': 'two', name: 'bob' },
+          ],
+          sharedNestedNumericField: [
+            { '0': { label: 'one' }, name: 'alice' },
+            { '0': { label: 'two' }, name: 'bob' },
+          ],
+          mixedPrimitives: ['raw', ['nested']],
+          pureIndexedRow: [{ name: 'alice' }, { name: 'bob' }],
+        },
+        {
+          sharedNumericField: { '0': upper, name: upper },
+          sharedNestedNumericField: {
+            '0': { label: upper },
+            name: upper,
+          },
+          mixedPrimitives: {
+            '0': upper,
+            name: upper,
+          },
+          pureIndexedRow: {
+            0: (row: { name: string }) => ({ ...row, tagged: true }),
+          } as unknown as Record<string, never>,
+        },
+        true,
+      ),
+    ).toEqual({
+      sharedNumericField: [
+        { '0': 'ONE', name: 'ALICE' },
+        { '0': 'TWO', name: 'BOB' },
+      ],
+      sharedNestedNumericField: [
+        { '0': { label: 'ONE' }, name: 'ALICE' },
+        { '0': { label: 'TWO' }, name: 'BOB' },
+      ],
+      mixedPrimitives: ['RAW', ['nested']],
+      pureIndexedRow: [{ name: 'alice', tagged: true }, { name: 'bob' }],
+    });
   });
 });

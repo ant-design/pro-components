@@ -310,8 +310,17 @@ function buildFormatValues<T>(
         omitNilParam !== undefined ? omitNilParam : omitNil,
       );
       const result = get(transformed, nameList as string[]);
-      // 如果结果是普通对象，返回对象的值（避免误拆 dayjs / Date / File 等非普通对象实例）
-      if (isPlainObject(result) && !React.isValidElement(result)) {
+      const parentValue =
+        nameList.length > 1
+          ? get(transformed, nameList.slice(0, -1) as string[])
+          : undefined;
+      // 目标父节点是数组时（如数组索引 transform 返回多字段对象），保留完整结果；
+      // 普通字段保持原有首属性拆包行为（同时避免误拆 dayjs / Date / File 等非普通对象实例）。
+      if (
+        !Array.isArray(parentValue) &&
+        isPlainObject(result) &&
+        !React.isValidElement(result)
+      ) {
         const objValue = Object.values(result)[0];
         return objValue;
       }

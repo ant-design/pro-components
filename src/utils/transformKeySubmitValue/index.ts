@@ -260,15 +260,22 @@ function processArrayTransforms(
       arrayTransforms,
       arrayIndex.toString(),
     );
+    const isPlainObjectItem = arrayItem !== null && isPlainObj(arrayItem);
 
     // 显式按数组索引注册的 transform（如 name={['dates', 0]} / name={['ranges', 0]}）：
     // - 跳过 undefined 槽位（含 set({}, ['dates', 1], v) + cloneDeep 产生的稀疏空位）
     // - omitNil 未显式为 false 或 transformNil=false 时跳过 null
+    // - 当数组元素是普通对象且 arrayTransforms 为共享字段配置（非纯索引配置）时，
+    //   跳过整行转换，交由后续共享字段转换逐字段处理（避免将整行对象传给数字字段 transform）
     // - 返回值直接替换当前数组元素（与 processDotPathTransforms 对数组父节点的协议一致）
     const shouldSkipNil =
       isNil(arrayItem) &&
       (arrayItem === undefined || omitNil !== false || !transformNil);
-    if (typeof indexedTransform === 'function' && !shouldSkipNil) {
+    if (
+      typeof indexedTransform === 'function' &&
+      !shouldSkipNil &&
+      (isIndexedConfig || !isPlainObjectItem)
+    ) {
       return (indexedTransform as SearchTransformKeyFn)(
         arrayItem,
         itemPath.map((k) => String(k)),
@@ -298,14 +305,13 @@ function processArrayTransforms(
     }
 
     // 非对象元素（string/number 等）直接保留，避免被 Object.keys 展开成索引对象
-    if (!isPlainObj(arrayItem)) return arrayItem;
+    if (!isPlainObjectItem) return arrayItem;
 
-    const itemTransforms =
-      indexedTransform && typeof indexedTransform === 'object'
+    const itemTransforms = isIndexedConfig
+      ? indexedTransform && typeof indexedTransform === 'object'
         ? (indexedTransform as Record<string, unknown>)
-        : isIndexedConfig
-          ? {}
-          : arrayTransforms;
+        : {}
+      : arrayTransforms;
 
     return transformNestedObject(
       arrayItem as Record<string, unknown>,
