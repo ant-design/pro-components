@@ -55,7 +55,7 @@ export function FieldTimePickerLightEdit(
     <FieldLabel
       onClick={handleLabelClick}
       style={
-        dayValue
+        dayValue || open || popoverOpen
           ? {
               paddingInlineEnd: 0,
             }
@@ -74,7 +74,7 @@ export function FieldTimePickerLightEdit(
               >
             }
             {...fieldProps}
-            variant={variant ?? fieldProps?.variant}
+            variant="borderless"
             placeholder={
               fieldProps?.placeholder ??
               intl.getMessage('tableForm.selectPlaceholder', '请选择')

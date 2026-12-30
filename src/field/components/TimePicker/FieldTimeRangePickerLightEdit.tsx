@@ -69,7 +69,7 @@ export function FieldTimeRangePickerLightEdit(
     <FieldLabel
       onClick={handleLabelClick}
       style={
-        dayValue
+        dayValue || open || popoverOpen
           ? {
               paddingInlineEnd: 0,
             }
@@ -77,7 +77,7 @@ export function FieldTimeRangePickerLightEdit(
       }
       label={label}
       disabled={disabled}
-      variant={variant}
+      variant={variant ?? fieldProps?.variant}
       placeholder={placeholder}
       value={
         dayValue || open || popoverOpen ? (
@@ -89,7 +89,7 @@ export function FieldTimeRangePickerLightEdit(
               >
             }
             {...fieldProps}
-            variant={variant ?? fieldProps?.variant}
+            variant="borderless"
             placeholder={placeholder}
             value={dayValue}
             onOpenChange={(isOpen) => {

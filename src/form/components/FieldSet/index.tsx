@@ -55,6 +55,7 @@ const FieldSet: React.FC<ProFormFieldSetProps> = (props) => {
     convertValue: _convertValue,
     ...rest
   } = props;
+  const safeValue = Array.isArray(value) ? value : [];
   /**
    * 使用方法的引用防止闭包
    *
@@ -63,7 +64,7 @@ const FieldSet: React.FC<ProFormFieldSetProps> = (props) => {
    */
   const fieldSetOnChange = useRefFunction(
     (fileValue: unknown, index: number) => {
-      const newValues = [...value];
+      const newValues = [...safeValue];
       newValues[index] = defaultGetValueFromEvent(
         valuePropName || 'value',
         fileValue,
@@ -75,10 +76,14 @@ const FieldSet: React.FC<ProFormFieldSetProps> = (props) => {
   );
 
   let itemIndex = -1;
-  const list = toArray(runFunction(children, value, props)).map((item) => {
+  const list = toArray(runFunction(children, safeValue, props)).map((item) => {
     if (
       React.isValidElement<{
-        fieldProps?: object;
+        fieldProps?: { onChange?: (...args: unknown[]) => void } & Record<
+          string,
+          unknown
+        >;
+        proFieldProps?: Record<string, unknown>;
         onChange?: (value: unknown) => void;
         value?: unknown;
         readonly?: boolean;
@@ -87,28 +92,45 @@ const FieldSet: React.FC<ProFormFieldSetProps> = (props) => {
       itemIndex += 1;
       const index = itemIndex;
       const itemProps = item.props as { readonly?: boolean } | undefined;
+      const displayName = (item?.type as { displayName?: string } | undefined)
+        ?.displayName;
+      // LightFilter.input / CompactFilter.input 等字段助手在 FieldSet 内部作为
+      // 复合值的一项渲染，须按 ProFormComponent 接管值且关闭嵌套 light 包装。
+      const isFilterFieldHelper =
+        displayName === 'LightFilterField' ||
+        displayName === 'CompactFilterField';
       const isProFromItem =
-        (item?.type as { displayName?: string } | undefined)?.displayName ===
-          'ProFormComponent' || itemProps?.readonly;
+        displayName === 'ProFormComponent' ||
+        isFilterFieldHelper ||
+        itemProps?.readonly;
       const forkProps = isProFromItem
         ? {
             key: index,
             ignoreFormItem: true,
             ...(item.props || {}),
+            ...(isFilterFieldHelper
+              ? {
+                  proFieldProps: {
+                    ...item.props?.proFieldProps,
+                    light: false,
+                  },
+                }
+              : {}),
             // 如果不是我们自定义的组件 fieldProps 无法识别
             fieldProps: {
               ...item?.props?.fieldProps,
               onChange: (...restParams: unknown[]) => {
                 fieldSetOnChange(restParams[0], index);
+                item?.props?.fieldProps?.onChange?.(...restParams);
               },
             },
-            value: value?.[index],
+            value: safeValue[index],
             onChange: undefined,
           }
         : {
             key: index,
             ...(item.props || {}),
-            value: value?.[index],
+            value: safeValue[index],
             onChange: (itemValue: unknown) => {
               fieldSetOnChange(itemValue, index);
               item.props.onChange?.(itemValue);

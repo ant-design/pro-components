@@ -41,7 +41,31 @@ const genProStyle: GenerateStyle<ProToken> = (token) => {
           borderRadius: '50%',
         },
       },
-      [`${token.antCls}-picker`]: {
+      // 内嵌在 FieldLabel 胶囊内的日期/时间选择器：由外层 FieldLabel 承载边框、底色与间距，
+      // 抑制 antd 6 borderless picker 的 :has(input:focus-visible) 蓝框与 RangePicker 底部激活条。
+      [`${token.antCls}-picker${token.antCls}-picker`]: {
+        paddingBlock: 0,
+        paddingInlineStart: token.paddingXXS,
+        paddingInlineEnd: token.paddingXS,
+        background: 'transparent',
+        border: 'none',
+        boxShadow: 'none',
+        outline: 'none',
+        '&:hover, &:focus, &:focus-within, &:focus-visible, &:has(input:focus-visible)':
+          {
+            background: 'transparent',
+            border: 'none',
+            boxShadow: 'none',
+            outline: 'none',
+          },
+        [`&${token.antCls}-picker-range`]: {
+          [`${token.antCls}-picker-active-bar`]: {
+            display: 'none',
+          },
+          [`${token.antCls}-picker-clear`]: {
+            insetInlineEnd: token.paddingXS,
+          },
+        },
         [`${token.antCls}-picker-clear`]: {
           borderRadius: '50%',
         },

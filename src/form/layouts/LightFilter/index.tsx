@@ -82,9 +82,38 @@ const LightFilterContainer: React.FC<{
   const { wrapSSR, hashId } = useStyle(lightFilterClassName);
 
   const [open, setOpen] = useState<boolean>(false);
-  const [moreValues, setMoreValues] = useState<Record<string, unknown>>(() => ({
-    ...values,
-  }));
+
+  const { collapseItems, outsideItems } = useMemo(() => {
+    const collapseItemsArr: FilterElement[] = [];
+    const outsideItemsArr: FilterElement[] = [];
+    (items as FilterElement[]).forEach((item) => {
+      const { secondary } = item.props || {};
+      if (secondary || collapse) {
+        collapseItemsArr.push(item);
+      } else {
+        outsideItemsArr.push(item);
+      }
+    });
+    return {
+      collapseItems: collapseItemsArr,
+      outsideItems: outsideItemsArr,
+    };
+  }, [props.items, collapse]);
+
+  const pickCollapseValues = (source: Record<string, unknown>) => {
+    const picked: Record<string, unknown> = {};
+    collapseItems.forEach((child) => {
+      const { name } = child.props || {};
+      if (name && Object.prototype.hasOwnProperty.call(source, name)) {
+        picked[name] = source[name];
+      }
+    });
+    return picked;
+  };
+
+  const [moreValues, setMoreValues] = useState<Record<string, unknown>>(() =>
+    pickCollapseValues(values),
+  );
 
   const collapseLabelNode = useMemo(() => {
     if (collapseLabel) return collapseLabel;
@@ -111,23 +140,6 @@ const LightFilterContainer: React.FC<{
     size,
     intl,
   ]);
-
-  const { collapseItems, outsideItems } = useMemo(() => {
-    const collapseItemsArr: FilterElement[] = [];
-    const outsideItemsArr: FilterElement[] = [];
-    (items as FilterElement[]).forEach((item) => {
-      const { secondary } = item.props || {};
-      if (secondary || collapse) {
-        collapseItemsArr.push(item);
-      } else {
-        outsideItemsArr.push(item);
-      }
-    });
-    return {
-      collapseItems: collapseItemsArr,
-      outsideItems: outsideItemsArr,
-    };
-  }, [props.items, collapse]);
 
   return wrapSSR(
     <div
@@ -185,6 +197,9 @@ const LightFilterContainer: React.FC<{
               padding={24}
               open={open}
               onOpenChange={(changeOpen) => {
+                if (changeOpen) {
+                  setMoreValues(pickCollapseValues(values));
+                }
                 setOpen(changeOpen);
               }}
               placement={placement}
@@ -194,9 +209,7 @@ const LightFilterContainer: React.FC<{
               footer={{
                 clearText: intl.getMessage('tableForm.reset', '重置'),
                 onConfirm: () => {
-                  onValuesChange({
-                    ...moreValues,
-                  });
+                  onValuesChange(pickCollapseValues(moreValues));
                   setOpen(false);
                 },
                 onClear: () => {
@@ -213,18 +226,24 @@ const LightFilterContainer: React.FC<{
                 },
               }}
             >
-              {collapseItems.map((child) => {
+              {collapseItems.map((child, index) => {
                 const { key } = child;
                 const { name, fieldProps } = child.props;
                 const newFieldProps: Record<string, unknown> = {
                   ...fieldProps,
                   onChange: (e: unknown) => {
-                    setMoreValues({
-                      ...moreValues,
-                      [name]: (e as { target?: { value: unknown } })?.target
-                        ? (e as { target: { value: unknown } }).target.value
-                        : e,
-                    });
+                    const nextValue = (e as { target?: { value: unknown } })
+                      ?.target
+                      ? (e as { target: { value: unknown } }).target.value
+                      : e;
+                    setMoreValues((prev) => ({
+                      ...prev,
+                      [name]: nextValue,
+                    }));
+                    (
+                      fieldProps?.onChange as
+                        ((...args: unknown[]) => void) | undefined
+                    )?.(e);
                     return false;
                   },
                 };
@@ -235,16 +254,27 @@ const LightFilterContainer: React.FC<{
                 const newPlacement = fieldProps?.placement
                   ? fieldProps?.placement
                   : placement;
+                const collapseVariant =
+                  fieldProps?.variant ??
+                  (variant === 'borderless' ? undefined : variant);
                 return (
                   <div
                     className={clsx(`${lightFilterClassName}-line`, hashId)}
-                    key={key}
+                    key={key ?? name ?? index}
                   >
                     {React.cloneElement(child, {
+                      // 折叠进「更多筛选」弹层的字段助手直接渲染常规表单项，
+                      // 不再套第二层 LightWrapper 弹层，避免双层弹窗与值同步错位。
+                      proFieldProps: {
+                        ...child.props.proFieldProps,
+                        light: false,
+                      },
                       fieldProps: {
                         ...newFieldProps,
                         placement: newPlacement,
-                        variant: fieldProps?.variant ?? variant,
+                        ...(collapseVariant !== undefined
+                          ? { variant: collapseVariant }
+                          : {}),
                       },
                     })}
                   </div>
@@ -378,9 +408,9 @@ function LightFilterComponent<T = Record<string, unknown>>(
         {...omit({ ...reset } as typeof reset & { labelWidth?: number }, [
           'labelWidth',
         ])}
-        onValuesChange={(_, allValues) => {
-          setValues(allValues);
-          onValuesChange?.(_, allValues);
+        onValuesChange={(changedValues, allValues) => {
+          setValues((prev) => ({ ...prev, ...allValues }));
+          onValuesChange?.(changedValues, allValues);
           formRef.current?.submit();
         }}
       />

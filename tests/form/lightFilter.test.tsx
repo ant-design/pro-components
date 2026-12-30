@@ -1,11 +1,11 @@
 import { LightFilter, ProFormText } from '@ant-design/pro-components';
+import { fireEvent, render, waitFor } from '@testing-library/react';
 import { ConfigProvider } from 'antd';
 import zhCN from 'antd/locale/zh_CN';
-import { fireEvent, render, waitFor } from '@testing-library/react';
 import dayjs from 'dayjs';
+import zhCn from 'dayjs/locale/zh-cn';
 import advancedFormat from 'dayjs/plugin/advancedFormat';
 import weekOfYear from 'dayjs/plugin/weekOfYear';
-import zhCn from 'dayjs/locale/zh-cn';
 import React from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import type { ProFormInstance } from '../../src/form';
@@ -563,10 +563,7 @@ describe('LightFilter', () => {
           digitRange: [12, 34],
         }}
       >
-        <LightFilter.digitRange
-          name="digitRange"
-          label="数字范围"
-        />
+        <LightFilter.digitRange name="digitRange" label="数字范围" />
       </LightFilter>,
     );
 
@@ -717,5 +714,202 @@ describe('LightFilter', () => {
       container.querySelector('.ant-pro-core-field-label-outlined'),
     );
     expect(borderedLabel).toBeTruthy();
+  });
+
+  it(' 🪕 LightFilter.fieldSet renders inline editable LightFilter children inside popover without nested light wrappers', async () => {
+    const onFinish = vi.fn();
+    const { container, baseElement } = render(
+      <LightFilter initialValues={{ person: ['张', '三'] }} onFinish={onFinish}>
+        <LightFilter.fieldSet name="person" label="姓名">
+          <LightFilter.input placeholder="姓" />
+          <LightFilter.input placeholder="名" />
+        </LightFilter.fieldSet>
+      </LightFilter>,
+    );
+
+    const fieldLabel = await waitFor(() => {
+      const el = container.querySelector('.ant-pro-core-field-label');
+      expect(el?.textContent).toContain('张,三');
+      return el as HTMLElement;
+    });
+
+    fireEvent.click(fieldLabel);
+
+    const popoverContent = await waitFor(() => {
+      const content = baseElement.querySelector(
+        '.ant-pro-core-field-dropdown-content',
+      );
+      expect(content).toBeTruthy();
+      return content as HTMLElement;
+    });
+
+    // 弹层内应直接渲染真实输入框，不能嵌套第二层 FieldLabel（∨ 箭头）
+    expect(
+      popoverContent.querySelectorAll('.ant-pro-core-field-label'),
+    ).toHaveLength(0);
+    const inputs = Array.from(
+      popoverContent.querySelectorAll<HTMLInputElement>('input'),
+    );
+    expect(inputs).toHaveLength(2);
+    expect(inputs[0].value).toBe('张');
+    expect(inputs[1].value).toBe('三');
+
+    // 编辑并确认
+    fireEvent.change(inputs[0], { target: { value: '李' } });
+    fireEvent.change(inputs[1], { target: { value: '四' } });
+    const confirmBtn = baseElement.querySelector(
+      '[data-type="confirm"]',
+    ) as HTMLElement;
+    fireEvent.click(confirmBtn);
+
+    await waitFor(() => {
+      expect(onFinish).toHaveBeenLastCalledWith({ person: ['李', '四'] });
+    });
+
+    // 再次打开后点击清除，再输入不应因 null 迭代报错
+    fireEvent.click(fieldLabel);
+    const clearBtn = await waitFor(() => {
+      const btn = baseElement.querySelector(
+        '.ant-pro-core-dropdown-footer button:not([data-type="confirm"])',
+      ) as HTMLElement;
+      expect(btn).toBeTruthy();
+      return btn;
+    });
+    fireEvent.click(clearBtn);
+    await waitFor(() => {
+      const refreshedInputs = Array.from(
+        popoverContent.querySelectorAll<HTMLInputElement>('input'),
+      );
+      expect(refreshedInputs[0].value).toBe('');
+      expect(refreshedInputs[1].value).toBe('');
+    });
+    const refreshedInputs = Array.from(
+      popoverContent.querySelectorAll<HTMLInputElement>('input'),
+    );
+    fireEvent.change(refreshedInputs[0], { target: { value: '王' } });
+    fireEvent.click(
+      baseElement.querySelector('[data-type="confirm"]') as HTMLElement,
+    );
+    await waitFor(() => {
+      expect(onFinish).toHaveBeenLastCalledWith({ person: ['王'] });
+    });
+  });
+
+  it(' 🪕 LightFilter embedded date/time pickers stay borderless inside FieldLabel across variants', async () => {
+    const { container } = render(
+      <LightFilter
+        variant="outlined"
+        initialValues={{
+          time: '14:30:00',
+          timeRange: [
+            dayjs('2024-01-15 13:30:00'),
+            dayjs('2024-01-15 14:30:00'),
+          ],
+          date: '2024-01-15',
+          dateRange: ['2024-01-15', '2024-01-22'],
+        }}
+      >
+        <LightFilter.time name="time" label="时间" />
+        <LightFilter.timePickerRange name="timeRange" label="时间范围" />
+        <LightFilter.date name="date" label="日期" />
+        <LightFilter.dateRange name="dateRange" label="日期范围" />
+      </LightFilter>,
+    );
+
+    await waitFor(() => {
+      const labels = container.querySelectorAll(
+        '.ant-pro-core-field-label-outlined',
+      );
+      expect(labels).toHaveLength(4);
+    });
+
+    const pickers = Array.from(
+      container.querySelectorAll('.ant-pro-core-field-label .ant-picker'),
+    );
+    expect(pickers).toHaveLength(4);
+    pickers.forEach((picker) => {
+      expect(picker.className).toContain('ant-picker-borderless');
+      expect(picker.className).not.toContain('ant-picker-outlined');
+    });
+  });
+
+  it(' 🪕 secondary LightFilter.input renders directly in more-filters popover, clears cleanly, and does not clobber outside fields', async () => {
+    const onFinish = vi.fn();
+    const { container, baseElement } = render(
+      <LightFilter
+        initialValues={{ status: 'open', owner: '张三' }}
+        onFinish={onFinish}
+      >
+        <LightFilter.select
+          name="status"
+          label="状态"
+          valueEnum={{ open: '待处理', closed: '已完成' }}
+        />
+        <LightFilter.input name="owner" label="负责人" secondary />
+      </LightFilter>,
+    );
+
+    // 1. 点开「更多筛选」：弹层内直接展示常规输入框，不再嵌套第二层 FieldLabel
+    const moreTrigger = (await waitFor(() => {
+      const el = container.querySelector('.ant-pro-core-field-dropdown-label');
+      expect(el).toBeTruthy();
+      return el;
+    })) as HTMLElement;
+    fireEvent.click(moreTrigger);
+
+    const overlay = await waitFor(() => {
+      const el = baseElement.querySelector(
+        '.ant-pro-core-field-dropdown-content',
+      );
+      expect(el).toBeTruthy();
+      return el as HTMLElement;
+    });
+
+    expect(overlay.querySelectorAll('.ant-pro-core-field-label')).toHaveLength(
+      0,
+    );
+    const ownerInput = overlay.querySelector<HTMLInputElement>('input')!;
+    expect(ownerInput).toBeTruthy();
+    expect(ownerInput.value).toBe('张三');
+
+    // 2. 清除负责人并点「确认」：当前筛选应变为仅剩 { status: 'open' }，不再复活「张三」
+    fireEvent.change(ownerInput, { target: { value: '' } });
+    fireEvent.click(
+      baseElement.querySelector('[data-type="confirm"]') as HTMLElement,
+    );
+    await waitFor(() => {
+      expect(onFinish).toHaveBeenLastCalledWith({ status: 'open' });
+    });
+
+    // 3. 在外部清除 status，再打开并确认「更多筛选」，不应把外部已清空的 status 写回 'open'
+    const clearOutside = container.querySelector(
+      '.ant-pro-core-field-label-close',
+    ) as HTMLElement;
+    fireEvent.click(clearOutside);
+    await waitFor(() => {
+      expect(onFinish).toHaveBeenLastCalledWith({});
+    });
+    fireEvent.click(moreTrigger);
+    fireEvent.click(
+      baseElement.querySelector('[data-type="confirm"]') as HTMLElement,
+    );
+    await waitFor(() => {
+      expect(onFinish).toHaveBeenLastCalledWith({});
+    });
+
+    // 4. 再次打开后点「重置」，仅将折叠字段恢复为初始值「张三」，不影响外部已清空的 status
+    fireEvent.click(moreTrigger);
+    const resetBtn = await waitFor(() => {
+      const btn = baseElement.querySelector(
+        '.ant-pro-core-dropdown-footer button:not([data-type="confirm"])',
+      ) as HTMLElement;
+      expect(btn).toBeTruthy();
+      return btn;
+    });
+    fireEvent.click(resetBtn);
+    await waitFor(() => {
+      expect(ownerInput.value).toBe('张三');
+      expect(onFinish).toHaveBeenLastCalledWith({ owner: '张三' });
+    });
   });
 });
