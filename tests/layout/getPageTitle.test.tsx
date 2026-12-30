@@ -153,10 +153,14 @@ describe('getPageTitle', () => {
     const detail = { path: '/msg-trans/:modelCode', name: 'Detail' };
     const list = { path: '/msg-trans/list', name: 'List' };
     const external = { path: 'https://example.com', name: 'External' };
+    const upperExternal = {
+      path: 'HTTPS://example.com',
+      name: 'UpperExternal',
+    };
 
     for (const entries of [
-      [detail, list, external],
-      [list, detail, external],
+      [detail, list, external, upperExternal],
+      [list, detail, external, upperExternal],
     ]) {
       const { breadcrumb: routeMap } = transformRoute(entries, false);
       expect(
@@ -187,6 +191,13 @@ describe('getPageTitle', () => {
           title: 'Pro',
         }),
       ).toBe('Pro');
+      expect(
+        getPageTitle({
+          pathname: 'HTTPS://example.com',
+          breadcrumbMap: routeMap,
+          title: 'Pro',
+        }),
+      ).toBe('Pro');
 
       const plainMap = new Map(entries.map((item) => [item.path, item]));
       expect(
@@ -210,6 +221,13 @@ describe('getPageTitle', () => {
           title: 'Pro',
         }),
       ).toBe('Detail - Pro');
+      expect(
+        getPageTitle({
+          pathname: 'HTTPS://example.com',
+          breadcrumbMap: plainMap,
+          title: 'Pro',
+        }),
+      ).toBe('Pro');
 
       const plainBreadcrumb = Object.fromEntries(
         entries.map((item) => [item.path, item]),
@@ -235,6 +253,13 @@ describe('getPageTitle', () => {
           title: 'Pro',
         }),
       ).toBe('Detail - Pro');
+      expect(
+        getPageTitle({
+          pathname: 'HTTPS://example.com',
+          breadcrumb: plainBreadcrumb,
+          title: 'Pro',
+        }),
+      ).toBe('Pro');
     }
   });
 });

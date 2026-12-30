@@ -1,6 +1,11 @@
 import type { ProSettings } from './defaultSettings';
 import type { MenuDataItem } from './typing';
-import { compareSpecificity, matchesRoute, RouteMap } from './utils/routeUtils';
+import {
+  compareSpecificity,
+  isUrl,
+  matchesRoute,
+  RouteMap,
+} from './utils/routeUtils';
 
 type BreadcrumbItem = Omit<MenuDataItem<{}>, 'children' | 'routes'> &
   Record<string, unknown> & {
@@ -14,7 +19,7 @@ const findMostSpecificMatch = (
   let bestKey: string | undefined;
   for (const key of keys) {
     try {
-      if (!key || key.startsWith('http')) {
+      if (!key || isUrl(key)) {
         continue;
       }
       if (!matchesRoute(key, pathname)) {
@@ -38,7 +43,7 @@ export const matchParamsPath = (
   // Internal logic uses breadcrumbMap, preferring the most specific match
   // and falling back to route definition order on ties.
   if (breadcrumbMap) {
-    if (pathname && !pathname.startsWith('http')) {
+    if (pathname && !isUrl(pathname)) {
       const direct = breadcrumbMap.get(pathname);
       if (direct) {
         return direct;

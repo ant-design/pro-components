@@ -8,7 +8,7 @@ import type { ProSettings } from '../defaultSettings';
 import type { ProLayoutProps } from '../ProLayout';
 import type { MenuDataItem, MessageDescriptor, WithFalse } from '../typing';
 import { urlToList } from './pathTools';
-import { compareSpecificity, matchesRoute } from './routeUtils';
+import { compareSpecificity, isUrl, matchesRoute } from './routeUtils';
 
 export type BreadcrumbProLayoutProps = {
   breadcrumbList?: { title: string; href: string }[];
@@ -69,6 +69,7 @@ export const getBreadcrumb = (
   breadcrumbMap: Map<string, MenuDataItem>,
   url: string,
 ): MenuDataItem => {
+  if (!url || isUrl(url)) return { path: '' };
   let breadcrumbItem = breadcrumbMap.get(url);
   if (!breadcrumbItem) {
     // Prefer the most specific matching path, falling back to route config order on ties
@@ -76,7 +77,7 @@ export const getBreadcrumb = (
     let targetNormalized = '';
     for (const path of breadcrumbMap.keys()) {
       try {
-        if (!path || path.startsWith('http')) continue;
+        if (!path || isUrl(path)) continue;
         // remove ? ,不然会重复
         const normalized = path.replace('?', '');
         if (!matchesRoute(normalized, url)) continue;

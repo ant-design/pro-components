@@ -149,6 +149,37 @@ describe('layout route utilities', () => {
       expect(getMatchMenu('/c/item', menuData, true)[0]?.key).toBe('c-opt');
       expect(breadcrumb.get('/c/item')?.key).toBe('c-opt');
     }
+
+    // Optional group slash followed by required text or param still ranks as required
+    const optPrefixRoutes = [
+      { path: '/a/:id', name: 'param', key: 'a-param' },
+      { path: '/a{/foo}bar', name: 'opt-prefix-lit', key: 'a-opt-prefix-lit' },
+      { path: '/a{/}baz', name: 'opt-slash-lit', key: 'a-opt-slash-lit' },
+      {
+        path: '/a{/foo}:id',
+        name: 'opt-prefix-param',
+        key: 'a-opt-prefix-param',
+      },
+      { path: '/a/*rest', name: 'wild', key: 'a-wild' },
+    ];
+    for (const ordered of [optPrefixRoutes, [...optPrefixRoutes].reverse()]) {
+      const { breadcrumb, menuData } = transformRoute(ordered, false);
+      expect(
+        getMatchMenu('/a/foobar', menuData, true).map((item) => item.key),
+      ).toEqual(['a-opt-prefix-lit']);
+      expect(breadcrumb.get('/a/foobar')?.key).toBe('a-opt-prefix-lit');
+      expect(
+        getMatchMenu('/a/baz', menuData, true).map((item) => item.key),
+      ).toEqual(['a-opt-slash-lit']);
+      expect(breadcrumb.get('/a/baz')?.key).toBe('a-opt-slash-lit');
+      expect(
+        getMatchMenu('/a/foo123', menuData, true).map((item) => item.key),
+      ).toEqual(
+        ordered === optPrefixRoutes
+          ? ['a-param', 'a-opt-prefix-param']
+          : ['a-opt-prefix-param', 'a-param'],
+      );
+    }
   });
 
   it('gives pathless sibling layouts stable unique keys', () => {
@@ -190,6 +221,7 @@ describe('layout route utilities', () => {
   it('prefers static and more specific routes in getBreadcrumb with a plain Map', () => {
     const entries: [string, { path: string; name: string }][] = [
       ['https://example.com', { path: 'https://example.com', name: 'Ext' }],
+      ['HTTPS://example.com', { path: 'HTTPS://example.com', name: 'Upper' }],
       ['/msg-trans/*', { path: '/msg-trans/*', name: 'Legacy' }],
       ['/msg-trans/*rest', { path: '/msg-trans/*rest', name: 'Wild' }],
       [
@@ -203,6 +235,9 @@ describe('layout route utilities', () => {
       expect(getBreadcrumb(plainMap, '/MSG-TRANS/LIST').name).toBe('List');
       expect(getBreadcrumb(plainMap, '/msg-trans/abc').name).toBe('Detail');
       expect(getBreadcrumb(plainMap, '/msg-trans/a/b').name).toBe('Wild');
+      expect(getBreadcrumb(plainMap, 'HTTPS://example.com')).toEqual({
+        path: '',
+      });
     }
   });
 });

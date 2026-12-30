@@ -7,7 +7,7 @@ const hasItems = (value: unknown): value is Route[] =>
 export const stripQueryAndHash = (path: string) =>
   path.split('?')[0].split('#')[0];
 
-const isUrl = (path = '') => /^https?:\/\//i.test(path);
+export const isUrl = (path = '') => /^https?:\/\//i.test(path);
 
 const mergePath = (path = '', parentPath = '/') => {
   if (isUrl(path) || path.startsWith('/')) return path;
@@ -193,10 +193,10 @@ const getPathSpecificity = (pattern: string): readonly number[] => {
 
     const finalize = () => {
       if (hasWildcard) return 0;
-      if (optionalSegment) return 1;
+      if (optionalSegment && !hasRequiredText && !hasRequiredParam) return 1;
       if (hasRequiredParam) return 3;
       if (hasOptionalParam) return hasRequiredText ? 3 : 1;
-      if (hasOptionalText) return hasRequiredText ? 4 : 1;
+      if (hasOptionalText || optionalSegment) return hasRequiredText ? 4 : 1;
       return 5;
     };
 
