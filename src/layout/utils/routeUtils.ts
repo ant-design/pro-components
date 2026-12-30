@@ -125,17 +125,29 @@ const filterMenuData = (menuData: readonly MenuDataItem[]): MenuDataItem[] =>
     return [next];
   });
 
+const pathDepth = (path: string) => {
+  const normalized = path.replace(/\/+$/, '') || '/';
+  return normalized === '/' ? 0 : normalized.split('/').length - 1;
+};
+
 // Literal routes need only a case-insensitive segment boundary check.
 // Keep the dynamic matcher cache bounded across tenant/menu changes.
 const patterns = new Map<string, ReturnType<typeof match>>();
-export function matchesRoute(pattern: string, pathname: string, end = true) {
+const getMatchedPath = (
+  pattern: string,
+  pathname: string,
+  end = true,
+): string | undefined => {
   if (/^[a-zA-Z0-9_./-]+$/.test(pattern) && /^\p{ASCII}*$/u.test(pathname)) {
     const path = pathname.toLowerCase();
     const literal = pattern.toLowerCase();
-    return (
+    if (
       path === literal ||
       (end ? path === literal + '/' : path.startsWith(literal + '/'))
-    );
+    ) {
+      return pattern;
+    }
+    return undefined;
   }
   const key = (end ? 'end:' : 'prefix:') + pattern;
   let matcher = patterns.get(key);
@@ -144,21 +156,36 @@ export function matchesRoute(pattern: string, pathname: string, end = true) {
     if (patterns.size >= 2048) patterns.delete(patterns.keys().next().value!);
     patterns.set(key, matcher);
   }
-  return Boolean(matcher(pathname));
+  const matched = matcher(pathname);
+  return matched ? matched.path : undefined;
+};
+
+export function matchesRoute(pattern: string, pathname: string, end = true) {
+  return getMatchedPath(pattern, pathname, end) !== undefined;
 }
 
-const pathMatches = (pattern: string, pathname: string, end: boolean) => {
-  if (!pattern || isUrl(pattern)) return false;
-  if (pattern === '/') return pathname === '/';
+const matchPath = (
+  pattern: string,
+  pathname: string,
+  end: boolean,
+): string | undefined => {
+  if (!pattern || isUrl(pattern)) return undefined;
+  if (pattern === '/') return pathname === '/' ? '/' : undefined;
   try {
-    return matchesRoute(pattern, pathname, end);
+    return getMatchedPath(pattern, pathname, end);
   } catch {
-    const clean = stripQueryAndHash(pattern).replace(/\/\*$/, '');
-    return end
+    const stripped = stripQueryAndHash(pattern);
+    const clean = stripped.replace(/\/\*$/, '');
+    const matched = end
       ? pathname === clean
       : pathname === clean || pathname.startsWith(`${clean}/`);
+    if (!matched) return undefined;
+    return clean !== stripped ? pathname : clean;
   }
 };
+
+const pathMatches = (pattern: string, pathname: string, end: boolean) =>
+  matchPath(pattern, pathname, end) !== undefined;
 
 // Specificity vector: [isStatic, ...segmentScores]
 // isStatic: 1 for pure static literal routes (no params, wildcards, or groups),
@@ -332,11 +359,24 @@ export function createMenuMatcher(menuData: readonly MenuDataItem[]) {
 
   return (pathname: string, fullKeys = false, exact = false) => {
     const url = pathname || '/';
-    const paths = patterns.filter((path) => pathMatches(path, url, exact));
+    const matchedDepth = new Map<string, number>();
+    const paths: string[] = [];
+    for (const path of patterns) {
+      const matched = matchPath(path, url, exact);
+      if (matched !== undefined) {
+        paths.push(path);
+        matchedDepth.set(path, pathDepth(matched));
+      }
+    }
     const addLiteral = (key: string) => {
       if (key === '/' && url !== '/') return;
       const matches = literals.get(key);
-      if (matches) paths.push(...matches);
+      if (!matches) return;
+      const depth = pathDepth(key);
+      for (const path of matches) {
+        paths.push(path);
+        matchedDepth.set(path, depth);
+      }
     };
     // Only ASCII case folding is valid for indexed literal paths. Non-ASCII
     // segments can still have matching ASCII parent routes.
@@ -353,26 +393,27 @@ export function createMenuMatcher(menuData: readonly MenuDataItem[]) {
         addLiteral(normalized.slice(0, i));
       }
     }
-    // Ancestors first (shallower depth first); at the same depth the least
-    // specific match comes first so the most specific one ends up last
-    // (it becomes currentMenu), with menu order only as the final tiebreak.
+    // Ancestors first (shallower matched depth first); at the same matched
+    // depth the least specific match comes first so the most specific one ends
+    // up last (it becomes currentMenu), with menu order only as final tiebreak.
     paths.sort(
       (a, b) =>
-        a.split('/').length - b.split('/').length ||
+        matchedDepth.get(a)! - matchedDepth.get(b)! ||
         compareSpecificity(a, b) ||
         order.get(a)! - order.get(b)!,
     );
-    // Drop less specific matches at a depth that has a more specific one:
-    // a dynamic sibling that also matches must not stay selected next to
-    // the static route that won. `paths` is already sorted by (depth, specificity),
-    // so the last entry at each depth is the most specific.
+    // Drop less specific matches at a matched depth that has a more specific
+    // one: a dynamic/optional sibling matching the same path depth must not
+    // stay selected next to the static route that won. `paths` is already
+    // sorted by (matchedDepth, specificity), so the last entry at each depth
+    // is the most specific.
     const bestByDepth = new Map<number, string>();
     for (const path of paths) {
-      bestByDepth.set(path.split('/').length, path);
+      bestByDepth.set(matchedDepth.get(path)!, path);
     }
     const specificPaths = paths.filter(
       (path) =>
-        compareSpecificity(path, bestByDepth.get(path.split('/').length)!) ===
+        compareSpecificity(path, bestByDepth.get(matchedDepth.get(path)!)!) ===
         0,
     );
     const seen = new Set<string>();

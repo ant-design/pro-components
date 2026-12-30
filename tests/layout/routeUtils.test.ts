@@ -179,10 +179,22 @@ describe('layout route utilities', () => {
       for (const path of ['/ABAR', '/abar/']) {
         expect(breadcrumb.get(path)?.key).toBe('static-abar');
         expect(getBreadcrumb(plainMap, path).key).toBe('static-abar');
+        expect(
+          getMatchMenu(path, menuData, true).map((item) => item.key),
+        ).toEqual(['static-abar']);
+        expect(
+          getMatchMenu(path, menuData, true, true).map((item) => item.key),
+        ).toEqual(['static-abar']);
       }
       for (const path of ['/ABAZ', '/abaz/']) {
         expect(breadcrumb.get(path)?.key).toBe('static-abaz');
         expect(getBreadcrumb(plainMap, path).key).toBe('static-abaz');
+        expect(
+          getMatchMenu(path, menuData, true).map((item) => item.key),
+        ).toEqual(['static-abaz']);
+        expect(
+          getMatchMenu(path, menuData, true, true).map((item) => item.key),
+        ).toEqual(['static-abaz']);
       }
       expect(
         getMatchMenu('/a/foo123', menuData, true).map((item) => item.key),
@@ -191,6 +203,43 @@ describe('layout route utilities', () => {
           ? ['a-param', 'a-opt-prefix-param']
           : ['a-opt-prefix-param', 'a-param'],
       );
+    }
+
+    // Optional tail segments and trailing slashes must share matched depth
+    // with static siblings while preserving true ancestors and dynamic fallback.
+    const msgChildren = [
+      { path: 'list', name: 'list', key: 'msg-list' },
+      { path: ':id{/:tab}', name: 'opt-tab', key: 'msg-opt-tab' },
+      { path: ':id/', name: 'trailing-param', key: 'msg-trailing-param' },
+    ];
+    for (const children of [msgChildren, [...msgChildren].reverse()]) {
+      const { menuData } = transformRoute(
+        [{ path: '/msg', name: 'msg', key: 'msg', routes: children }],
+        false,
+      );
+      expect(
+        getMatchMenu('/msg/list', menuData, true).map((item) => item.key),
+      ).toEqual(['msg', 'msg-list']);
+      expect(
+        getMatchMenu('/msg/list', menuData, true, true).map((item) => item.key),
+      ).toEqual(['msg', 'msg-list']);
+      expect(
+        getMatchMenu('/msg/list/', menuData, true).map((item) => item.key),
+      ).toEqual(['msg', 'msg-list']);
+      expect(
+        getMatchMenu('/msg/list/', menuData, true, true).map(
+          (item) => item.key,
+        ),
+      ).toEqual(['msg', 'msg-list']);
+      // Dynamic fallback and deeper optional tab match still resolve properly.
+      expect(
+        getMatchMenu('/msg/abc', menuData, true).map((item) => item.key),
+      ).toEqual(['msg', 'msg-opt-tab']);
+      expect(
+        getMatchMenu('/msg/list/detail', menuData, true).map(
+          (item) => item.key,
+        ),
+      ).toEqual(['msg', 'msg-list', 'msg-opt-tab']);
     }
   });
 
