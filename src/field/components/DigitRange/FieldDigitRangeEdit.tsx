@@ -6,12 +6,7 @@ import type { FieldDigitRangeProps, Value, ValuePair } from './types';
 type Props = Parameters<ProFieldFC<FieldDigitRangeProps>>[0] & {
   valuePair: ValuePair | undefined;
   valuePairRef: MutableRefObject<ValuePair | undefined>;
-  setValuePair: (
-    updater:
-      | ValuePair
-      | undefined
-      | ((prev: ValuePair | undefined) => ValuePair | undefined),
-  ) => void;
+  setValuePair: (next: ValuePair | undefined) => void;
   token: {
     colorBgContainer?: string;
     colorBorder?: string;
@@ -34,9 +29,12 @@ export function FieldDigitRangeEdit(props: Props, _ref: React.Ref<unknown>) {
     token,
     placeholderValue,
   } = props;
-  const { defaultValue } = fieldProps ?? {};
+  const { defaultValue, onBlur, ...restFieldProps } = fieldProps ?? {};
 
   const normalizeRange = () => {
+    if (fieldProps?.readOnly || fieldProps?.disabled) {
+      return;
+    }
     if (Array.isArray(valuePairRef.current)) {
       const [value0, value1] = valuePairRef.current;
       if (
@@ -44,7 +42,9 @@ export function FieldDigitRangeEdit(props: Props, _ref: React.Ref<unknown>) {
         typeof value1 === 'number' &&
         value0 > value1
       ) {
-        setValuePair([value1, value0]);
+        const nextValuePair: ValuePair = [value1, value0];
+        valuePairRef.current = nextValuePair;
+        setValuePair(nextValuePair);
         return;
       }
 
@@ -55,9 +55,13 @@ export function FieldDigitRangeEdit(props: Props, _ref: React.Ref<unknown>) {
   };
 
   const handleGroupBlur = (event: React.FocusEvent<HTMLElement>) => {
-    // 焦点在两个输入框之间切换时不处理，真正离开后再纠正顺序
-    if (!event.currentTarget.contains(event.relatedTarget)) {
+    // 焦点在两个输入框之间切换时不处理，真正离开后再纠正顺序并触发外部 onBlur（含 Form.Item 校验）
+    if (!(
+      event.relatedTarget instanceof Node &&
+      event.currentTarget.contains(event.relatedTarget)
+    )) {
       normalizeRange();
+      onBlur?.(event as React.FocusEvent<HTMLInputElement>);
     }
   };
 
@@ -70,7 +74,7 @@ export function FieldDigitRangeEdit(props: Props, _ref: React.Ref<unknown>) {
   };
 
   const handleChange = (index: number, changedValue: Value) => {
-    const newValuePair = [...(valuePair || [])];
+    const newValuePair = [...(valuePairRef.current || [])];
     newValuePair[index] = changedValue === null ? undefined : changedValue;
     valuePairRef.current = newValuePair;
     setValuePair(newValuePair);
@@ -84,7 +88,7 @@ export function FieldDigitRangeEdit(props: Props, _ref: React.Ref<unknown>) {
   const dom = (
     <Space.Compact block onBlur={handleGroupBlur}>
       <InputNumber<string | number>
-        {...fieldProps}
+        {...restFieldProps}
         placeholder={getInputNumberPlaceholder(0)}
         style={{ width: `calc((100% - ${separatorWidth}px) / 2)` }}
         value={valuePair?.[0]}
@@ -110,7 +114,7 @@ export function FieldDigitRangeEdit(props: Props, _ref: React.Ref<unknown>) {
         {separator}
       </span>
       <InputNumber<string | number>
-        {...fieldProps}
+        {...restFieldProps}
         placeholder={getInputNumberPlaceholder(1)}
         style={{
           width: `calc((100% - ${separatorWidth}px) / 2)`,

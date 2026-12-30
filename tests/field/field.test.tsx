@@ -2086,6 +2086,196 @@ describe('Field', () => {
 
       expect(onChange).not.toHaveBeenCalled();
     });
+
+    it('🐛 validates required on first group blur with validateTrigger="onBlur"', async () => {
+      const user = userEvent.setup();
+      let formApi: ReturnType<typeof ProForm.useForm>[0] | undefined;
+      const Demo = () => {
+        const [form] = ProForm.useForm();
+        formApi = form;
+        return (
+          <>
+            <ProForm form={form} initialValues={{ range: [1, undefined] }}>
+              <ProFormDigitRange
+                name="range"
+                validateTrigger="onBlur"
+                rules={[{ required: true, message: 'RANGE_REQUIRED' }]}
+              />
+            </ProForm>
+            <Button>outside</Button>
+          </>
+        );
+      };
+      const html = render(<Demo />);
+      const [min, max] = html.getAllByRole('spinbutton') as HTMLInputElement[];
+
+      await user.clear(min);
+      await user.tab();
+      expect(document.activeElement).toBe(max);
+      expect(formApi?.getFieldError('range')).toEqual([]);
+
+      await user.click(html.getByText('outside'));
+      await waitFor(() => {
+        expect(formApi?.getFieldError('range')).toEqual(['RANGE_REQUIRED']);
+      });
+    });
+
+    it('🐛 runs fieldProps.onBlur and onBlur validation after sorting when leaving the group', async () => {
+      const user = userEvent.setup();
+      const onBlur = vi.fn();
+      let formApi: ReturnType<typeof ProForm.useForm>[0] | undefined;
+      const Demo = () => {
+        const [form] = ProForm.useForm();
+        formApi = form;
+        return (
+          <>
+            <ProForm form={form} initialValues={{ range: [5, 10] }}>
+              <ProFormDigitRange
+                name="range"
+                validateTrigger="onBlur"
+                rules={[
+                  {
+                    validator: async (_, val?: number[]) => {
+                      if (
+                        Array.isArray(val) &&
+                        typeof val[0] === 'number' &&
+                        typeof val[1] === 'number' &&
+                        val[0] > val[1]
+                      ) {
+                        throw new Error('REVERSED_ON_BLUR');
+                      }
+                    },
+                  },
+                ]}
+                fieldProps={{
+                  onBlur: () => onBlur(form.getFieldValue('range')),
+                }}
+              />
+            </ProForm>
+            <Button>outside</Button>
+          </>
+        );
+      };
+      const html = render(<Demo />);
+      const [min, max] = html.getAllByRole('spinbutton') as HTMLInputElement[];
+
+      await user.clear(min);
+      await user.type(min, '20');
+      await user.tab();
+      expect(document.activeElement).toBe(max);
+      expect(onBlur).not.toHaveBeenCalled();
+      expect(formApi?.getFieldError('range')).toEqual([]);
+
+      await user.click(html.getByText('outside'));
+      await waitFor(() => {
+        expect([min.value, max.value]).toEqual(['10', '20']);
+      });
+      expect(onBlur.mock.calls).toEqual([[[10, 20]]]);
+      expect(formApi?.getFieldError('range')).toEqual([]);
+    });
+
+    it('🐛 clamps max and sorts before onPressEnter and form validation without render-phase warnings', async () => {
+      const user = userEvent.setup();
+      const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+      const onFinish = vi.fn();
+      const onFinishFailed = vi.fn();
+      const onPressEnter = vi.fn();
+      const Demo = () => {
+        const [form] = ProForm.useForm();
+        return (
+          <React.StrictMode>
+            <ProForm
+              form={form}
+              isKeyPressSubmit
+              initialValues={{ range: [50, 100] }}
+              onFinish={onFinish}
+              onFinishFailed={onFinishFailed}
+            >
+              <ProFormDigitRange
+                name="range"
+                rules={[
+                  {
+                    validator: async (_, val?: number[]) => {
+                      if (
+                        Array.isArray(val) &&
+                        typeof val[0] === 'number' &&
+                        typeof val[1] === 'number' &&
+                        val[0] > val[1]
+                      ) {
+                        throw new Error('REVERSED_RANGE');
+                      }
+                    },
+                  },
+                ]}
+                fieldProps={{
+                  max: 200,
+                  onPressEnter: () => onPressEnter(form.getFieldValue('range')),
+                }}
+              />
+            </ProForm>
+          </React.StrictMode>
+        );
+      };
+      const html = render(<Demo />);
+      const [min] = html.getAllByRole('spinbutton') as HTMLInputElement[];
+
+      try {
+        await user.clear(min);
+        await user.type(min, '50000');
+        await user.keyboard('{Enter}');
+
+        await waitFor(() => expect(onFinish).toHaveBeenCalledTimes(1));
+        expect(onFinishFailed).not.toHaveBeenCalled();
+        expect(onPressEnter.mock.calls).toEqual([[[100, 200]]]);
+        expect(onFinish.mock.calls[0][0]).toEqual({ range: [100, 200] });
+        expect(errorSpy).not.toHaveBeenCalled();
+      } finally {
+        errorSpy.mockRestore();
+      }
+    });
+
+    it('🐛 does not fire duplicate onChange when onPressEnter blurs synchronously', async () => {
+      const user = userEvent.setup();
+      const onChange = vi.fn();
+      const html = render(
+        <ProForm initialValues={{ range: [5, 10] }}>
+          <ProFormDigitRange
+            name="range"
+            fieldProps={{
+              onChange,
+              onPressEnter: (e) => {
+                (e.target as HTMLElement).blur();
+              },
+            }}
+          />
+        </ProForm>,
+      );
+      const [min] = html.getAllByRole('spinbutton') as HTMLInputElement[];
+
+      await user.clear(min);
+      await user.type(min, '20');
+      onChange.mockClear();
+      await user.keyboard('{Enter}');
+
+      expect(onChange.mock.calls).toEqual([[[10, 20]]]);
+    });
+
+    it('🐛 does not sort a readOnly range on Enter or blur', () => {
+      const onChange = vi.fn();
+      const html = render(
+        <Field
+          mode="edit"
+          valueType="digitRange"
+          fieldProps={{ value: [20, 10], readOnly: true, onChange }}
+        />,
+      );
+      const [min] = html.getAllByRole('spinbutton') as HTMLInputElement[];
+
+      fireEvent.keyDown(min, { key: 'Enter' });
+      fireEvent.blur(min);
+
+      expect(onChange).not.toHaveBeenCalled();
+    });
   });
 
   ['Success', 'Processing', 'Default', 'Error', 'Warning'].forEach((item) => {

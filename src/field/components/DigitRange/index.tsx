@@ -38,22 +38,9 @@ const FieldDigitRange: ProFieldFC<FieldDigitRangeProps> = (
     value,
   );
   const setValuePair = useCallback(
-    (
-      updater:
-        | ValuePair
-        | undefined
-        | ((prev: ValuePair | undefined) => ValuePair | undefined),
-    ) => {
-      setValuePairInner((prev: ValuePair | undefined) => {
-        const next =
-          typeof updater === 'function'
-            ? (updater as (p: ValuePair | undefined) => ValuePair | undefined)(
-                prev,
-              )
-            : updater;
-        onChange?.(next);
-        return next;
-      });
+    (next: ValuePair | undefined) => {
+      setValuePairInner(next);
+      onChange?.(next);
     },
     [onChange],
   );
