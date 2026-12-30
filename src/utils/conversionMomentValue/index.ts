@@ -55,28 +55,19 @@ function isObject(o: unknown): boolean {
   return Object.prototype.toString.call(o) === '[object Object]';
 }
 /**
- * 判断是否是一个的简单的 object
- * @param  {{constructor:unknown}} o
+ * 判断是否是一个简单的普通对象
+ * @param  {unknown} o
  * @returns boolean
  */
 export function isPlainObject(o: unknown): o is Record<string, unknown> {
   if (!isObject(o)) return false;
 
-  // If has modified constructor
-  const ctor = (o as { constructor?: { prototype?: object } }).constructor;
-  if (ctor === undefined) return true;
-
-  // If has modified prototype
-  const prot = ctor.prototype;
-  if (!prot || !isObject(prot)) return false;
-
-  // If constructor does not have an Object-specific method
-  if (prot.hasOwnProperty('isPrototypeOf') === false) {
-    return false;
-  }
-
-  // Most likely a plain Object
-  return true;
+  const proto = Object.getPrototypeOf(o);
+  return (
+    proto === null ||
+    proto === Object.prototype ||
+    Object.getPrototypeOf(proto) === null
+  );
 }
 
 /**

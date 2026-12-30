@@ -12,7 +12,10 @@ import {
 } from '@testing-library/react';
 import dayjs from 'dayjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { conversionMomentValue } from '../../src/utils/conversionMomentValue';
+import {
+  conversionMomentValue,
+  isPlainObject,
+} from '../../src/utils/conversionMomentValue';
 
 afterEach(() => {
   cleanup();
@@ -211,5 +214,103 @@ describe('conversionMomentValue nested list paths', () => {
     );
     expect(keptNested.labels.test[0][0]).toBe(rawDate);
     expect(keptNested.labels.test[0][1]).toBe(customMap);
+  });
+
+  it('recognizes plain objects with own null or string constructor without throwing', () => {
+    class CustomClass {}
+
+    expect(isPlainObject({})).toBe(true);
+    expect(isPlainObject(Object.create(null))).toBe(true);
+    expect(isPlainObject({ constructor: null })).toBe(true);
+    expect(isPlainObject({ constructor: 'custom' })).toBe(true);
+    expect(
+      isPlainObject(Object.assign(Object.create(null), { constructor: null })),
+    ).toBe(true);
+    expect(isPlainObject(new Date())).toBe(false);
+    expect(isPlainObject(new Map())).toBe(false);
+    expect(
+      isPlainObject(Object.assign(new CustomClass(), { constructor: Object })),
+    ).toBe(false);
+  });
+
+  it('converts plain row and nested objects with null or string constructor while respecting omitNil', () => {
+    const rawDate = new Date(2024, 0, 15, 12, 0, 0);
+    const customMap = new Map([['k', 1]]);
+
+    const omittedRows = conversionMomentValue(
+      {
+        rows: [
+          {
+            constructor: null,
+            empty: undefined,
+            date: dayjs('2024-01-15'),
+            keep: 'a',
+          },
+          {
+            constructor: 'row-ctor',
+            empty: undefined,
+            date: dayjs('2024-01-16'),
+            keep: 'b',
+          },
+        ],
+        nestedNullCtor: {
+          constructor: null,
+          empty: undefined,
+          keep: 'c',
+        },
+        nestedStringCtor: {
+          constructor: 'obj-ctor',
+          empty: undefined,
+          keep: 'd',
+        },
+        mixed: [rawDate, customMap],
+      },
+      'string',
+      {
+        rows: [
+          { date: { valueType: 'date', dateFormat: 'YYYY-MM-DD' } },
+          { date: { valueType: 'date', dateFormat: 'YYYY-MM-DD' } },
+        ],
+        mixed: [{ valueType: 'date', dateFormat: 'YYYY-MM-DD' }],
+      },
+      true,
+    );
+
+    const expectedRows: Record<string, unknown>[] = [
+      { date: '2024-01-15', keep: 'a' },
+      { constructor: 'row-ctor', date: '2024-01-16', keep: 'b' },
+    ];
+    expect(omittedRows).toEqual({
+      rows: expectedRows,
+      nestedNullCtor: { keep: 'c' },
+      nestedStringCtor: { constructor: 'obj-ctor', keep: 'd' },
+      mixed: ['2024-01-15', customMap],
+    });
+    expect(
+      Object.prototype.hasOwnProperty.call(omittedRows.rows[0], 'constructor'),
+    ).toBe(false);
+    expect(
+      Object.prototype.hasOwnProperty.call(
+        omittedRows.nestedNullCtor,
+        'constructor',
+      ),
+    ).toBe(false);
+    expect(omittedRows.mixed[1]).toBe(customMap);
+
+    const preservedRows = conversionMomentValue<Record<string, unknown>[]>(
+      [
+        { constructor: null, keep: 'a' },
+        { constructor: 'row-ctor', keep: 'b' },
+      ],
+      false,
+      {},
+      false,
+    );
+
+    const expectedPreservedRows: Record<string, unknown>[] = [
+      { constructor: null, keep: 'a' },
+      { constructor: 'row-ctor', keep: 'b' },
+    ];
+    expect(preservedRows).toEqual(expectedPreservedRows);
   });
 });
