@@ -259,15 +259,45 @@ function hasActiveTransform(
   );
 }
 
-function isIndexedTransformMap(transforms: Record<string, unknown>): boolean {
+function isIndexedTransformMap(
+  transforms: Record<string, unknown>,
+  items: unknown[],
+): boolean {
   if (Array.isArray(transforms)) return true;
   const activeKeys = Object.keys(transforms).filter((key) =>
     hasActiveTransform(getOwnProperty(transforms, key)),
   );
-  return (
-    activeKeys.length > 0 &&
-    activeKeys.every((key) => ARRAY_INDEX_KEY_RE.test(key))
-  );
+  if (
+    activeKeys.length === 0 ||
+    !activeKeys.every((key) => ARRAY_INDEX_KEY_RE.test(key))
+  ) {
+    return false;
+  }
+
+  // 当非空元素全部为普通对象时，区分「对象形态索引配置」与「以纯数字命名的共享业务字段配置」：
+  // 1) 所有非空普通对象行均拥有全部有效数字键 → 按共享字段配置处理（如 { users: [{ '0': 'one' }, { '0': 'two' }] } + { '0': upper }）
+  // 2) 任意有效数字键直接对应函数且至少一行拥有该数字业务字段 → 按共享字段配置处理（避免部分行缺该字段时误将整行对象传给字段函数抛 TypeError）
+  const nonNilItems = items.filter((item) => !isNil(item));
+  if (nonNilItems.length > 0 && nonNilItems.every((item) => isPlainObj(item))) {
+    const plainItems = nonNilItems as Record<string, unknown>[];
+    const allRowsHaveAllKeys = plainItems.every((item) =>
+      activeKeys.every((key) =>
+        Object.prototype.hasOwnProperty.call(item, key),
+      ),
+    );
+    const matchesNumericFieldFunction = activeKeys.some(
+      (key) =>
+        typeof getOwnProperty(transforms, key) === 'function' &&
+        plainItems.some((item) =>
+          Object.prototype.hasOwnProperty.call(item, key),
+        ),
+    );
+    if (allRowsHaveAllKeys || matchesNumericFieldFunction) {
+      return false;
+    }
+  }
+
+  return true;
 }
 
 /**
@@ -283,13 +313,13 @@ function processArrayTransforms(
   transformNil: boolean,
   transformNestedObject: NestedObjectTransformFn,
 ): unknown[] {
-  const isIndexedConfig = isIndexedTransformMap(arrayTransforms);
+  const isIndexedConfig = isIndexedTransformMap(arrayTransforms, items);
 
   return items.map((arrayItem, arrayIndex) => {
-    const itemPath = [...parentsKey, arrayIndex.toString()];
-    const indexedTransform = isIndexedConfig
-      ? getOwnProperty(arrayTransforms, arrayIndex.toString())
-      : undefined;
+    const itemKey = arrayIndex.toString();
+    const itemPath = [...parentsKey, itemKey];
+    const rawIndexedTransform = getOwnProperty(arrayTransforms, itemKey);
+    const indexedTransform = isIndexedConfig ? rawIndexedTransform : undefined;
     const isPlainObjectItem = arrayItem !== null && isPlainObj(arrayItem);
 
     // 显式按数组索引注册的 transform（如 name={['dates', 0]} / name={['ranges', 0]}）：
@@ -335,11 +365,23 @@ function processArrayTransforms(
     // 非对象元素（string/number 等）直接保留，避免被 Object.keys 展开成索引对象
     if (!isPlainObjectItem) return arrayItem;
 
+    // 混合配置（如 { 0: { name: special }, name: upper }）下，当当前行没有同名数字业务字段时，
+    // 保留基线优先级——优先使用索引子配置；若行本身拥有该数字字段（如 sharedNestedNumericField），
+    // 则交由共享字段配置按字段名处理。
+    const hasIndexObjectOverride =
+      !isIndexedConfig &&
+      rawIndexedTransform != null &&
+      typeof rawIndexedTransform === 'object' &&
+      hasActiveTransform(rawIndexedTransform) &&
+      !Object.prototype.hasOwnProperty.call(arrayItem, itemKey);
+
     const itemTransforms = isIndexedConfig
       ? indexedTransform && typeof indexedTransform === 'object'
         ? (indexedTransform as Record<string, unknown>)
         : {}
-      : arrayTransforms;
+      : hasIndexObjectOverride
+        ? (rawIndexedTransform as Record<string, unknown>)
+        : arrayTransforms;
 
     return transformNestedObject(
       arrayItem as Record<string, unknown>,

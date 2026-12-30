@@ -988,5 +988,57 @@ describe('transformKeySubmitValue', () => {
       unconfiguredNestedArray: [['a', null]],
       title: 'HI',
     });
+
+    // Mixed shared + per-index object override preserves baseline per-index priority
+    // when the row does not own a matching numeric field, while pure numeric field configs
+    // on object rows (full or partial row match) transform field '0' instead of the whole row
+    expect(
+      transformKeySubmitValue(
+        {
+          mixedIndexOverride: [{ name: 'ann' }, { name: 'bob' }],
+          pureNumericFieldAllRows: [{ '0': 'one' }, { '0': 'two' }],
+          pureNumericFieldPartialRows: [{ '0': 'one' }, { name: 'bob' }],
+          pureNumericNestedFieldAllRows: [
+            { '0': { a: 'one' } },
+            { '0': { a: 'two' } },
+          ],
+          inactiveOnlyConfig: [{ name: 'keep' }],
+          nilOnlyIndexed: [null],
+        },
+        {
+          mixedIndexOverride: {
+            0: { name: (value: string) => `SPECIAL:${value}` },
+            name: upper,
+          } as unknown as Record<string, never>,
+          pureNumericFieldAllRows: {
+            '0': upper,
+          },
+          pureNumericFieldPartialRows: {
+            '0': upper,
+          },
+          pureNumericNestedFieldAllRows: {
+            '0': { a: upper },
+          },
+          inactiveOnlyConfig: {
+            0: undefined,
+          } as unknown as Record<string, never>,
+          nilOnlyIndexed: {
+            0: (value: unknown) => `${String(value)}_0`,
+          } as unknown as Record<string, never>,
+        },
+        false,
+        true,
+      ),
+    ).toEqual({
+      mixedIndexOverride: [{ name: 'SPECIAL:ann' }, { name: 'BOB' }],
+      pureNumericFieldAllRows: [{ '0': 'ONE' }, { '0': 'TWO' }],
+      pureNumericFieldPartialRows: [{ '0': 'ONE' }, { name: 'bob' }],
+      pureNumericNestedFieldAllRows: [
+        { '0': { a: 'ONE' } },
+        { '0': { a: 'TWO' } },
+      ],
+      inactiveOnlyConfig: [{ name: 'keep' }],
+      nilOnlyIndexed: ['null_0'],
+    });
   });
 });
