@@ -433,8 +433,13 @@ const ProFormItem: React.FC<ProFormItemProps> = (props) => {
   const { setFieldValueType, formItemProps } = React.useContext(FieldContext);
 
   useEffect(() => {
-    // 如果 setFieldValueType 和 props.name 不存在不存入
-    if (!setFieldValueType || !props.name) {
+    // 如果 setFieldValueType 和 props.name 不存在不存入（保留数字 0）
+    if (
+      !setFieldValueType ||
+      props.name === undefined ||
+      props.name === null ||
+      props.name === ''
+    ) {
       return;
     }
     // Field.type === 'ProField' 时 props 里面是有 valueType 的，所以要设置一下

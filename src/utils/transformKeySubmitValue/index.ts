@@ -5,8 +5,15 @@ import { isNil, isPlainObject } from 'es-toolkit/predicate';
 import React from 'react';
 import type { SearchTransformKeyFn } from '../typing';
 
+export type DataFormatMapValue =
+  | SearchTransformKeyFn
+  | undefined
+  | null
+  | DataFormatMapType
+  | readonly DataFormatMapValue[];
+
 export interface DataFormatMapType {
-  [key: string]: SearchTransformKeyFn | undefined | null | DataFormatMapType;
+  [key: string]: DataFormatMapValue;
 }
 
 /**
@@ -45,10 +52,7 @@ function parseDotPath(dotPath: string): (string | number)[] {
  * @returns 过滤后的转换配置
  */
 function filterNilTransforms(
-  dataFormatMapRaw: Record<
-    string,
-    SearchTransformKeyFn | undefined | null | DataFormatMapType
-  >,
+  dataFormatMapRaw: Record<string, DataFormatMapValue>,
 ): Record<string, SearchTransformKeyFn> {
   const filtered: Record<string, SearchTransformKeyFn> = {};
 
@@ -69,10 +73,7 @@ function filterNilTransforms(
  * @returns 包含两种格式转换配置的对象
  */
 function separateTransformFormats(
-  dataFormatMapRaw: Record<
-    string,
-    SearchTransformKeyFn | undefined | null | DataFormatMapType
-  >,
+  dataFormatMapRaw: Record<string, DataFormatMapValue>,
 ): {
   dotPathTransforms: Record<string, SearchTransformKeyFn>;
   objectTransforms: Record<string, unknown>;
@@ -221,6 +222,195 @@ function isInArrayPath(rootValues: unknown, parentsKey: React.Key[]): boolean {
   return Array.isArray(cursor);
 }
 
+type NestedObjectTransformFn = (
+  currentValues: Record<string, unknown>,
+  parentsKey: React.Key[] | undefined,
+  currentTransforms: Record<string, unknown>,
+  rootLevelMerges: unknown[],
+  rootAllValues: Record<string, unknown>,
+  omitNil: boolean | undefined,
+  transformNil: boolean,
+) => Record<string, unknown>;
+
+const ARRAY_INDEX_KEY_RE = /^(0|[1-9]\d*)$/;
+
+/**
+ * 判断配置节点中是否包含至少一个有效的 transform 函数。
+ * 用于排除 null / undefined / 空对象等禁用项，避免影响索引配置分类与无配置嵌套数组的原样保留。
+ */
+function hasActiveTransform(
+  entry: unknown,
+  seen: Set<object> = new Set(),
+): boolean {
+  if (typeof entry === 'function') return true;
+  if (
+    entry === null ||
+    typeof entry !== 'object' ||
+    (!Array.isArray(entry) && !isPlainObj(entry))
+  ) {
+    return false;
+  }
+  if (seen.has(entry)) return false;
+  seen.add(entry);
+  return Object.keys(entry).some((key) =>
+    hasActiveTransform(
+      getOwnProperty(entry as Record<string, unknown>, key),
+      seen,
+    ),
+  );
+}
+
+function isIndexedTransformMap(
+  transforms: Record<string, unknown>,
+  items: unknown[],
+): boolean {
+  if (Array.isArray(transforms)) return true;
+  const activeKeys = Object.keys(transforms).filter((key) =>
+    hasActiveTransform(getOwnProperty(transforms, key)),
+  );
+  if (
+    activeKeys.length === 0 ||
+    !activeKeys.every((key) => ARRAY_INDEX_KEY_RE.test(key))
+  ) {
+    return false;
+  }
+
+  // 当存在非空元素时，区分「对象形态索引配置」与「以纯数字命名的共享业务字段配置」：
+  // 1) 非空元素全部为普通对象：所有行拥有全部有效数字键，或任意函数型数字键命中至少一行该字段 → 共享字段配置
+  // 2) 混合数组（同时包含普通对象和非对象元素）：仅当某个函数型数字键 k 对应的 items[k] 本身是拥有字段 k 的普通对象时
+  //    按共享字段配置处理，避免把行对象传给字段函数抛 TypeError，同时保留 ['one', { '0': 'two' }] 这类索引配置
+  const nonNilItems = items.filter((item) => !isNil(item));
+  if (nonNilItems.length > 0) {
+    if (nonNilItems.every((item) => isPlainObj(item))) {
+      const plainItems = nonNilItems as Record<string, unknown>[];
+      const allRowsHaveAllKeys = plainItems.every((item) =>
+        activeKeys.every((key) =>
+          Object.prototype.hasOwnProperty.call(item, key),
+        ),
+      );
+      const matchesNumericFieldFunction = activeKeys.some(
+        (key) =>
+          typeof getOwnProperty(transforms, key) === 'function' &&
+          plainItems.some((item) =>
+            Object.prototype.hasOwnProperty.call(item, key),
+          ),
+      );
+      if (allRowsHaveAllKeys || matchesNumericFieldFunction) {
+        return false;
+      }
+    } else {
+      const hasSharedFieldRow = activeKeys.some((key) => {
+        const item = items[Number(key)];
+        return (
+          typeof getOwnProperty(transforms, key) === 'function' &&
+          !isNil(item) &&
+          isPlainObj(item) &&
+          Object.prototype.hasOwnProperty.call(item, key)
+        );
+      });
+      if (hasSharedFieldRow) {
+        return false;
+      }
+    }
+  }
+
+  return true;
+}
+
+/**
+ * 递归处理数组字段的转换，支持按数字索引注册的元素级 transform、嵌套数组以及对象列表。
+ */
+function processArrayTransforms(
+  items: unknown[],
+  parentsKey: React.Key[],
+  arrayTransforms: Record<string, unknown>,
+  rootLevelMerges: unknown[],
+  rootAllValues: Record<string, unknown>,
+  omitNil: boolean | undefined,
+  transformNil: boolean,
+  transformNestedObject: NestedObjectTransformFn,
+): unknown[] {
+  const isIndexedConfig = isIndexedTransformMap(arrayTransforms, items);
+
+  return items.map((arrayItem, arrayIndex) => {
+    const itemKey = arrayIndex.toString();
+    const itemPath = [...parentsKey, itemKey];
+    const rawIndexedTransform = getOwnProperty(arrayTransforms, itemKey);
+    const indexedTransform = isIndexedConfig ? rawIndexedTransform : undefined;
+    const isPlainObjectItem = arrayItem !== null && isPlainObj(arrayItem);
+
+    // 显式按数组索引注册的 transform（如 name={['dates', 0]} / name={['ranges', 0]}）：
+    // - 仅在索引配置（isIndexedConfig）下生效，避免共享字段配置误把数字字段名当作数组索引
+    // - 跳过 undefined 槽位（含 set({}, ['dates', 1], v) + cloneDeep 产生的稀疏空位）
+    // - omitNil 未显式为 false 或 transformNil=false 时跳过 null
+    // - 返回值直接替换当前数组元素（与 processDotPathTransforms 对数组父节点的协议一致）
+    const shouldSkipNil =
+      isNil(arrayItem) &&
+      (arrayItem === undefined || omitNil !== false || !transformNil);
+    if (typeof indexedTransform === 'function' && !shouldSkipNil) {
+      return (indexedTransform as SearchTransformKeyFn)(
+        arrayItem,
+        itemPath.map((k) => String(k)),
+        rootAllValues,
+      );
+    }
+
+    if (isNil(arrayItem)) {
+      return omitNil === false ? arrayItem : undefined;
+    }
+
+    if (Array.isArray(arrayItem)) {
+      if (
+        !indexedTransform ||
+        typeof indexedTransform !== 'object' ||
+        !hasActiveTransform(indexedTransform)
+      ) {
+        return arrayItem;
+      }
+      return processArrayTransforms(
+        arrayItem,
+        itemPath,
+        indexedTransform as Record<string, unknown>,
+        rootLevelMerges,
+        rootAllValues,
+        omitNil,
+        transformNil,
+        transformNestedObject,
+      );
+    }
+
+    // 非对象元素（string/number 等）直接保留，避免被 Object.keys 展开成索引对象
+    if (!isPlainObjectItem) return arrayItem;
+
+    // 混合配置（如 { 0: { name: special }, name: upper }）下，当当前行没有同名数字业务字段时，
+    // 保留基线优先级——优先使用索引子配置；若行本身拥有该数字字段（如 sharedNestedNumericField），
+    // 则交由共享字段配置按字段名处理。
+    const hasIndexObjectOverride =
+      !isIndexedConfig &&
+      rawIndexedTransform != null &&
+      typeof rawIndexedTransform === 'object' &&
+      !Object.prototype.hasOwnProperty.call(arrayItem, itemKey);
+
+    const itemTransforms = isIndexedConfig
+      ? indexedTransform && typeof indexedTransform === 'object'
+        ? (indexedTransform as Record<string, unknown>)
+        : {}
+      : hasIndexObjectOverride
+        ? (rawIndexedTransform as Record<string, unknown>)
+        : arrayTransforms;
+
+    return transformNestedObject(
+      arrayItem as Record<string, unknown>,
+      itemPath,
+      itemTransforms,
+      rootLevelMerges,
+      rootAllValues,
+      omitNil,
+      transformNil,
+    );
+  });
+}
+
 /**
  * 递归处理嵌套对象转换（传统格式）
  *
@@ -318,28 +508,16 @@ function processNestedObjectTransforms(
           ? arrayTransformEntry
           : {}
       ) as Record<string, unknown>;
-      const nestedArray = itemValue.map((arrayItem, arrayIndex) => {
-        if (isNil(arrayItem)) {
-          return omitNil === false ? arrayItem : undefined;
-        }
-        // 非对象元素（string/number 等）直接保留，避免被 Object.keys 展开成索引对象
-        if (!isPlainObj(arrayItem)) return arrayItem;
-        const indexedTransforms = Array.isArray(arrayTransforms)
-          ? arrayTransforms[arrayIndex]
-          : arrayTransforms?.[arrayIndex];
-        return processNestedObjectTransforms(
-          arrayItem,
-          [...nextParentsKey, arrayIndex.toString()],
-          indexedTransforms && typeof indexedTransforms === 'object'
-            ? indexedTransforms
-            : arrayTransforms,
-          rootLevelMerges,
-          rootAllValues,
-          omitNil,
-          transformNil,
-        );
-      });
-      currentResult[entityKey] = nestedArray;
+      currentResult[entityKey] = processArrayTransforms(
+        itemValue,
+        nextParentsKey,
+        arrayTransforms,
+        rootLevelMerges,
+        rootAllValues,
+        omitNil,
+        transformNil,
+        processNestedObjectTransforms,
+      );
     } else if (isPlainObj(itemValue) && itemValue != null) {
       // 递归处理嵌套对象（但跳过 null 值）
       const nestedTransforms = getOwnProperty(currentTransforms, entityKey);
@@ -406,10 +584,7 @@ function processNestedObjectTransforms(
  */
 export const transformKeySubmitValue = <T>(
   values: T,
-  dataFormatMapRaw: Record<
-    string,
-    SearchTransformKeyFn | undefined | null | DataFormatMapType
-  >,
+  dataFormatMapRaw: Record<string, DataFormatMapValue>,
   omitNil?: boolean,
   transformNil = true,
 ): T => {
