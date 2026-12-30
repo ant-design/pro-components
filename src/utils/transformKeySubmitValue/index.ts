@@ -305,11 +305,12 @@ function processNestedObjectTransforms(
       // 数组（如 ProFormList 的值）：逐元素递归。
       // transform 配置树可能是数组（namePathSet 按数字索引生成）或对象（'0' 作为 key），
       // 都按索引下钻，保持两种形态兼容（#9129/#9238）。
+      // 当前数组没有配置时不能沿用外层配置，否则会误命中列表项里的同名字段。
       const arrayTransforms = (
         currentTransforms[entityKey] &&
         typeof currentTransforms[entityKey] === 'object'
           ? currentTransforms[entityKey]
-          : currentTransforms
+          : {}
       ) as Record<string, unknown>;
       const nestedArray = itemValue.map((arrayItem, arrayIndex) => {
         if (isNil(arrayItem)) {
@@ -356,11 +357,11 @@ function processNestedObjectTransforms(
           currentResult[entityKey] = nested;
         }
       } else {
-        // 否则继续使用当前转换配置递归
+        // 当前对象没有配置，仍需递归处理空值，但不能沿用外层配置，否则会误命中同名字段
         const nested = processNestedObjectTransforms(
           itemValue as Record<string, unknown>,
           nextParentsKey,
-          currentTransforms,
+          {},
           rootLevelMerges,
           rootAllValues,
           omitNil,

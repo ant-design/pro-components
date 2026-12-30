@@ -6,7 +6,7 @@
 
 专为企业级应用设计，像专家一样使用 Ant Design！
 
-[![][npm-release-shield]][npm-release-link] [![][npm-downloads-shield]][npm-downloads-link] [![][github-releasedate-shield]][github-releasedate-link] [![][github-action-build-shield]][github-action-build-link] [![][codecov-shield]][codecov-link] <br/> [![][github-contributors-shield]][github-contributors-link] [![][github-forks-shield]][github-forks-link] [![][github-stars-shield]][github-stars-link] [![][github-issues-shield]][github-issues-link] [![][github-license-shield]][github-license-link] <br/> [![][ant-design-shield]][ant-design-link] [![][devops-rspress-shield]][devops-rspress-link] [![][devops-father-shield]][devops-father-link]
+[![][npm-release-shield]][npm-release-link] [![][npm-downloads-shield]][npm-downloads-link] [![][github-releasedate-shield]][github-releasedate-link] [![][github-action-build-shield]][github-action-build-link] [![][codecov-shield]][codecov-link] <br/> [![][github-contributors-shield]][github-contributors-link] [![][github-forks-shield]][github-forks-link] [![][github-stars-shield]][github-stars-link] [![][github-issues-shield]][github-issues-link] license <br/> [![][ant-design-shield]][ant-design-link] [![][devops-rspress-shield]][devops-rspress-link] [![][devops-father-shield]][devops-father-link]
 
 [English](./README.md) ・ 简体中文 ・ [报告错误][github-issues-link] · [请求功能][github-issues-link]
 
@@ -180,7 +180,7 @@ $ pnpm docs build      # 文档站静态构建（Rspress）
 
 #### 📝 License
 
-Copyright © 2023 - present [AFX][ant-design-link] & [Ant Digital](https://antdigital.com). <br/> This project is [MIT](./LICENSE) licensed.
+Copyright © 2023 - present [AFX][ant-design-link] & [Ant Digital](https://antdigital.com). <br/> This project is MIT licensed.
 
 <!-- LINK GROUP -->
 
@@ -202,7 +202,6 @@ Copyright © 2023 - present [AFX][ant-design-link] & [Ant Digital](https://antdi
 [github-forks-shield]: https://img.shields.io/github/forks/ant-design/pro-components?color=1677FF&labelColor=black&style=flat-square
 [github-issues-link]: https://github.com/ant-design/pro-components/issues
 [github-issues-shield]: https://img.shields.io/github/issues/ant-design/pro-components?color=1677FF&labelColor=black&style=flat-square
-[github-license-link]: https://github.com/ant-design/pro-components/blob/master/LICENSE
 [github-license-shield]: https://img.shields.io/github/license/ant-design/pro-components?color=1677FF&labelColor=black&style=flat-square
 [github-releasedate-link]: https://github.com/ant-design/pro-components/releases
 [github-releasedate-shield]: https://img.shields.io/github/release-date/ant-design/pro-components?color=1677FF&labelColor=black&style=flat-square
