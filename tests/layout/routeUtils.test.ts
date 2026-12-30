@@ -32,6 +32,37 @@ describe('layout route utilities', () => {
     ).toEqual(['/users', '/users/:id']);
   });
 
+  it('prefers a static route over a dynamic sibling regardless of menu order', () => {
+    const routes = [
+      {
+        path: '/msg-trans',
+        name: 'msg-trans',
+        routes: [
+          { path: 'list', name: 'list', key: 'msg-trans-list' },
+          { path: ':modelCode', name: 'detail', key: 'msg-trans-detail' },
+        ],
+      },
+    ];
+    const reversed = [
+      { ...routes[0], routes: [...routes[0].routes].reverse() },
+    ];
+    for (const ordered of [routes, reversed]) {
+      const { breadcrumb, menuData } = transformRoute(ordered, false);
+      const matched = getMatchMenu('/msg-trans/list', menuData, true);
+      expect(matched.map((item) => item.path)).toEqual([
+        '/msg-trans',
+        '/msg-trans/list',
+      ]);
+      expect(breadcrumb.get('/msg-trans/list')?.key).toBe('msg-trans-list');
+      // A non-static segment still resolves to the dynamic route.
+      const dynamic = getMatchMenu('/msg-trans/abc', menuData, true);
+      expect(dynamic[dynamic.length - 1]).toMatchObject({
+        path: '/msg-trans/:modelCode',
+        key: 'msg-trans-detail',
+      });
+    }
+  });
+
   it('gives pathless sibling layouts stable unique keys', () => {
     const { menuData } = transformRoute(
       [
