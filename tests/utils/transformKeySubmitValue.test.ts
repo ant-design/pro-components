@@ -1,5 +1,6 @@
 import dayjs from 'dayjs';
 import { describe, expect, it, vi } from 'vitest';
+import type { DataFormatMapType } from '../../src/utils/transformKeySubmitValue';
 import { transformKeySubmitValue } from '../../src/utils/transformKeySubmitValue';
 
 describe('transformKeySubmitValue', () => {
@@ -777,7 +778,7 @@ describe('transformKeySubmitValue', () => {
     sparseDates[1] = '2024-02-20';
     const sparseResult = transformKeySubmitValue<{ dates: unknown[] }>(
       { dates: sparseDates },
-      { dates: [fn0, fn1] as unknown as Record<string, never> },
+      { dates: [fn0, fn1] },
       true,
     );
     expect(fn0).not.toHaveBeenCalled();
@@ -793,7 +794,7 @@ describe('transformKeySubmitValue', () => {
     expect(
       transformKeySubmitValue(
         { dates: [null, '2024-02-20'] },
-        { dates: [fn0, fn1] as unknown as Record<string, never> },
+        { dates: [fn0, fn1] },
         true,
         true,
       ),
@@ -803,7 +804,7 @@ describe('transformKeySubmitValue', () => {
     expect(
       transformKeySubmitValue(
         { dates: [null, '2024-02-20'] },
-        { dates: [fn0, fn1] as unknown as Record<string, never> },
+        { dates: [fn0, fn1] },
         false,
         false,
       ),
@@ -813,7 +814,7 @@ describe('transformKeySubmitValue', () => {
     expect(
       transformKeySubmitValue(
         { dates: [null, '2024-02-20'] },
-        { dates: [fn0, fn1] as unknown as Record<string, never> },
+        { dates: [fn0, fn1] },
         false,
         true,
       ),
@@ -835,11 +836,8 @@ describe('transformKeySubmitValue', () => {
                 tag: (v: string) => ({ tag: v || 'EMPTY' }),
               },
             ],
-          ] as unknown as Record<string, never>,
-          grid: [[(v: string) => v.toUpperCase()]] as unknown as Record<
-            string,
-            never
-          >,
+          ],
+          grid: [[(v: string) => v.toUpperCase()]],
         },
         true,
       ),
@@ -856,7 +854,7 @@ describe('transformKeySubmitValue', () => {
           items: [{ a: 'one' }, { '0': { a: 'two' } }],
         },
         {
-          items: [{ a: upper }] as unknown as Record<string, never>,
+          items: [{ a: upper }],
         },
         true,
       ),
@@ -874,8 +872,8 @@ describe('transformKeySubmitValue', () => {
           users: [{ name: 'alice' }, { name: 'bob' }],
         },
         {
-          matrix: { 0: { 0: upper } } as unknown as Record<string, never>,
-          items: { 0: { a: upper } } as unknown as Record<string, never>,
+          matrix: { 0: { 0: upper } },
+          items: { 0: { a: upper } },
           users: { name: upper },
         },
         true,
@@ -918,13 +916,13 @@ describe('transformKeySubmitValue', () => {
           },
           indexedPrimitives: {
             0: upper,
-          } as unknown as Record<string, never>,
+          },
           indexedArrayItem: {
             0: (arr: string[]) => arr.join('-'),
-          } as unknown as Record<string, never>,
+          },
           pureIndexedRow: {
             0: (row: { name: string }) => ({ ...row, tagged: true }),
-          } as unknown as Record<string, never>,
+          },
         },
         true,
       ),
@@ -945,7 +943,7 @@ describe('transformKeySubmitValue', () => {
 
     // Disabled/inactive entries (undefined, null, empty nested objects, cyclic empty
     // containers) must not demote an indexed transform map into a shared field config
-    const cyclicEmpty: Record<string, unknown> = {};
+    const cyclicEmpty: DataFormatMapType = {};
     cyclicEmpty.self = cyclicEmpty;
 
     expect(
@@ -962,20 +960,20 @@ describe('transformKeySubmitValue', () => {
           usersWithUndefined: {
             0: { name: upper },
             disabled: undefined,
-          } as unknown as Record<string, never>,
+          },
           usersWithNull: {
             0: { name: upper },
             disabled: null,
-          } as unknown as Record<string, never>,
+          },
           usersWithEmptyObj: {
             0: { name: upper },
             disabled: {},
             nestedEmpty: { a: undefined, b: null },
-          } as unknown as Record<string, never>,
+          },
           usersWithCyclicEmpty: {
             0: { name: upper },
             disabled: cyclicEmpty,
-          } as unknown as Record<string, never>,
+          },
           title: upper,
         },
         true,
@@ -1009,7 +1007,7 @@ describe('transformKeySubmitValue', () => {
           mixedIndexOverride: {
             0: { name: (value: string) => `SPECIAL:${value}` },
             name: upper,
-          } as unknown as Record<string, never>,
+          },
           pureNumericFieldAllRows: {
             '0': upper,
           },
@@ -1021,10 +1019,10 @@ describe('transformKeySubmitValue', () => {
           },
           inactiveOnlyConfig: {
             0: undefined,
-          } as unknown as Record<string, never>,
+          },
           nilOnlyIndexed: {
             0: (value: unknown) => `${String(value)}_0`,
-          } as unknown as Record<string, never>,
+          },
         },
         false,
         true,

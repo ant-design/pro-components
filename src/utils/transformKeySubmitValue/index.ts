@@ -5,8 +5,15 @@ import { isNil, isPlainObject } from 'es-toolkit/predicate';
 import React from 'react';
 import type { SearchTransformKeyFn } from '../typing';
 
+export type DataFormatMapValue =
+  | SearchTransformKeyFn
+  | undefined
+  | null
+  | DataFormatMapType
+  | readonly DataFormatMapValue[];
+
 export interface DataFormatMapType {
-  [key: string]: SearchTransformKeyFn | undefined | null | DataFormatMapType;
+  [key: string]: DataFormatMapValue;
 }
 
 /**
@@ -45,10 +52,7 @@ function parseDotPath(dotPath: string): (string | number)[] {
  * @returns 过滤后的转换配置
  */
 function filterNilTransforms(
-  dataFormatMapRaw: Record<
-    string,
-    SearchTransformKeyFn | undefined | null | DataFormatMapType
-  >,
+  dataFormatMapRaw: Record<string, DataFormatMapValue>,
 ): Record<string, SearchTransformKeyFn> {
   const filtered: Record<string, SearchTransformKeyFn> = {};
 
@@ -69,10 +73,7 @@ function filterNilTransforms(
  * @returns 包含两种格式转换配置的对象
  */
 function separateTransformFormats(
-  dataFormatMapRaw: Record<
-    string,
-    SearchTransformKeyFn | undefined | null | DataFormatMapType
-  >,
+  dataFormatMapRaw: Record<string, DataFormatMapValue>,
 ): {
   dotPathTransforms: Record<string, SearchTransformKeyFn>;
   objectTransforms: Record<string, unknown>;
@@ -568,10 +569,7 @@ function processNestedObjectTransforms(
  */
 export const transformKeySubmitValue = <T>(
   values: T,
-  dataFormatMapRaw: Record<
-    string,
-    SearchTransformKeyFn | undefined | null | DataFormatMapType
-  >,
+  dataFormatMapRaw: Record<string, DataFormatMapValue>,
   omitNil?: boolean,
   transformNil = true,
 ): T => {
