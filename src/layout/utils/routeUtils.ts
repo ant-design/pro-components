@@ -160,14 +160,44 @@ const pathMatches = (pattern: string, pathname: string, end: boolean) => {
   }
 };
 
+// Specificity of one path segment: a literal segment beats a parameter,
+// which beats a wildcard. Used so that, at the same depth, a static route
+// (e.g. /msg-trans/list) wins over a dynamic sibling (/msg-trans/:modelCode)
+// regardless of menu order.
+const segmentSpecificity = (segment: string) => {
+  if (segment === '*' || segment.startsWith('*')) return 0;
+  if (/[:{]/.test(segment)) return 1;
+  return 2;
+};
+
+// Negative when `a` is less specific than `b` (segment by segment).
+const compareSpecificity = (a: string, b: string) => {
+  const aSegments = a.split('/');
+  const bSegments = b.split('/');
+  const length = Math.max(aSegments.length, bSegments.length);
+  for (let i = 0; i < length; i++) {
+    const diff =
+      segmentSpecificity(aSegments[i] || '') -
+      segmentSpecificity(bSegments[i] || '');
+    if (diff) return diff;
+  }
+  return 0;
+};
+
 class RouteMap extends Map<string, MenuDataItem> {
   override get(pathname: string) {
     const direct = super.get(pathname);
     if (direct) return direct;
+    let best: MenuDataItem | undefined;
+    let bestPath = '';
     for (const [path, item] of this.entries()) {
-      if (pathMatches(path, pathname, true)) return item;
+      if (!pathMatches(path, pathname, true)) continue;
+      if (!best || compareSpecificity(path, bestPath) > 0) {
+        best = item;
+        bestPath = path;
+      }
     }
-    return undefined;
+    return best;
   }
 }
 
@@ -237,14 +267,36 @@ export function createMenuMatcher(menuData: readonly MenuDataItem[]) {
         addLiteral(normalized.slice(0, i));
       }
     }
+    // Ancestors first (shallower depth first); at the same depth the least
+    // specific match comes first so the most specific one ends up last
+    // (it becomes currentMenu), with menu order only as the final tiebreak.
     paths.sort(
       (a, b) =>
         a.split('/').length - b.split('/').length ||
+        compareSpecificity(a, b) ||
         order.get(a)! - order.get(b)!,
+    );
+    // Drop less specific matches at a depth that has a more specific one:
+    // a dynamic sibling that also matches must not stay selected next to
+    // the static route that won.
+    const bestByDepth = new Map<number, string>();
+    for (const path of paths) {
+      const depth = path.split('/').length;
+      const best = bestByDepth.get(depth);
+      if (!best || compareSpecificity(path, best) > 0) {
+        bestByDepth.set(depth, path);
+      }
+    }
+    const specificPaths = paths.filter(
+      (path) =>
+        compareSpecificity(
+          path,
+          bestByDepth.get(path.split('/').length)!,
+        ) === 0,
     );
     const seen = new Set<string>();
     const result: MenuDataItem[] = [];
-    for (const path of fullKeys ? paths : paths.slice(-1)) {
+    for (const path of fullKeys ? specificPaths : specificPaths.slice(-1)) {
       const item = flatMenus.get(path)!;
       for (const key of [...(item.pro_layout_parentKeys || []), item.key]) {
         const entry = byKey.get(key);
