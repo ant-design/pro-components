@@ -95,12 +95,18 @@ export function useSaveRecord<RecordType>(
         return res;
       }
 
-      const { options } = newLine || newLineRecordRef.current || {};
-      // 用 isSameRecordKey 替代 ===：RecordKey 可能是 number/string/array，直接 === 在
-      // number↔string 混用或数组场景下永远 false，会导致新增行被错误地走"更新"分支而非"插入"分支
-      const isNewLine =
-        options?.parentKey == null &&
-        isSameRecordKey(options?.recordKey, recordKey);
+      const newLineOptions = (newLine || newLineRecordRef.current)?.options;
+      // 正在新增一行时也可以保存其他行，只有保存的就是新增行时才能使用它的 options，
+      // 否则被保存的行会挂到不存在的父节点下，从 dataSource 中丢失。
+      // name 模式下 recordKey 是数组下标，所以用业务 rowKey 比较；
+      // isSameRecordKey 可以容忍 number/string 混用
+      const options = isSameRecordKey(
+        newLineOptions?.recordKey,
+        props.getRowKey(originRow, -1),
+      )
+        ? newLineOptions
+        : undefined;
+      const isNewLine = options != null && options.parentKey == null;
 
       if (isNewLine) {
         // 新增行：editRow 仅包含用户在 form 中填过的字段，必须 merge 上 originRow
@@ -123,8 +129,8 @@ export function useSaveRecord<RecordType>(
               ? {
                   ...editRow,
                   map_row_parentKey: recordKeyToString(
-                    options?.parentKey ?? '',
-                  )?.toString(),
+                    options.parentKey!,
+                  ).toString(),
                 }
               : editRow,
           ),
