@@ -127,12 +127,8 @@ function processDotPathTransforms(
     // 执行转换
     const transformed = transform(currentValue, pathArray.map(String), result);
 
-    if (
-      typeof transformed === 'object' &&
-      transformed !== null &&
-      !Array.isArray(transformed)
-    ) {
-      // 如果返回对象，需要按父节点形状分别处理：
+    if (transformed !== null && isPlainObj(transformed)) {
+      // 仅合并普通对象。Date、Dayjs 等实例保留在原字段上。
       // - 父节点是数组（如 `'list.0' -> v => ({X: 'A'})`）：旧实现走 `delete list[0]`
       //   + `Object.assign(list, {X:'A'})`，会把 list 变成 `[<empty>, ..., X:'A']`，
       //   即在数组上加 string key、留下空 slot，破坏数组形状。改为直接把返回对象整体
@@ -475,11 +471,7 @@ function processNestedObjectTransforms(
       const namePath = nextParentsKey.map((k) => String(k));
       const transformed = transformFunction(itemValue, namePath, rootAllValues);
 
-      if (
-        typeof transformed === 'object' &&
-        transformed !== null &&
-        !Array.isArray(transformed)
-      ) {
+      if (transformed !== null && isPlainObj(transformed)) {
         // 检查当前项是否在数组中（按 root values 的真实数据形状判断，
         // 而不是按路径段「看起来像数字」判断 —— 否则字段名 '2024' 这类会被误判）
         const isInArray = parentsKey
