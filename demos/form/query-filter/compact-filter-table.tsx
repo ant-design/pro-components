@@ -113,8 +113,8 @@ type SearchParams = {
   name?: string;
   status?: Order['status'];
   channel?: Order['channel'][];
-  amount?: [number, number];
-  createdAt?: [string, string];
+  amount?: [number | undefined, number | undefined];
+  createdAt?: [string | undefined, string | undefined];
 };
 
 const columns: ProColumns<Order>[] = [
@@ -155,6 +155,7 @@ const columns: ProColumns<Order>[] = [
     title: '下单时间',
     dataIndex: 'createdAt',
     valueType: 'dateRange',
+    render: (_, record) => record.createdAt,
   },
 ];
 
@@ -163,7 +164,7 @@ export default () => (
     headerTitle="订单列表"
     rowKey="id"
     columns={columns}
-    // 紧凑筛选（DevUI CategorySearch 形态）：条件以标签收进工具栏的一个输入框，
+    // 紧凑筛选：条件以标签收进工具栏的一个输入框，
     // 点框尾添加区添加条件，手动点右侧搜索按钮才查询，清除按钮清除所有条件并立即以空条件重新查询
     search={{ filterType: 'compact', defaultActiveFields: ['status'] }}
     pagination={{ pageSize: 5 }}
@@ -173,13 +174,14 @@ export default () => (
         if (name && !order.name.includes(name)) return false;
         if (status && order.status !== status) return false;
         if (channel?.length && !channel.includes(order.channel)) return false;
-        if (amount && (order.amount < amount[0] || order.amount > amount[1]))
-          return false;
-        if (
-          createdAt &&
-          (order.createdAt < createdAt[0] || order.createdAt > createdAt[1])
-        )
-          return false;
+        if (amount) {
+          if (amount[0] != null && order.amount < amount[0]) return false;
+          if (amount[1] != null && order.amount > amount[1]) return false;
+        }
+        if (createdAt) {
+          if (createdAt[0] && order.createdAt < createdAt[0]) return false;
+          if (createdAt[1] && order.createdAt > createdAt[1]) return false;
+        }
         return true;
       });
       return { data, total: data.length, success: true };

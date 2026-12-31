@@ -3,6 +3,7 @@ import {
   CompactFilter,
   ProConfigProvider,
   ProForm,
+  ProFormDatePicker,
   ProFormGroup,
   ProFormSelect,
   ProFormText,
@@ -15,12 +16,15 @@ import {
   screen,
   waitFor,
 } from '@testing-library/react';
-import { ConfigProvider, Form } from 'antd';
+import { ConfigProvider, DatePicker, Drawer, Form, Modal } from 'antd';
+import zhCN from 'antd/locale/zh_CN';
 import dayjs from 'dayjs';
+import zhCNDayjs from 'dayjs/locale/zh-cn';
 import React from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { textRangeValueTypeMap } from '../../demos/form/query-filter/compact-filter-text-range';
 import type { ProFormInstance } from '../../src/form';
+import { compareDateByUnit } from '../../src/form/layouts/CompactFilter/builtinRange';
 import { enUSIntl } from '../../src/provider/intlInstances';
 
 describe('CompactFilter', () => {
@@ -37,6 +41,100 @@ describe('CompactFilter', () => {
       ).toBe(true);
     });
   };
+
+  it('🪕 search button is an antd default button and becomes a text button for borderless variants', async () => {
+    const { renderToString } = await import('react-dom/server');
+    const searchButtonClass = (
+      props: {
+        variant?: 'outlined' | 'borderless' | 'filled' | 'underlined';
+      } = {},
+      configProps: React.ComponentProps<typeof ConfigProvider> = {},
+    ) => {
+      const view = render(
+        <ConfigProvider {...configProps}>
+          <CompactFilter {...props}>
+            <CompactFilter.input name="name" label="名称" />
+          </CompactFilter>
+        </ConfigProvider>,
+      );
+      const className = view.container.querySelector(
+        '.ant-input-search-btn',
+      )!.className;
+      view.unmount();
+      return className;
+    };
+    // 筛选不是页面最主要的动作：不用 Input.Search 默认的主色实心按钮
+    const defaultClass = searchButtonClass();
+    expect(defaultClass).toContain('ant-btn-color-default');
+    expect(defaultClass).toContain('ant-btn-variant-outlined');
+    const outlinedClass = searchButtonClass({ variant: 'outlined' });
+    expect(outlinedClass).toContain('ant-btn-color-default');
+    expect(outlinedClass).toContain('ant-btn-variant-outlined');
+    // ConfigProvider.button 全局主色实心不应覆盖筛选搜索按钮
+    const withPrimaryBtnCtx = searchButtonClass(
+      {},
+      { button: { color: 'primary', variant: 'solid' } },
+    );
+    expect(withPrimaryBtnCtx).toContain('ant-btn-color-default');
+    expect(withPrimaryBtnCtx).toContain('ant-btn-variant-outlined');
+    // 无边框类输入框旁不放描边按钮（props / ConfigProvider 全局与组件级均生效）
+    for (const variant of ['borderless', 'filled', 'underlined'] as const) {
+      const propClass = searchButtonClass({ variant });
+      expect(propClass).toContain('ant-btn-color-default');
+      expect(propClass).toContain('ant-btn-variant-text');
+      const ctxClass = searchButtonClass({}, { variant });
+      expect(ctxClass).toContain('ant-btn-color-default');
+      expect(ctxClass).toContain('ant-btn-variant-text');
+    }
+    expect(
+      searchButtonClass({}, { inputSearch: { variant: 'filled' } }),
+    ).toContain('ant-btn-variant-text');
+    expect(searchButtonClass({}, { input: { variant: 'filled' } })).toContain(
+      'ant-btn-variant-text',
+    );
+    // aria-label / title 直接挂在 Button 上，SSR 输出即包含
+    const ssrHtml = renderToString(
+      <CompactFilter searchText="执行筛选">
+        <CompactFilter.input name="name" label="名称" />
+      </CompactFilter>,
+    );
+    expect(ssrHtml).toContain('aria-label="执行筛选"');
+    expect(ssrHtml).toContain('title="执行筛选"');
+  });
+
+  it('🪕 respects ConfigProvider componentSize and adds disabled/readonly tag classes', async () => {
+    const { container, rerender } = render(
+      <ConfigProvider componentSize="large">
+        <CompactFilter initialValues={{ name: 'a' }} disabled>
+          <CompactFilter.input name="name" label="名称" />
+        </CompactFilter>
+      </ConfigProvider>,
+    );
+    const tag = await screen.findByTestId('compact-filter-tag-name');
+    expect(
+      container.querySelector('.ant-pro-form-compact-filter-large'),
+    ).toBeTruthy();
+    expect(container.querySelector('.ant-input-affix-wrapper-lg')).toBeTruthy();
+    expect(tag.className).toContain('ant-pro-form-compact-filter-tag-disabled');
+    expect(tag.className).not.toContain(
+      'ant-pro-form-compact-filter-tag-readonly',
+    );
+    rerender(
+      <ConfigProvider componentSize="small">
+        <CompactFilter initialValues={{ name: 'a' }} readonly>
+          <CompactFilter.input name="name" label="名称" />
+        </CompactFilter>
+      </ConfigProvider>,
+    );
+    const readonlyTag = await screen.findByTestId('compact-filter-tag-name');
+    expect(
+      container.querySelector('.ant-pro-form-compact-filter-small'),
+    ).toBeTruthy();
+    expect(container.querySelector('.ant-input-affix-wrapper-sm')).toBeTruthy();
+    expect(readonlyTag.className).toContain(
+      'ant-pro-form-compact-filter-tag-readonly',
+    );
+  });
 
   it('🪕 should render antd Input.Search box with right search button, allowClear and tail add area', async () => {
     const { container } = render(
@@ -59,9 +157,10 @@ describe('CompactFilter', () => {
     expect(container.querySelector('.ant-input-search')).toBeTruthy();
     expect(container.querySelector('.ant-input-affix-wrapper')).toBeTruthy();
     const searchBtn = document.querySelector('.ant-input-search-btn')!;
-    expect(searchBtn.className).toContain('ant-btn-color-primary');
-    expect(searchBtn.className).toContain('ant-btn-variant-solid');
-    // 搜索 icon 为 antd Input.Search 自带（enterButton 默认形态），不自定义
+    // 搜索按钮是带搜索 icon 的 antd 默认（描边）按钮，
+    // 不是 Input.Search 默认的主色实心按钮
+    expect(searchBtn.className).toContain('ant-btn-color-default');
+    expect(searchBtn.className).toContain('ant-btn-variant-outlined');
     expect(searchBtn.querySelector('.anticon-search')).toBeTruthy();
     expect(searchBtn.getAttribute('data-testid')).toBeFalsy();
     // 搜索按钮在框体右侧（affix wrapper 之后）
@@ -158,11 +257,21 @@ describe('CompactFilter', () => {
     fireEvent.click(await screen.findByTestId('compact-filter-add'));
     fireEvent.click(await screen.findByTestId('compact-filter-add-name'));
 
-    // 文本字段原地编辑，回车提交到标签
+    // 选文本字段后不在标签区插空标签，在尾部主输入框左侧显示「字段名:」前缀，回车提交到标签
+    expect(screen.queryByTestId('compact-filter-tag-name')).toBeFalsy();
+    expect(screen.getByTestId('compact-filter-pending-name').textContent).toBe(
+      '名称:',
+    );
     const input = await screen.findByPlaceholderText('请输入名称');
     fireEvent.change(input, { target: { value: 'hello' } });
     fireEvent.keyDown(input, { key: 'Enter' });
 
+    await waitFor(() => {
+      expect(
+        screen.getByTestId('compact-filter-tag-name').textContent,
+      ).toContain('hello');
+    });
+    expect(screen.queryByTestId('compact-filter-pending-name')).toBeFalsy();
     // 手动提交：编辑标签不触发 onFinish
     expect(onFinish).not.toHaveBeenCalled();
     // 不再展示「条件已修改」提示文案
@@ -176,9 +285,9 @@ describe('CompactFilter', () => {
     });
   });
 
-  it('🪕 clicking empty text tag again keeps it in inline edit', async () => {
+  it('🪕 text field add uses tail prefix with Backspace/click guard and edit uses popover', async () => {
     render(
-      <CompactFilter>
+      <CompactFilter initialValues={{ code: 'C01' }}>
         <CompactFilter.input
           name="name"
           label="商品名称"
@@ -188,20 +297,25 @@ describe('CompactFilter', () => {
       </CompactFilter>,
     );
 
-    fireEvent.click(await screen.findByTestId('compact-filter-add'));
+    await screen.findByTestId('compact-filter-tag-code');
+    fireEvent.click(screen.getByTestId('compact-filter-add'));
     fireEvent.click(await screen.findByTestId('compact-filter-add-name'));
-    const tag = await screen.findByTestId('compact-filter-tag-name');
+
+    // 新增文本字段不插空标签，尾部展示前缀并聚焦主输入框
+    expect(screen.queryByTestId('compact-filter-tag-name')).toBeFalsy();
+    const pendingProp = screen.getByTestId('compact-filter-pending-name');
+    expect(pendingProp.textContent).toBe('商品名称:');
     const input = await screen.findByPlaceholderText('请输入商品名称');
     expect(document.activeElement).toBe(input);
 
-    // 还没输入时再次点击当前标签（标签名区域）：不能失焦删掉空标签，
-    // 应阻止默认失焦并保持原地编辑、聚焦输入框。
-    const notPrevented = fireEvent.mouseDown(screen.getByText('商品名称:'));
+    // 点击尾部前缀或输入框不弹添加列表、保持聚焦
+    const notPrevented = fireEvent.mouseDown(pendingProp);
     expect(notPrevented).toBe(false);
-    expect(screen.getByTestId('compact-filter-tag-name')).toBe(tag);
+    fireEvent.click(input);
+    await expectPanelClosed('compact-filter-add-panel');
     expect(document.activeElement).toBe(input);
 
-    // 之后仍可正常输入并回车提交
+    // 尾部输入回车生成正式标签
     fireEvent.change(input, { target: { value: '耳机' } });
     fireEvent.keyDown(input, { key: 'Enter' });
     await waitFor(() => {
@@ -209,6 +323,37 @@ describe('CompactFilter', () => {
         screen.getByTestId('compact-filter-tag-name').textContent,
       ).toContain('耳机');
     });
+    expect(screen.queryByTestId('compact-filter-pending-name')).toBeFalsy();
+
+    // 点击已有文本标签弹出轻量编辑面板（标准 Input + 确定/取消），不内嵌 tag 输入框
+    fireEvent.click(screen.getByTestId('compact-filter-tag-name'));
+    const editInput = (await screen.findByTestId(
+      'compact-filter-text-edit-input',
+    )) as HTMLInputElement;
+    expect(editInput.value).toBe('耳机');
+    fireEvent.change(editInput, { target: { value: '降噪耳机' } });
+    fireEvent.click(screen.getByTestId('compact-filter-confirm'));
+    await waitFor(() => {
+      expect(
+        screen.getByTestId('compact-filter-tag-name').textContent,
+      ).toContain('降噪耳机');
+    });
+
+    // 空尾部按 Backspace：先退掉前一个可删标签；有前缀时先退掉前缀不删标签
+    const tailInput = screen.getByPlaceholderText('点击此处添加筛选条件');
+    fireEvent.keyDown(tailInput, { key: 'Backspace' });
+    await waitFor(() => {
+      expect(screen.queryByTestId('compact-filter-tag-name')).toBeFalsy();
+    });
+    // 再次选「商品名称」进入前缀态，按一次 Backspace 只退前缀，保留已有 code 标签
+    fireEvent.click(tailInput);
+    fireEvent.click(await screen.findByTestId('compact-filter-add-name'));
+    expect(screen.getByTestId('compact-filter-pending-name')).toBeTruthy();
+    fireEvent.keyDown(screen.getByPlaceholderText('请输入商品名称'), {
+      key: 'Backspace',
+    });
+    expect(screen.queryByTestId('compact-filter-pending-name')).toBeFalsy();
+    expect(screen.getByTestId('compact-filter-tag-code')).toBeTruthy();
   });
 
   it('🪕 removing tag clears value on next submit', async () => {
@@ -269,6 +414,9 @@ describe('CompactFilter', () => {
     expect(await screen.findByTestId('compact-filter-tag-name')).toBeTruthy();
     fireEvent.click(await screen.findByTestId('compact-filter-add'));
     fireEvent.click(await screen.findByTestId('compact-filter-add-code'));
+    const codeInput = await screen.findByPlaceholderText('请输入编码');
+    fireEvent.change(codeInput, { target: { value: 'C1' } });
+    fireEvent.keyDown(codeInput, { key: 'Enter' });
     expect(await screen.findByTestId('compact-filter-tag-code')).toBeTruthy();
 
     // 清除按钮（allowClear 形态）清除所有条件，包括初始条件
@@ -391,9 +539,7 @@ describe('CompactFilter', () => {
 
     fireEvent.click(await screen.findByTestId('compact-filter-add'));
     fireEvent.click(await screen.findByTestId('compact-filter-add-name'));
-    const input = container.querySelector(
-      '.ant-pro-form-compact-filter-tag-input',
-    )!;
+    const input = container.querySelector('.ant-input-search input.ant-input')!;
     fireEvent.change(input, { target: { value: 'schema' } });
     fireEvent.keyDown(input, { key: 'Enter' });
     expect(onFinish).not.toHaveBeenCalled();
@@ -669,7 +815,7 @@ describe('CompactFilter', () => {
     expect(tagClose.disabled).toBe(true);
   });
 
-  it('🪕 view-all icon appears only on overflow and lists all tags', async () => {
+  it('🪕 default overflow=scroll shows view-all icon when overflowing and lists all tags', async () => {
     const { container } = render(
       <CompactFilter initialValues={{ name: 'a', code: 'b', city: 'c' }}>
         <CompactFilter.input name="name" label="名称" />
@@ -679,6 +825,9 @@ describe('CompactFilter', () => {
     );
 
     await screen.findByTestId('compact-filter-tag-name');
+    expect(
+      container.querySelector('.ant-pro-form-compact-filter-tags-scroll'),
+    ).toBeTruthy();
     // jsdom 无布局：模拟标签区溢出后触发 resize 重新测量
     expect(screen.queryByTestId('compact-filter-view-all')).toBeFalsy();
     const tagsEl = container.querySelector(
@@ -700,6 +849,80 @@ describe('CompactFilter', () => {
     expect(allPanel.textContent).toContain('名称: a');
     expect(allPanel.textContent).toContain('编码: b');
     expect(allPanel.textContent).toContain('城市: c');
+  });
+
+  it('🪕 overflowing tags scroll to tail and overlay scrollbar thumb drags scrollLeft', async () => {
+    const { container } = render(
+      <CompactFilter initialValues={{ name: 'a', code: 'b', city: 'c' }}>
+        <CompactFilter.input name="name" label="名称" />
+        <CompactFilter.input name="code" label="编码" />
+        <CompactFilter.input name="city" label="城市" />
+      </CompactFilter>,
+    );
+    await screen.findByTestId('compact-filter-tag-city');
+    // 未溢出时不渲染 overlay 滚动条
+    expect(screen.queryByTestId('compact-filter-scrollbar')).toBeFalsy();
+    const tagsEl = container.querySelector(
+      '.ant-pro-form-compact-filter-tags',
+    ) as HTMLElement;
+    let scrollLeft = 0;
+    Object.defineProperty(tagsEl, 'scrollWidth', {
+      value: 900,
+      configurable: true,
+    });
+    Object.defineProperty(tagsEl, 'clientWidth', {
+      value: 300,
+      configurable: true,
+    });
+    Object.defineProperty(tagsEl, 'scrollLeft', {
+      get: () => scrollLeft,
+      set: (value: number) => {
+        scrollLeft = value;
+      },
+      configurable: true,
+    });
+    fireEvent(window, new Event('resize'));
+    await waitFor(() => {
+      expect(scrollLeft).toBe(900);
+    });
+    const scrollbar = await screen.findByTestId('compact-filter-scrollbar');
+    const thumb = screen.getByTestId('compact-filter-scrollbar-thumb');
+    const cssText = Array.from(document.querySelectorAll('style'))
+      .map((style) => style.textContent ?? '')
+      .join('\n');
+    expect(cssText).toContain('-box-wrap:hover');
+    expect(cssText).toContain('-scrollbar:hover');
+    expect(cssText).toContain('-scrollbar-thumb:hover');
+    expect(cssText).toContain('-scrollbar-dragging');
+    expect(cssText).toContain('-scrollbar-dragging-body');
+    expect(cssText).toContain('cursor:grabbing!important');
+    // thumb 宽度 = clientWidth^2 / scrollWidth = 100，贴尾时 left = 200
+    await waitFor(() => {
+      expect((thumb as HTMLElement).style.width).toBe('100px');
+      expect((thumb as HTMLElement).style.left).toBe('200px');
+    });
+    // 拖拉 thumb 向左 100px：travel=200、maxScroll=600，scrollLeft 减少 300
+    scrollbar.getBoundingClientRect = () =>
+      ({ left: 0, width: 300 }) as DOMRect;
+    fireEvent.pointerDown(thumb, { clientX: 250 });
+    expect(
+      document.body.classList.contains(
+        'ant-pro-form-compact-filter-scrollbar-dragging-body',
+      ),
+    ).toBe(true);
+    fireEvent.pointerMove(window, { clientX: 150 });
+    expect(
+      document.body.classList.contains(
+        'ant-pro-form-compact-filter-scrollbar-dragging-body',
+      ),
+    ).toBe(true);
+    fireEvent.pointerUp(window);
+    expect(
+      document.body.classList.contains(
+        'ant-pro-form-compact-filter-scrollbar-dragging-body',
+      ),
+    ).toBe(false);
+    expect(scrollLeft).toBe(600);
   });
   it('🪕 clicking a tag while add panel is open switches to its value panel', async () => {
     render(
@@ -868,114 +1091,6 @@ describe('CompactFilter', () => {
     expect(hint.textContent).toContain('没有更多筛选条件了');
   });
 
-  it('🪕 overflowing tags scroll to tail so last tag is fully visible', async () => {
-    const { container } = render(
-      <CompactFilter initialValues={{ name: 'a', code: 'b', city: 'c' }}>
-        <CompactFilter.input name="name" label="名称" />
-        <CompactFilter.input name="code" label="编码" />
-        <CompactFilter.input name="city" label="城市" />
-      </CompactFilter>,
-    );
-    await screen.findByTestId('compact-filter-tag-city');
-    // jsdom 无布局：模拟标签区溢出，resize 后应滚到最大距离（尾部）
-    const tagsEl = container.querySelector(
-      '.ant-pro-form-compact-filter-tags',
-    ) as HTMLElement;
-    let scrollLeft = 0;
-    Object.defineProperty(tagsEl, 'scrollWidth', {
-      value: 900,
-      configurable: true,
-    });
-    Object.defineProperty(tagsEl, 'clientWidth', {
-      value: 300,
-      configurable: true,
-    });
-    Object.defineProperty(tagsEl, 'scrollLeft', {
-      get: () => scrollLeft,
-      set: (value: number) => {
-        scrollLeft = value;
-      },
-      configurable: true,
-    });
-    fireEvent(window, new Event('resize'));
-    await waitFor(() => {
-      expect(scrollLeft).toBe(900);
-    });
-  });
-  it('🪕 overflow shows overlay scrollbar thumb that drags scrollLeft', async () => {
-    const { container } = render(
-      <CompactFilter initialValues={{ name: 'a', code: 'b', city: 'c' }}>
-        <CompactFilter.input name="name" label="名称" />
-        <CompactFilter.input name="code" label="编码" />
-        <CompactFilter.input name="city" label="城市" />
-      </CompactFilter>,
-    );
-    await screen.findByTestId('compact-filter-tag-city');
-    // 未溢出时不渲染 overlay 滚动条
-    expect(screen.queryByTestId('compact-filter-scrollbar')).toBeFalsy();
-    const tagsEl = container.querySelector(
-      '.ant-pro-form-compact-filter-tags',
-    ) as HTMLElement;
-    let scrollLeft = 0;
-    Object.defineProperty(tagsEl, 'scrollWidth', {
-      value: 900,
-      configurable: true,
-    });
-    Object.defineProperty(tagsEl, 'clientWidth', {
-      value: 300,
-      configurable: true,
-    });
-    Object.defineProperty(tagsEl, 'scrollLeft', {
-      get: () => scrollLeft,
-      set: (value: number) => {
-        scrollLeft = value;
-      },
-      configurable: true,
-    });
-    fireEvent(window, new Event('resize'));
-    const scrollbar = await screen.findByTestId('compact-filter-scrollbar');
-    const thumb = screen.getByTestId('compact-filter-scrollbar-thumb');
-    // 两阶段可见性与颜色区分：hover 框体显示浅色 thumb，
-    // 鼠标移到滚动条本身（抓手）时自身保持可见且 thumb 加深。
-    const cssText = Array.from(document.querySelectorAll('style'))
-      .map((style) => style.textContent ?? '')
-      .join('\n');
-    expect(cssText).toContain('-box-wrap:hover');
-    expect(cssText).toContain('-scrollbar:hover');
-    expect(cssText).toContain('-scrollbar-thumb:hover');
-    expect(cssText).toContain('-scrollbar-dragging');
-    expect(cssText).toContain('-scrollbar-dragging-body');
-    expect(cssText).toContain('cursor:grabbing!important');
-    // thumb 宽度 = clientWidth^2 / scrollWidth = 100，贴尾时 left = 200
-    await waitFor(() => {
-      expect((thumb as HTMLElement).style.width).toBe('100px');
-      expect((thumb as HTMLElement).style.left).toBe('200px');
-    });
-    // 拖拉 thumb 向左 100px：travel=200、maxScroll=600，scrollLeft 减少 300
-    scrollbar.getBoundingClientRect = () =>
-      ({ left: 0, width: 300 }) as DOMRect;
-    fireEvent.pointerDown(thumb, { clientX: 250 });
-    // drag 开始后 grabbing 光标提升到 body，指针移出滚动条也保持，松开才移除
-    expect(
-      document.body.classList.contains(
-        'ant-pro-form-compact-filter-scrollbar-dragging-body',
-      ),
-    ).toBe(true);
-    fireEvent.pointerMove(window, { clientX: 150 });
-    expect(
-      document.body.classList.contains(
-        'ant-pro-form-compact-filter-scrollbar-dragging-body',
-      ),
-    ).toBe(true);
-    fireEvent.pointerUp(window);
-    expect(
-      document.body.classList.contains(
-        'ant-pro-form-compact-filter-scrollbar-dragging-body',
-      ),
-    ).toBe(false);
-    expect(scrollLeft).toBe(600);
-  });
-
   it('🪕 onValuesChange fires for tag add/edit/remove with transformed values', async () => {
     const onValuesChange = vi.fn();
     render(
@@ -1021,13 +1136,11 @@ describe('CompactFilter', () => {
         expect.objectContaining({ channel: ['online'], statusCode: 'open' }),
       ),
     );
-    // 文本原地编辑
+    // 文本字段尾部前缀输入
     onValuesChange.mockClear();
     fireEvent.click(screen.getByTestId('compact-filter-add'));
     fireEvent.click(await screen.findByTestId('compact-filter-add-name'));
-    const input = document.querySelector(
-      '.ant-pro-form-compact-filter-tag-input',
-    )!;
+    const input = await screen.findByPlaceholderText('请输入名称');
     fireEvent.change(input, { target: { value: 'hello' } });
     fireEvent.keyDown(input, { key: 'Enter' });
     await waitFor(() =>
@@ -1223,134 +1336,6 @@ describe('CompactFilter', () => {
     });
   });
 
-  it.each([
-    { kind: 'select', multiple: false },
-    { kind: 'select', multiple: true },
-    { kind: 'searchSelect', multiple: true },
-  ] as const)(
-    '🪕 $kind preserves labeled values with static options (multiple=$multiple)',
-    async ({ kind, multiple }) => {
-      const onFinish = vi.fn();
-      const Field = CompactFilter[kind];
-      const city = { label: '杭州', value: 'hz' };
-      render(
-        <CompactFilter onFinish={onFinish}>
-          <Field
-            name="city"
-            label="城市"
-            options={[city]}
-            fieldProps={
-              kind === 'select'
-                ? {
-                    labelInValue: true,
-                    mode: multiple ? 'multiple' : undefined,
-                  }
-                : undefined
-            }
-          />
-        </CompactFilter>,
-      );
-
-      fireEvent.click(await screen.findByTestId('compact-filter-add'));
-      fireEvent.click(await screen.findByTestId('compact-filter-add-city'));
-      const panel = await screen.findByTestId('compact-filter-panel');
-      const select = panel.querySelector('.ant-select');
-      if (select) fireEvent.mouseDown(select);
-      fireEvent.click(await screen.findByText('杭州'));
-      const confirm = screen.queryByTestId('compact-filter-confirm');
-      if (confirm) fireEvent.click(confirm);
-      await expectPanelClosed('compact-filter-panel');
-      expect(
-        screen.getByTestId('compact-filter-tag-city').textContent,
-      ).toContain('杭州');
-
-      fireEvent.click(document.querySelector('.ant-input-search-btn')!);
-      await waitFor(() => expect(onFinish).toHaveBeenCalled());
-      const labeled = expect.objectContaining(city);
-      expect(onFinish.mock.calls[0][0].city).toEqual(
-        multiple ? [labeled] : labeled,
-      );
-    },
-  );
-
-  it.each(['select', 'searchSelect', 'direct', 'directSearch'] as const)(
-    '🪕 clearing an existing labeled multiple %s removes the chip on confirm',
-    async (kind) => {
-      const Field = {
-        select: CompactFilter.select,
-        searchSelect: CompactFilter.searchSelect,
-        direct: ProFormSelect,
-        directSearch: ProFormSelect.SearchSelect,
-      }[kind];
-      const city = { label: '杭州', value: 'hz' };
-      render(
-        <CompactFilter initialValues={{ city: [city] }}>
-          <Field
-            name="city"
-            label="城市"
-            options={[city]}
-            fieldProps={{
-              allowClear: true,
-              ...((kind === 'select' || kind === 'direct') && {
-                mode: 'multiple',
-                labelInValue: true,
-              }),
-            }}
-          />
-        </CompactFilter>,
-      );
-
-      fireEvent.click(await screen.findByTestId('compact-filter-tag-city'));
-      const panel = await screen.findByTestId('compact-filter-panel');
-      expect(await screen.findByTestId('compact-filter-clear')).toBeTruthy();
-      fireEvent.click(panel.querySelector('.ant-select-clear')!);
-      await waitFor(() => {
-        expect(screen.queryByTestId('compact-filter-clear')).toBeFalsy();
-      });
-      fireEvent.click(screen.getByTestId('compact-filter-confirm'));
-      await expectPanelClosed('compact-filter-panel');
-      expect(screen.queryByTestId('compact-filter-tag-city')).toBeFalsy();
-    },
-  );
-
-  it.each([
-    [false, 'onClickCapture'],
-    [true, 'onClickCapture'],
-    [false, 'onClick'],
-    [true, 'onClick'],
-  ] as const)(
-    '🪕 reopening a labeled select keeps the latest value (preserve=%s, %s)',
-    async (preserve, phase) => {
-      const formRef = React.createRef<ProFormInstance>();
-      const city = { label: '杭州', value: 'hz' };
-      const updated = { label: '上海', value: 'sh' };
-      const updateCity = vi.fn().mockImplementationOnce(() => {
-        formRef.current?.setFieldsValue({ city: [updated] });
-      });
-      render(
-        <div {...{ [phase]: updateCity }}>
-          <CompactFilter formRef={formRef} preserve={preserve}>
-            <CompactFilter.select
-              name="city"
-              label="城市"
-              options={[city, updated]}
-              fieldProps={{ mode: 'multiple', labelInValue: true }}
-            />
-          </CompactFilter>
-        </div>,
-      );
-
-      await waitFor(() => expect(formRef.current).toBeTruthy());
-      act(() => formRef.current?.setFieldsValue({ city: [city] }));
-      fireEvent.click(await screen.findByTestId('compact-filter-tag-city'));
-      const panel = await screen.findByTestId('compact-filter-panel');
-      expect(panel.textContent).toContain('上海');
-      fireEvent.click(screen.getByTestId('compact-filter-confirm'));
-      await expectPanelClosed('compact-filter-panel');
-      expect(formRef.current?.getFieldValue('city')).toEqual([updated]);
-    },
-  );
-
   it('🪕 grouped options fall back to generic editor panel', async () => {
     render(
       <CompactFilter>
@@ -1467,9 +1452,8 @@ describe('CompactFilter', () => {
         .disabled,
     ).toBe(true);
     fireEvent.click(tag);
-    expect(
-      document.querySelector('.ant-pro-form-compact-filter-tag-input'),
-    ).toBeFalsy();
+    expect(screen.queryByTestId('compact-filter-panel')).toBeFalsy();
+    expect(screen.queryByTestId('compact-filter-text-edit-input')).toBeFalsy();
     const tail = screen.getByPlaceholderText(
       '点击此处添加筛选条件',
     ) as HTMLInputElement;
@@ -1636,9 +1620,7 @@ describe('CompactFilter', () => {
     await screen.findByTestId('compact-filter-tag-name');
     fireEvent.click(screen.getByTestId('compact-filter-add'));
     fireEvent.click(await screen.findByTestId('compact-filter-add-code'));
-    const input = document.querySelector(
-      '.ant-pro-form-compact-filter-tag-input',
-    )!;
+    const input = await screen.findByPlaceholderText('请输入编码');
     fireEvent.change(input, { target: { value: 'x' } });
     fireEvent.keyDown(input, { key: 'Enter' });
     await screen.findByTestId('compact-filter-tag-code');
@@ -1968,15 +1950,32 @@ describe('CompactFilter', () => {
       </CompactFilter>,
     );
     await screen.findByTestId('compact-filter-tag-name');
+    expect(screen.getByTestId('compact-filter-tag-code')).toBeTruthy();
+    expect(screen.getByTestId('compact-filter-tag-city')).toBeTruthy();
     expect(
       container.querySelector('.ant-pro-form-compact-filter-search-wrap-mode'),
     ).toBeTruthy();
     expect(
       container.querySelector('.ant-pro-form-compact-filter-tags-wrap-mode'),
     ).toBeTruthy();
-    // wrap 模式无查看全部/滚动条
+    // wrap 模式无查看全部与滚动条；有条件时给行末固定清除按钮预留内边距
     expect(screen.queryByTestId('compact-filter-view-all')).toBeFalsy();
     expect(screen.queryByTestId('compact-filter-scrollbar')).toBeFalsy();
+    expect(
+      container.querySelector(
+        '.ant-pro-form-compact-filter-search-wrap-has-suffix',
+      ),
+    ).toBeTruthy();
+
+    // 清空后移除预留内边距类名
+    fireEvent.click(screen.getByTestId('compact-filter-clear'));
+    await waitFor(() => {
+      expect(
+        container.querySelector(
+          '.ant-pro-form-compact-filter-search-wrap-has-suffix',
+        ),
+      ).toBeFalsy();
+    });
   });
 
   it('🪕 view-all panel tags are operable with unique testids and Esc closes', async () => {
@@ -2039,9 +2038,7 @@ describe('CompactFilter', () => {
     expect(tag.textContent).toContain('nested');
     fireEvent.click(screen.getByTestId('compact-filter-add'));
     fireEvent.click(await screen.findByTestId('compact-filter-add-plain'));
-    const input = document.querySelector(
-      '.ant-pro-form-compact-filter-tag-input',
-    )!;
+    const input = await screen.findByPlaceholderText('请输入普通');
     fireEvent.change(input, { target: { value: 'p' } });
     fireEvent.keyDown(input, { key: 'Enter' });
     fireEvent.click(document.querySelector('.ant-input-search-btn')!);
@@ -2101,15 +2098,9 @@ describe('CompactFilter', () => {
     await screen.findByTestId('compact-filter-add-panel');
     expect(tail.getAttribute('aria-expanded')).toBe('true');
     fireEvent.keyDown(document, { key: 'Escape' });
-    // 键盘 Enter 编辑文本标签
+    // 键盘 Enter 打开文本标签编辑弹层
     fireEvent.keyDown(tag, { key: 'Enter' });
-    const input = await waitFor(() => {
-      const el = container.querySelector(
-        '.ant-pro-form-compact-filter-tag-input',
-      );
-      expect(el).toBeTruthy();
-      return el!;
-    });
+    const input = await screen.findByTestId('compact-filter-text-edit-input');
     expect(input.getAttribute('aria-label')).toBe('名称');
     fireEvent.keyDown(input, { key: 'Escape' });
     // 隐藏挂载区 inert + aria-hidden
@@ -2427,7 +2418,7 @@ describe('CompactFilter', () => {
     expect(screen.getByTestId('compact-filter-confirm')).toBeTruthy();
   });
 
-  it('🪕 dateMonth schema field opens generic picker panel, not inline text', async () => {
+  it('🪕 dateMonth schema field opens generic picker panel, not pending text prefix', async () => {
     render(
       <BetaSchemaForm
         layoutType="CompactFilter"
@@ -2440,9 +2431,7 @@ describe('CompactFilter', () => {
     fireEvent.click(await screen.findByTestId('compact-filter-add-month'));
     const panel = await screen.findByTestId('compact-filter-panel');
     expect(panel.querySelector('.ant-picker')).toBeTruthy();
-    expect(
-      document.querySelector('.ant-pro-form-compact-filter-tag-input'),
-    ).toBeFalsy();
+    expect(screen.queryByTestId('compact-filter-pending-month')).toBeFalsy();
   });
 
   it('🪕 formItemProps.initialValue does not resurrect after clear, reset restores it', async () => {
@@ -2587,7 +2576,7 @@ describe('CompactFilter', () => {
     expect(onReset.mock.calls.at(-1)?.[0]?.status).toBeUndefined();
   });
 
-  it('🪕 IME composition Enter does not commit inline edit', async () => {
+  it('🪕 IME composition Enter does not commit pending text or edit popover', async () => {
     render(
       <CompactFilter>
         <CompactFilter.input name="name" label="名称" />
@@ -2595,28 +2584,45 @@ describe('CompactFilter', () => {
     );
     fireEvent.click(await screen.findByTestId('compact-filter-add'));
     fireEvent.click(await screen.findByTestId('compact-filter-add-name'));
-    const input = document.querySelector(
-      '.ant-pro-form-compact-filter-tag-input',
-    ) as HTMLInputElement;
+    const input = (await screen.findByPlaceholderText(
+      '请输入名称',
+    )) as HTMLInputElement;
     fireEvent.change(input, { target: { value: '中文' } });
     // 输入法确认候选的 Enter（isComposing / keyCode 229）不应提交标签
     fireEvent.keyDown(input, { key: 'Enter', isComposing: true });
-    expect(
-      document.querySelector('.ant-pro-form-compact-filter-tag-input'),
-    ).toBeTruthy();
+    fireEvent.keyUp(input, { key: 'Enter' });
+    expect(screen.getByTestId('compact-filter-pending-name')).toBeTruthy();
+    expect(screen.queryByTestId('compact-filter-tag-name')).toBeFalsy();
     fireEvent.keyDown(input, { key: 'Enter', keyCode: 229 });
-    expect(
-      document.querySelector('.ant-pro-form-compact-filter-tag-input'),
-    ).toBeTruthy();
+    fireEvent.keyUp(input, { key: 'Enter' });
+    expect(screen.getByTestId('compact-filter-pending-name')).toBeTruthy();
     // 普通 Enter 正常提交
     fireEvent.keyDown(input, { key: 'Enter' });
+    fireEvent.keyUp(input, { key: 'Enter' });
     await waitFor(() =>
-      expect(
-        document.querySelector('.ant-pro-form-compact-filter-tag-input'),
-      ).toBeFalsy(),
+      expect(screen.queryByTestId('compact-filter-pending-name')).toBeFalsy(),
     );
     expect(screen.getByTestId('compact-filter-tag-name').textContent).toContain(
       '中文',
+    );
+
+    // 文本编辑 Popover 同样拦截输入法确认候选的 Enter
+    fireEvent.click(screen.getByTestId('compact-filter-tag-name'));
+    const editInput = (await screen.findByTestId(
+      'compact-filter-text-edit-input',
+    )) as HTMLInputElement;
+    fireEvent.change(editInput, { target: { value: '中文改' } });
+    fireEvent.keyDown(editInput, { key: 'Enter', isComposing: true });
+    fireEvent.keyUp(editInput, { key: 'Enter' });
+    expect(screen.getByTestId('compact-filter-panel')).toBeTruthy();
+    fireEvent.keyDown(editInput, { key: 'Enter', keyCode: 229 });
+    fireEvent.keyUp(editInput, { key: 'Enter' });
+    expect(screen.getByTestId('compact-filter-panel')).toBeTruthy();
+    fireEvent.keyDown(editInput, { key: 'Enter' });
+    fireEvent.keyUp(editInput, { key: 'Enter' });
+    await expectPanelClosed('compact-filter-panel');
+    expect(screen.getByTestId('compact-filter-tag-name').textContent).toContain(
+      '中文改',
     );
   });
 
@@ -3157,15 +3163,18 @@ describe('CompactFilter', () => {
     expect(maxEmptyTag.textContent).not.toContain('≤');
   });
 
-  it('🪕 digitRange single-element array keeps start direction', async () => {
-    // 原生编辑器从空数组只填首端产生 [10] 而非 [10, undefined]，
-    // 标签应与后者一致显示 ≥ 10
+  it('🪕 digitRange single-element array and start-only input keep start direction', async () => {
+    // 既有单元素数组 [10]（如外部回填）与竖排面板只填首端 [10, undefined] 都应显示 ≥ 10
     const onFinish = vi.fn();
     render(
-      <CompactFilter onFinish={onFinish}>
+      <CompactFilter initialValues={{ initPrice: [10] }} onFinish={onFinish}>
+        <CompactFilter.digitRange name="initPrice" label="初始价" />
         <CompactFilter.digitRange name="price" label="价格" />
       </CompactFilter>,
     );
+    expect(
+      (await screen.findByTestId('compact-filter-tag-initPrice')).textContent,
+    ).toContain('≥ 10');
     fireEvent.click(screen.getByTestId('compact-filter-add'));
     fireEvent.click(await screen.findByTestId('compact-filter-add-price'));
     const panel = await screen.findByTestId('compact-filter-panel');
@@ -3181,7 +3190,10 @@ describe('CompactFilter', () => {
     fireEvent.click(document.querySelector('.ant-input-search-btn')!);
     await waitFor(() =>
       expect(onFinish).toHaveBeenCalledWith(
-        expect.objectContaining({ price: [10] }),
+        expect.objectContaining({
+          initPrice: [10],
+          price: [10, undefined],
+        }),
       ),
     );
   });
@@ -3228,5 +3240,2188 @@ describe('CompactFilter', () => {
     expect(
       (await screen.findByTestId('compact-filter-tag-endEmpty')).textContent,
     ).toContain('5 -');
+  });
+
+  it('🪕 builtin digitRange renders vertical min/max inputs with swap, single-sided and Enter confirm', async () => {
+    const onFinish = vi.fn();
+    render(
+      <CompactFilter onFinish={onFinish}>
+        <CompactFilter.digitRange name="amount" label="金额" />
+        <CompactFilter.digitRange name="minOnly" label="下限" />
+      </CompactFilter>,
+    );
+
+    // 竖排两行最小值 / 最大值输入框，颠倒输入确认时自动交换
+    fireEvent.click(await screen.findByTestId('compact-filter-add'));
+    fireEvent.click(await screen.findByTestId('compact-filter-add-amount'));
+    const rangeFields = await screen.findByTestId(
+      'compact-filter-range-fields',
+    );
+    expect(rangeFields.textContent).toContain('最小值');
+    expect(rangeFields.textContent).toContain('最大值');
+    const [minInput, maxInput] = Array.from(
+      rangeFields.querySelectorAll('input'),
+    );
+    fireEvent.change(minInput, { target: { value: '500' } });
+    fireEvent.change(maxInput, { target: { value: '100' } });
+    fireEvent.keyDown(maxInput, { key: 'Enter' });
+    await expectPanelClosed('compact-filter-panel');
+    expect(
+      screen.getByTestId('compact-filter-tag-amount').textContent,
+    ).toContain('100 - 500');
+
+    // 单边范围：只填最小值显示 ≥ 50
+    fireEvent.click(screen.getByTestId('compact-filter-add'));
+    fireEvent.click(await screen.findByTestId('compact-filter-add-minOnly'));
+    const rangeFields2 = await screen.findByTestId(
+      'compact-filter-range-fields',
+    );
+    const minOnlyInput = rangeFields2.querySelectorAll('input')[0];
+    fireEvent.change(minOnlyInput, { target: { value: '50' } });
+    fireEvent.click(screen.getByTestId('compact-filter-confirm'));
+    await expectPanelClosed('compact-filter-panel');
+    expect(
+      screen.getByTestId('compact-filter-tag-minOnly').textContent,
+    ).toContain('≥ 50');
+
+    fireEvent.click(document.querySelector('.ant-input-search-btn')!);
+    await waitFor(() =>
+      expect(onFinish).toHaveBeenCalledWith(
+        expect.objectContaining({
+          amount: [100, 500],
+          minOnly: [50, undefined],
+        }),
+      ),
+    );
+  });
+
+  it('🪕 builtin date/time ranges render two stacked single pickers instead of horizontal RangePicker', async () => {
+    render(
+      <CompactFilter
+        initialValues={{
+          createdAt: [dayjs('2026-12-01'), undefined],
+          updatedAt: [
+            dayjs('2026-12-01 09:00:00'),
+            dayjs('2026-12-02 18:30:00'),
+          ],
+          period: [
+            dayjs('09:00:00', 'HH:mm:ss'),
+            dayjs('18:00:00', 'HH:mm:ss'),
+          ],
+        }}
+      >
+        <CompactFilter.dateRange name="createdAt" label="创建时间" />
+        <CompactFilter.dateTimeRange name="updatedAt" label="更新时间" />
+        <CompactFilter.timeRange name="period" label="时段" />
+      </CompactFilter>,
+    );
+
+    // 单边日期标签保留 ≥ 方向，且面板使用两个独立竖排 DatePicker（非 .ant-picker-range）
+    const createdTag = await screen.findByTestId(
+      'compact-filter-tag-createdAt',
+    );
+    expect(createdTag.textContent).toContain('≥ 2026-12-01');
+    fireEvent.click(createdTag);
+    const dateFields = await screen.findByTestId('compact-filter-range-fields');
+    expect(dateFields.querySelectorAll('.ant-picker')).toHaveLength(2);
+    expect(dateFields.querySelector('.ant-picker-range')).toBeFalsy();
+    expect(dateFields.textContent).toContain('开始日期');
+    expect(dateFields.textContent).toContain('结束日期');
+    fireEvent.click(screen.getByTestId('compact-filter-cancel'));
+    await expectPanelClosed('compact-filter-panel');
+
+    // dateTimeRange 与 timeRange 同样使用竖排独立控件
+    fireEvent.click(screen.getByTestId('compact-filter-tag-updatedAt'));
+    const dtFields = await screen.findByTestId('compact-filter-range-fields');
+    expect(dtFields.querySelectorAll('.ant-picker')).toHaveLength(2);
+    expect(dtFields.querySelector('.ant-picker-range')).toBeFalsy();
+    fireEvent.click(screen.getByTestId('compact-filter-cancel'));
+    await expectPanelClosed('compact-filter-panel');
+
+    fireEvent.click(screen.getByTestId('compact-filter-tag-period'));
+    const timeFields = await screen.findByTestId('compact-filter-range-fields');
+    expect(timeFields.querySelectorAll('.ant-picker')).toHaveLength(2);
+    expect(timeFields.querySelector('.ant-picker-range')).toBeFalsy();
+    expect(timeFields.textContent).toContain('开始时间');
+    expect(timeFields.textContent).toContain('结束时间');
+  });
+
+  it('🪕 scroll overflow toggles directional edge fade classes with scrollLeft', async () => {
+    const { container } = render(
+      <CompactFilter
+        initialValues={{
+          a: '第一条很长的筛选条件',
+          b: '第二条很长的筛选条件',
+          c: '第三条很长的筛选条件',
+        }}
+      >
+        <CompactFilter.text name="a" label="字段A" />
+        <CompactFilter.text name="b" label="字段B" />
+        <CompactFilter.text name="c" label="字段C" />
+      </CompactFilter>,
+    );
+    const tagsEl = container.querySelector(
+      '.ant-pro-form-compact-filter-tags-scroll',
+    ) as HTMLElement;
+    expect(tagsEl).toBeTruthy();
+
+    let mockScrollWidth = 480;
+    const mockClientWidth = 200;
+    let mockScrollLeft = 0;
+    Object.defineProperty(tagsEl, 'scrollWidth', {
+      configurable: true,
+      get: () => mockScrollWidth,
+    });
+    Object.defineProperty(tagsEl, 'clientWidth', {
+      configurable: true,
+      get: () => mockClientWidth,
+    });
+    Object.defineProperty(tagsEl, 'scrollLeft', {
+      configurable: true,
+      get: () => mockScrollLeft,
+      set: (value: number) => {
+        mockScrollLeft = value;
+      },
+    });
+
+    // 起点：仅右侧溢出
+    fireEvent.scroll(tagsEl);
+    await waitFor(() => {
+      expect(
+        tagsEl.classList.contains(
+          'ant-pro-form-compact-filter-tags-scroll-fade-right',
+        ),
+      ).toBe(true);
+    });
+    expect(
+      tagsEl.classList.contains(
+        'ant-pro-form-compact-filter-tags-scroll-fade-left',
+      ),
+    ).toBe(false);
+    expect(
+      tagsEl.classList.contains(
+        'ant-pro-form-compact-filter-tags-scroll-fade-both',
+      ),
+    ).toBe(false);
+
+    // 滚到中间：左右双侧溢出
+    mockScrollLeft = 100;
+    fireEvent.scroll(tagsEl);
+    await waitFor(() => {
+      expect(
+        tagsEl.classList.contains(
+          'ant-pro-form-compact-filter-tags-scroll-fade-both',
+        ),
+      ).toBe(true);
+    });
+
+    // 滚到尾部：仅左侧溢出
+    mockScrollLeft = 280;
+    fireEvent.scroll(tagsEl);
+    await waitFor(() => {
+      expect(
+        tagsEl.classList.contains(
+          'ant-pro-form-compact-filter-tags-scroll-fade-left',
+        ),
+      ).toBe(true);
+    });
+
+    // 未溢出时无渐隐类
+    mockScrollWidth = 200;
+    mockScrollLeft = 0;
+    fireEvent.scroll(tagsEl);
+    await waitFor(() => {
+      expect(
+        tagsEl.classList.contains(
+          'ant-pro-form-compact-filter-tags-scroll-fade-left',
+        ),
+      ).toBe(false);
+      expect(
+        tagsEl.classList.contains(
+          'ant-pro-form-compact-filter-tags-scroll-fade-right',
+        ),
+      ).toBe(false);
+      expect(
+        tagsEl.classList.contains(
+          'ant-pro-form-compact-filter-tags-scroll-fade-both',
+        ),
+      ).toBe(false);
+    });
+  });
+
+  it.each([
+    { kind: 'select', multiple: false },
+    { kind: 'select', multiple: true },
+    { kind: 'searchSelect', multiple: true },
+  ] as const)(
+    '🪕 $kind preserves labeled values with static options (multiple=$multiple)',
+    async ({ kind, multiple }) => {
+      const onFinish = vi.fn();
+      const Field = CompactFilter[kind];
+      const city = { label: '杭州', value: 'hz' };
+      render(
+        <CompactFilter onFinish={onFinish}>
+          <Field
+            name="city"
+            label="城市"
+            options={[city]}
+            fieldProps={
+              kind === 'select'
+                ? {
+                    labelInValue: true,
+                    mode: multiple ? 'multiple' : undefined,
+                  }
+                : undefined
+            }
+          />
+        </CompactFilter>,
+      );
+
+      fireEvent.click(await screen.findByTestId('compact-filter-add'));
+      fireEvent.click(await screen.findByTestId('compact-filter-add-city'));
+      const panel = await screen.findByTestId('compact-filter-panel');
+      const select = panel.querySelector('.ant-select');
+      if (select) fireEvent.mouseDown(select);
+      fireEvent.click(await screen.findByText('杭州'));
+      const confirm = screen.queryByTestId('compact-filter-confirm');
+      if (confirm) fireEvent.click(confirm);
+      await expectPanelClosed('compact-filter-panel');
+      expect(
+        screen.getByTestId('compact-filter-tag-city').textContent,
+      ).toContain('杭州');
+
+      fireEvent.click(document.querySelector('.ant-input-search-btn')!);
+      await waitFor(() => expect(onFinish).toHaveBeenCalled());
+      const labeled = expect.objectContaining(city);
+      expect(onFinish.mock.calls[0][0].city).toEqual(
+        multiple ? [labeled] : labeled,
+      );
+    },
+  );
+
+  it.each(['select', 'searchSelect', 'direct', 'directSearch'] as const)(
+    '🪕 clearing an existing labeled multiple %s removes the chip on confirm',
+    async (kind) => {
+      const Field = {
+        select: CompactFilter.select,
+        searchSelect: CompactFilter.searchSelect,
+        direct: ProFormSelect,
+        directSearch: ProFormSelect.SearchSelect,
+      }[kind];
+      const city = { label: '杭州', value: 'hz' };
+      render(
+        <CompactFilter initialValues={{ city: [city] }}>
+          <Field
+            name="city"
+            label="城市"
+            options={[city]}
+            fieldProps={{
+              allowClear: true,
+              ...((kind === 'select' || kind === 'direct') && {
+                mode: 'multiple',
+                labelInValue: true,
+              }),
+            }}
+          />
+        </CompactFilter>,
+      );
+
+      fireEvent.click(await screen.findByTestId('compact-filter-tag-city'));
+      const panel = await screen.findByTestId('compact-filter-panel');
+      expect(await screen.findByTestId('compact-filter-clear')).toBeTruthy();
+      fireEvent.click(panel.querySelector('.ant-select-clear')!);
+      await waitFor(() => {
+        expect(screen.queryByTestId('compact-filter-clear')).toBeFalsy();
+      });
+      fireEvent.click(screen.getByTestId('compact-filter-confirm'));
+      await expectPanelClosed('compact-filter-panel');
+      expect(screen.queryByTestId('compact-filter-tag-city')).toBeFalsy();
+    },
+  );
+
+  it.each([
+    [false, 'onClickCapture'],
+    [true, 'onClickCapture'],
+    [false, 'onClick'],
+    [true, 'onClick'],
+  ] as const)(
+    '🪕 reopening a labeled select keeps the latest value (preserve=%s, %s)',
+    async (preserve, phase) => {
+      const formRef = React.createRef<ProFormInstance>();
+      const city = { label: '杭州', value: 'hz' };
+      const updated = { label: '上海', value: 'sh' };
+      const updateCity = vi.fn().mockImplementationOnce(() => {
+        formRef.current?.setFieldsValue({ city: [updated] });
+      });
+      render(
+        <div {...{ [phase]: updateCity }}>
+          <CompactFilter formRef={formRef} preserve={preserve}>
+            <CompactFilter.select
+              name="city"
+              label="城市"
+              options={[city, updated]}
+              fieldProps={{ mode: 'multiple', labelInValue: true }}
+            />
+          </CompactFilter>
+        </div>,
+      );
+
+      await waitFor(() => expect(formRef.current).toBeTruthy());
+      act(() => formRef.current?.setFieldsValue({ city: [city] }));
+      fireEvent.click(await screen.findByTestId('compact-filter-tag-city'));
+      const panel = await screen.findByTestId('compact-filter-panel');
+      expect(panel.textContent).toContain('上海');
+      fireEvent.click(screen.getByTestId('compact-filter-confirm'));
+      await expectPanelClosed('compact-filter-panel');
+      expect(formRef.current?.getFieldValue('city')).toEqual([updated]);
+    },
+  );
+
+  it('🪕 timeRange compares time-of-day across calendar dates and honors format precision', async () => {
+    const onFinish = vi.fn();
+    render(
+      <CompactFilter
+        onFinish={onFinish}
+        initialValues={{
+          crossDayOrdered: [
+            dayjs('2026-12-02 09:00:00'),
+            dayjs('2026-12-01 18:00:00'),
+          ],
+          crossDayReversed: [
+            dayjs('2026-12-01 18:00:00'),
+            dayjs('2026-12-02 09:00:00'),
+          ],
+          hhmmSameMinute: [
+            dayjs('2026-12-01 09:30:45'),
+            dayjs('2026-12-01 09:30:10'),
+          ],
+        }}
+      >
+        <CompactFilter.timeRange name="crossDayOrdered" label="跨日正序" />
+        <CompactFilter.timeRange name="crossDayReversed" label="跨日逆序" />
+        <CompactFilter.timeRange
+          name="hhmmSameMinute"
+          label="分精度"
+          fieldProps={{ format: 'HH:mm' }}
+        />
+      </CompactFilter>,
+    );
+
+    // 09:00:00 -> 18:00:00 即使底层日期跨日也不得颠倒
+    fireEvent.click(
+      await screen.findByTestId('compact-filter-tag-crossDayOrdered'),
+    );
+    await screen.findByTestId('compact-filter-range-fields');
+    fireEvent.click(screen.getByTestId('compact-filter-confirm'));
+    await expectPanelClosed('compact-filter-panel');
+    expect(
+      screen.getByTestId('compact-filter-tag-crossDayOrdered').textContent,
+    ).toContain('09:00:00 - 18:00:00');
+
+    // 18:00:00 -> 09:00:00 即使结束日期更晚也按时刻自动交换
+    fireEvent.click(screen.getByTestId('compact-filter-tag-crossDayReversed'));
+    await screen.findByTestId('compact-filter-range-fields');
+    fireEvent.click(screen.getByTestId('compact-filter-confirm'));
+    await expectPanelClosed('compact-filter-panel');
+    expect(
+      screen.getByTestId('compact-filter-tag-crossDayReversed').textContent,
+    ).toContain('09:00:00 - 18:00:00');
+
+    // HH:mm 同分钟忽略隐藏秒数不交换
+    fireEvent.click(screen.getByTestId('compact-filter-tag-hhmmSameMinute'));
+    await screen.findByTestId('compact-filter-range-fields');
+    fireEvent.click(screen.getByTestId('compact-filter-confirm'));
+    await expectPanelClosed('compact-filter-panel');
+    fireEvent.click(document.querySelector('.ant-input-search-btn')!);
+    await waitFor(() => expect(onFinish).toHaveBeenCalled());
+    expect(onFinish.mock.calls.at(-1)?.[0]).toEqual(
+      expect.objectContaining({
+        crossDayOrdered: ['09:00:00', '18:00:00'],
+        crossDayReversed: ['09:00:00', '18:00:00'],
+        hhmmSameMinute: ['09:30', '09:30'],
+      }),
+    );
+  });
+
+  it('🪕 date ranges compare by unit rather than milliseconds while dateTimeRange compares time', async () => {
+    const formRef = React.createRef<ProFormInstance>();
+    const sameDayStart = dayjs('2026-12-05 18:00:00');
+    const sameDayEnd = dayjs('2026-12-05 09:00:00');
+    const sameMonthStart = dayjs('2026-12-20');
+    const sameMonthEnd = dayjs('2026-12-02');
+    render(
+      <CompactFilter
+        formRef={formRef}
+        initialValues={{
+          dayRange: [sameDayStart, sameDayEnd],
+          monthRange: [sameMonthStart, sameMonthEnd],
+          dateTime: [sameDayStart, sameDayEnd],
+          dateWithShowTime: [sameDayStart, sameDayEnd],
+        }}
+      >
+        <CompactFilter.dateRange name="dayRange" label="日期" />
+        <CompactFilter.monthRange name="monthRange" label="月份" />
+        <CompactFilter.dateTimeRange name="dateTime" label="日期时间" />
+        <CompactFilter.dateRange
+          name="dateWithShowTime"
+          label="带时间日期"
+          fieldProps={{ showTime: true, format: 'YYYY-MM-DD HH:mm:ss' }}
+        />
+      </CompactFilter>,
+    );
+
+    // dateRange 同天不同时间戳不交换
+    fireEvent.click(await screen.findByTestId('compact-filter-tag-dayRange'));
+    await screen.findByTestId('compact-filter-range-fields');
+    fireEvent.click(screen.getByTestId('compact-filter-confirm'));
+    await expectPanelClosed('compact-filter-panel');
+    const dayVal = formRef.current?.getFieldValue('dayRange') as [
+      dayjs.Dayjs,
+      dayjs.Dayjs,
+    ];
+    expect(dayVal[0].hour()).toBe(18);
+    expect(dayVal[1].hour()).toBe(9);
+
+    // monthRange 同月不同日不交换
+    fireEvent.click(screen.getByTestId('compact-filter-tag-monthRange'));
+    await screen.findByTestId('compact-filter-range-fields');
+    fireEvent.click(screen.getByTestId('compact-filter-confirm'));
+    await expectPanelClosed('compact-filter-panel');
+    const monthVal = formRef.current?.getFieldValue('monthRange') as [
+      dayjs.Dayjs,
+      dayjs.Dayjs,
+    ];
+    expect(monthVal[0].date()).toBe(20);
+    expect(monthVal[1].date()).toBe(2);
+
+    // dateTimeRange 同天时间颠倒自动交换
+    fireEvent.click(screen.getByTestId('compact-filter-tag-dateTime'));
+    await screen.findByTestId('compact-filter-range-fields');
+    fireEvent.click(screen.getByTestId('compact-filter-confirm'));
+    await expectPanelClosed('compact-filter-panel');
+    expect(
+      screen.getByTestId('compact-filter-tag-dateTime').textContent,
+    ).toContain('2026-12-05 09:00:00 - 2026-12-05 18:00:00');
+
+    // dateRange 显式开启 showTime 时同样按时间交换
+    fireEvent.click(screen.getByTestId('compact-filter-tag-dateWithShowTime'));
+    await screen.findByTestId('compact-filter-range-fields');
+    fireEvent.click(screen.getByTestId('compact-filter-confirm'));
+    await expectPanelClosed('compact-filter-panel');
+    expect(
+      screen.getByTestId('compact-filter-tag-dateWithShowTime').textContent,
+    ).toContain('2026-12-05 09:00:00 - 2026-12-05 18:00:00');
+  });
+
+  it('🪕 builtin range supports disabled tuple [boolean, boolean] without locking the editable side or swapping', async () => {
+    const onFinish = vi.fn();
+    render(
+      <CompactFilter
+        onFinish={onFinish}
+        initialValues={{
+          partialLock: [100, 200],
+          fullLock: [10, 20],
+        }}
+      >
+        <CompactFilter.digitRange
+          name="partialLock"
+          label="部分锁定"
+          fieldProps={{ disabled: [true, false] as unknown as boolean }}
+        />
+        <CompactFilter.digitRange
+          name="fullLock"
+          label="全锁定"
+          fieldProps={{ disabled: [true, true] as unknown as boolean }}
+        />
+      </CompactFilter>,
+    );
+
+    // [true, true] 整项禁用，不可打开编辑
+    const fullTag = await screen.findByTestId('compact-filter-tag-fullLock');
+    expect(fullTag.className).toContain('compact-filter-tag-disabled');
+    fireEvent.click(fullTag);
+    expect(screen.queryByTestId('compact-filter-panel')).toBeFalsy();
+
+    // [true, false] 允许打开编辑，仅首端禁用、尾端可编辑，且确认时不交换覆盖锁定首端
+    const partialTag = screen.getByTestId('compact-filter-tag-partialLock');
+    expect(partialTag.className).not.toContain('compact-filter-tag-disabled');
+    fireEvent.click(partialTag);
+    const rangeFields = await screen.findByTestId(
+      'compact-filter-range-fields',
+    );
+    const [startInput, endInput] = Array.from(
+      rangeFields.querySelectorAll('input'),
+    ) as HTMLInputElement[];
+    expect(startInput.disabled).toBe(true);
+    expect(endInput.disabled).toBe(false);
+    fireEvent.change(endInput, { target: { value: '50' } });
+    fireEvent.click(screen.getByTestId('compact-filter-confirm'));
+    await expectPanelClosed('compact-filter-panel');
+    expect(
+      screen.getByTestId('compact-filter-tag-partialLock').textContent,
+    ).toContain('100 - 50');
+    fireEvent.click(document.querySelector('.ant-input-search-btn')!);
+    await waitFor(() =>
+      expect(onFinish).toHaveBeenCalledWith(
+        expect.objectContaining({ partialLock: [100, 50] }),
+      ),
+    );
+  });
+
+  it('🪕 builtin ranges adapt RangePicker props, omit digitRange separator props, and call fieldProps.onChange', async () => {
+    const consoleErrorSpy = vi
+      .spyOn(console, 'error')
+      .mockImplementation(() => {});
+    const digitOnChange = vi.fn();
+    const dateOnChange = vi.fn();
+    const disabledTime = vi.fn(() => ({}));
+    const disabledDate = vi.fn(() => false);
+    const startVal = dayjs('2026-12-01 08:00:00');
+    const endVal = dayjs('2026-12-05 18:00:00');
+
+    try {
+      render(
+        <CompactFilter
+          initialValues={{
+            amount: [10, 20],
+            period: [startVal, endVal],
+          }}
+        >
+          <CompactFilter.digitRange
+            name="amount"
+            label="金额"
+            fieldProps={
+              {
+                separator: '至',
+                separatorWidth: 40,
+                onChange: digitOnChange,
+              } as Record<string, unknown>
+            }
+          />
+          <CompactFilter.dateTimeRange
+            name="period"
+            label="周期"
+            fieldProps={{
+              showTime: {
+                defaultValue: [
+                  dayjs('00:00:00', 'HH:mm:ss'),
+                  dayjs('23:59:59', 'HH:mm:ss'),
+                ],
+                defaultOpenValue: [
+                  dayjs('00:00:00', 'HH:mm:ss'),
+                  dayjs('23:59:59', 'HH:mm:ss'),
+                ],
+              },
+              defaultPickerValue: [dayjs('2026-11-01'), dayjs('2026-12-01')],
+              disabledDate,
+              disabledTime,
+              onChange: dateOnChange,
+            }}
+          />
+        </CompactFilter>,
+      );
+
+      // digitRange 透传时剔除 separator / separatorWidth，确认与清空均通知 fieldProps.onChange
+      fireEvent.click(await screen.findByTestId('compact-filter-tag-amount'));
+      const digitFields = await screen.findByTestId(
+        'compact-filter-range-fields',
+      );
+      const [minInput, maxInput] = Array.from(
+        digitFields.querySelectorAll('input'),
+      );
+      fireEvent.change(maxInput, { target: { value: '50' } });
+      fireEvent.click(screen.getByTestId('compact-filter-confirm'));
+      await expectPanelClosed('compact-filter-panel');
+      expect(digitOnChange).toHaveBeenCalledWith([10, 50]);
+
+      // 清空两端确认同样通知 onChange(undefined)
+      fireEvent.click(screen.getByTestId('compact-filter-tag-amount'));
+      const digitFields2 = await screen.findByTestId(
+        'compact-filter-range-fields',
+      );
+      const [min2, max2] = Array.from(digitFields2.querySelectorAll('input'));
+      fireEvent.change(min2, { target: { value: '' } });
+      fireEvent.change(max2, { target: { value: '' } });
+      fireEvent.click(screen.getByTestId('compact-filter-confirm'));
+      await expectPanelClosed('compact-filter-panel');
+      expect(digitOnChange).toHaveBeenLastCalledWith(undefined);
+
+      // dateTimeRange 适配 tuple showTime / defaultPickerValue / disabledTime / disabledDate
+      fireEvent.click(screen.getByTestId('compact-filter-tag-period'));
+      const dateFields = await screen.findByTestId(
+        'compact-filter-range-fields',
+      );
+      const [startPickerInput, endPickerInput] = Array.from(
+        dateFields.querySelectorAll('.ant-picker-input input'),
+      ) as HTMLElement[];
+      fireEvent.mouseDown(startPickerInput);
+      fireEvent.click(startPickerInput);
+      await waitFor(() => expect(disabledTime).toHaveBeenCalled());
+      expect(disabledTime).toHaveBeenCalledWith(
+        expect.anything(),
+        'start',
+        expect.objectContaining({ from: endVal }),
+      );
+      expect(disabledDate).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({ from: endVal }),
+      );
+      disabledTime.mockClear();
+      fireEvent.mouseDown(endPickerInput);
+      fireEvent.click(endPickerInput);
+      await waitFor(() =>
+        expect(disabledTime).toHaveBeenCalledWith(
+          expect.anything(),
+          'end',
+          expect.objectContaining({ from: startVal }),
+        ),
+      );
+      fireEvent.click(screen.getByTestId('compact-filter-confirm'));
+      await expectPanelClosed('compact-filter-panel');
+      expect(dateOnChange).toHaveBeenCalledWith(
+        [startVal, endVal],
+        ['2026-12-01 08:00:00', '2026-12-05 18:00:00'],
+      );
+
+      const unknownPropWarnings = consoleErrorSpy.mock.calls.filter((args) =>
+        args.some((arg) => String(arg).includes('separatorWidth')),
+      );
+      expect(unknownPropWarnings).toEqual([]);
+    } finally {
+      consoleErrorSpy.mockRestore();
+    }
+  });
+
+  it('🪕 textArea helper and textarea schema edit in generic textarea panel', async () => {
+    const onFinish = vi.fn();
+    render(
+      <CompactFilter onFinish={onFinish}>
+        <CompactFilter.textArea name="remark" label="备注" />
+      </CompactFilter>,
+    );
+    fireEvent.click(await screen.findByTestId('compact-filter-add'));
+    fireEvent.click(await screen.findByTestId('compact-filter-add-remark'));
+    expect(screen.queryByTestId('compact-filter-pending-remark')).toBeFalsy();
+    const panel = await screen.findByTestId('compact-filter-panel');
+    const textarea = panel.querySelector('textarea') as HTMLTextAreaElement;
+    expect(textarea).toBeTruthy();
+    fireEvent.change(textarea, { target: { value: '第一行\n第二行' } });
+    fireEvent.click(screen.getByTestId('compact-filter-confirm'));
+    await expectPanelClosed('compact-filter-panel');
+    fireEvent.click(document.querySelector('.ant-input-search-btn')!);
+    await waitFor(() =>
+      expect(onFinish).toHaveBeenCalledWith(
+        expect.objectContaining({ remark: '第一行\n第二行' }),
+      ),
+    );
+  });
+
+  it('🪕 BetaSchemaForm valueType=textarea opens generic textarea panel', async () => {
+    render(
+      <BetaSchemaForm
+        layoutType="CompactFilter"
+        columns={[{ title: '说明', dataIndex: 'desc', valueType: 'textarea' }]}
+      />,
+    );
+    fireEvent.click(await screen.findByTestId('compact-filter-add'));
+    fireEvent.click(await screen.findByTestId('compact-filter-add-desc'));
+    expect(screen.queryByTestId('compact-filter-pending-desc')).toBeFalsy();
+    const panel = await screen.findByTestId('compact-filter-panel');
+    expect(panel.querySelector('textarea')).toBeTruthy();
+  });
+
+  it('🪕 password edit preserves leading/trailing whitespace and tail keyword skips password fields', async () => {
+    const onFinish = vi.fn();
+    render(
+      <CompactFilter onFinish={onFinish} initialValues={{ pwd: 'init' }}>
+        <CompactFilter.password name="pwd" label="密码" />
+      </CompactFilter>,
+    );
+
+    // 尾部输入关键字并回车不得把明文写入密码字段
+    const tail = await screen.findByPlaceholderText('点击此处添加筛选条件');
+    fireEvent.change(tail, { target: { value: 'plain-keyword' } });
+    fireEvent.keyDown(tail, { key: 'Enter' });
+    await waitFor(() => expect(onFinish).toHaveBeenCalledTimes(1));
+    expect(onFinish.mock.calls[0][0].pwd).toBe('init');
+
+    // 编辑密码保留首尾空格
+    fireEvent.click(screen.getByTestId('compact-filter-tag-pwd'));
+    const editInput = (await screen.findByTestId(
+      'compact-filter-text-edit-input',
+    )) as HTMLInputElement;
+    expect(editInput.hasAttribute('autofocus')).toBe(false);
+    fireEvent.change(editInput, { target: { value: '  secret  ' } });
+    fireEvent.click(screen.getByTestId('compact-filter-confirm'));
+    await expectPanelClosed('compact-filter-panel');
+    fireEvent.click(document.querySelector('.ant-input-search-btn')!);
+    await waitFor(() => expect(onFinish).toHaveBeenCalledTimes(2));
+    expect(onFinish.mock.calls[1][0].pwd).toBe('  secret  ');
+  });
+
+  it('🪕 RTL scroll uses negative scrollLeft for tail, edges, track click, and thumb drag', async () => {
+    const { container } = render(
+      <ConfigProvider direction="rtl">
+        <CompactFilter initialValues={{ a: '一', b: '二', c: '三' }}>
+          <CompactFilter.text name="a" label="字段A" />
+          <CompactFilter.text name="b" label="字段B" />
+          <CompactFilter.text name="c" label="字段C" />
+        </CompactFilter>
+      </ConfigProvider>,
+    );
+    await screen.findByTestId('compact-filter-tag-c');
+    const tagsEl = container.querySelector(
+      '.ant-pro-form-compact-filter-tags-scroll',
+    ) as HTMLElement;
+    let mockScrollLeft = 0;
+    Object.defineProperty(tagsEl, 'scrollWidth', {
+      configurable: true,
+      get: () => 900,
+    });
+    Object.defineProperty(tagsEl, 'clientWidth', {
+      configurable: true,
+      get: () => 300,
+    });
+    Object.defineProperty(tagsEl, 'scrollLeft', {
+      configurable: true,
+      get: () => mockScrollLeft,
+      set: (value: number) => {
+        mockScrollLeft = value;
+      },
+    });
+
+    fireEvent(window, new Event('resize'));
+    // RTL 贴尾为 -maxScroll = -600，此时只有右侧（起始端）溢出
+    await waitFor(() => expect(mockScrollLeft).toBe(-600));
+    await waitFor(() => {
+      expect(
+        tagsEl.classList.contains(
+          'ant-pro-form-compact-filter-tags-scroll-fade-right',
+        ),
+      ).toBe(true);
+    });
+    const scrollbar = await screen.findByTestId('compact-filter-scrollbar');
+    const thumb = screen.getByTestId('compact-filter-scrollbar-thumb');
+    expect((thumb as HTMLElement).style.left).toBe('0px');
+
+    // 点轨道最右端：跳回起始端 scrollLeft = 0
+    scrollbar.getBoundingClientRect = () =>
+      ({ left: 0, width: 300 }) as DOMRect;
+    fireEvent.pointerDown(scrollbar, { clientX: 295 });
+    fireEvent.pointerUp(window);
+    expect(mockScrollLeft).toBe(0);
+
+    // 拖 thumb 向左 100px：scrollLeft 减少 300（到 -300）
+    fireEvent.pointerDown(thumb, { clientX: 250 });
+    fireEvent.pointerMove(window, { clientX: 150 });
+    fireEvent.pointerUp(window);
+    expect(mockScrollLeft).toBe(-300);
+    await waitFor(() => {
+      expect(
+        tagsEl.classList.contains(
+          'ant-pro-form-compact-filter-tags-scroll-fade-both',
+        ),
+      ).toBe(true);
+    });
+  });
+
+  it('🪕 overflow=wrap inserts line break before pending text prefix when remaining space cannot fit input', async () => {
+    const { container } = render(
+      <CompactFilter overflow="wrap" initialValues={{ status: 'open' }}>
+        <CompactFilter.select
+          name="status"
+          label="状态"
+          valueEnum={{ open: '待处理' }}
+        />
+        <CompactFilter.input name="keyword" label="关键词" />
+      </CompactFilter>,
+    );
+    const statusTag = await screen.findByTestId('compact-filter-tag-status');
+    const wrapper = container.querySelector(
+      '.ant-input-affix-wrapper',
+    ) as HTMLElement;
+    let tagRight = 250;
+    wrapper.getBoundingClientRect = () =>
+      ({ left: 0, right: 300, width: 300, top: 0, bottom: 32 }) as DOMRect;
+    statusTag.getBoundingClientRect = () =>
+      ({
+        left: 4,
+        right: tagRight,
+        width: tagRight - 4,
+        top: 4,
+        bottom: 26,
+      }) as DOMRect;
+
+    fireEvent.click(screen.getByTestId('compact-filter-add'));
+    fireEvent.click(await screen.findByTestId('compact-filter-add-keyword'));
+    const pendingEl = await screen.findByTestId(
+      'compact-filter-pending-keyword',
+    );
+    pendingEl.getBoundingClientRect = () =>
+      ({ left: 0, right: 56, width: 56, top: 4, bottom: 26 }) as DOMRect;
+
+    // 剩余 50px < 56 + 120 + gaps：插入换行占位，前缀随输入框换到下一行
+    fireEvent(window, new Event('resize'));
+    await waitFor(() =>
+      expect(screen.getByTestId('compact-filter-wrap-break')).toBeTruthy(),
+    );
+
+    // 剩余空间充足（230px >= 56 + 120 + gaps）：不插换行占位
+    tagRight = 70;
+    fireEvent(window, new Event('resize'));
+    await waitFor(() =>
+      expect(screen.queryByTestId('compact-filter-wrap-break')).toBeFalsy(),
+    );
+  });
+
+  it('🪕 IME composition Backspace / ArrowDown / Escape do not clear prefix or remove tag', async () => {
+    render(
+      <CompactFilter initialValues={{ status: 'open' }}>
+        <CompactFilter.select
+          name="status"
+          label="状态"
+          valueEnum={{ open: '待处理' }}
+        />
+        <CompactFilter.input name="keyword" label="关键词" />
+      </CompactFilter>,
+    );
+    await screen.findByTestId('compact-filter-tag-status');
+    fireEvent.click(screen.getByTestId('compact-filter-add'));
+    fireEvent.click(await screen.findByTestId('compact-filter-add-keyword'));
+    const input = await screen.findByPlaceholderText('请输入关键词');
+    expect(screen.getByTestId('compact-filter-pending-keyword')).toBeTruthy();
+
+    // 输入法组合中按 Backspace / Escape 不得清掉 pending 前缀或前一个标签
+    fireEvent.keyDown(input, { key: 'Backspace', isComposing: true });
+    fireEvent.keyDown(input, { key: 'Backspace', keyCode: 229 });
+    fireEvent.keyDown(input, { key: 'Escape', isComposing: true });
+    expect(screen.getByTestId('compact-filter-pending-keyword')).toBeTruthy();
+    expect(screen.getByTestId('compact-filter-tag-status')).toBeTruthy();
+
+    // 非组合态按 Backspace 先清前缀，再按删前一个标签
+    fireEvent.keyDown(input, { key: 'Backspace' });
+    await waitFor(() =>
+      expect(
+        screen.queryByTestId('compact-filter-pending-keyword'),
+      ).toBeFalsy(),
+    );
+    expect(screen.getByTestId('compact-filter-tag-status')).toBeTruthy();
+
+    // 组合态按 Backspace / ArrowDown 仍不删标签、不弹添加面板
+    fireEvent.keyDown(input, { key: 'Backspace', isComposing: true });
+    fireEvent.keyDown(input, { key: 'ArrowDown', isComposing: true });
+    expect(screen.getByTestId('compact-filter-tag-status')).toBeTruthy();
+    expect(input.getAttribute('aria-expanded')).toBe('false');
+    await expectPanelClosed('compact-filter-add-panel');
+
+    // 对照：非组合态按 ArrowDown 正常打开添加面板
+    fireEvent.keyDown(input, { key: 'ArrowDown' });
+    expect(input.getAttribute('aria-expanded')).toBe('true');
+  });
+
+  it('🪕 clicking a custom tagRender opens edit panel without bubbling to add panel', async () => {
+    render(
+      <CompactFilter
+        initialValues={{ status: 'open' }}
+        tagRender={({ label, valueText }) => (
+          <span data-testid="custom-chip">
+            {label}={valueText}
+          </span>
+        )}
+      >
+        <CompactFilter.select
+          name="status"
+          label="状态"
+          valueEnum={{ open: '待处理', closed: '已完成' }}
+        />
+        <CompactFilter.input name="keyword" label="关键词" />
+      </CompactFilter>,
+    );
+    const customChip = await screen.findByTestId('custom-chip');
+    fireEvent.click(customChip);
+    expect(
+      await screen.findByTestId('compact-filter-option-status-closed'),
+    ).toBeTruthy();
+    expect(screen.queryByTestId('compact-filter-add-panel')).toBeFalsy();
+  });
+
+  it('🪕 weekRange and quarterRange preserve string initialValues across edit and confirm', async () => {
+    const onFinish = vi.fn();
+    render(
+      <ConfigProvider locale={zhCN}>
+        <CompactFilter
+          onFinish={onFinish}
+          initialValues={{
+            isoWeek: ['2026-W05', '2026-W08'],
+            zhWeek: ['2026-5周', '2026-8周'],
+            quarter: ['2026-Q1', '2026-Q3'],
+          }}
+        >
+          <CompactFilter.weekRange name="isoWeek" label="ISO周" />
+          <CompactFilter.weekRange name="zhWeek" label="中文周" />
+          <CompactFilter.quarterRange name="quarter" label="季度" />
+        </CompactFilter>
+      </ConfigProvider>,
+    );
+
+    // ISO 周字符串回填到两个独立 WeekPicker 且确认不丢值
+    fireEvent.click(await screen.findByTestId('compact-filter-tag-isoWeek'));
+    const isoFields = await screen.findByTestId('compact-filter-range-fields');
+    const [isoStart, isoEnd] = Array.from(
+      isoFields.querySelectorAll('input'),
+    ) as HTMLInputElement[];
+    expect(isoStart.value).toBe('2026-5周');
+    expect(isoEnd.value).toBe('2026-8周');
+    fireEvent.click(screen.getByTestId('compact-filter-confirm'));
+    await expectPanelClosed('compact-filter-panel');
+    expect(screen.getByTestId('compact-filter-tag-isoWeek')).toBeTruthy();
+
+    // 本地化周字符串同样正确回填
+    fireEvent.click(screen.getByTestId('compact-filter-tag-zhWeek'));
+    const zhFields = await screen.findByTestId('compact-filter-range-fields');
+    const [zhStart, zhEnd] = Array.from(
+      zhFields.querySelectorAll('input'),
+    ) as HTMLInputElement[];
+    expect(zhStart.value).toBe('2026-5周');
+    expect(zhEnd.value).toBe('2026-8周');
+    fireEvent.click(screen.getByTestId('compact-filter-confirm'));
+    await expectPanelClosed('compact-filter-panel');
+
+    // 季度字符串回填并保留
+    fireEvent.click(screen.getByTestId('compact-filter-tag-quarter'));
+    const qFields = await screen.findByTestId('compact-filter-range-fields');
+    const [qStart, qEnd] = Array.from(
+      qFields.querySelectorAll('input'),
+    ) as HTMLInputElement[];
+    expect(qStart.value).toBe('2026-Q1');
+    expect(qEnd.value).toBe('2026-Q3');
+    fireEvent.click(screen.getByTestId('compact-filter-confirm'));
+    await expectPanelClosed('compact-filter-panel');
+
+    fireEvent.click(document.querySelector('.ant-input-search-btn')!);
+    await waitFor(() => expect(onFinish).toHaveBeenCalled());
+    expect(onFinish.mock.calls.at(-1)?.[0]).toEqual(
+      expect.objectContaining({
+        isoWeek: ['2026-W05', '2026-W08'],
+        zhWeek: ['2026-W05', '2026-W08'],
+      }),
+    );
+  });
+
+  it('🪕 dateRange honors fieldProps.picker override for labels, formatting, and unit comparison', async () => {
+    const formRef = React.createRef<ProFormInstance>();
+    render(
+      <ConfigProvider locale={zhCN}>
+        <CompactFilter
+          formRef={formRef}
+          initialValues={{
+            monthViaPicker: [dayjs('2026-03-20'), dayjs('2026-03-02')],
+          }}
+        >
+          <CompactFilter.dateRange
+            name="monthViaPicker"
+            label="月份"
+            fieldProps={{ picker: 'month' }}
+          />
+        </CompactFilter>
+      </ConfigProvider>,
+    );
+
+    const tag = await screen.findByTestId('compact-filter-tag-monthViaPicker');
+    expect(tag.textContent).toContain('2026-03 - 2026-03');
+    fireEvent.click(tag);
+    const fields = await screen.findByTestId('compact-filter-range-fields');
+    expect(fields.textContent).toContain('开始月份');
+    expect(fields.textContent).toContain('结束月份');
+    const [startInput, endInput] = Array.from(
+      fields.querySelectorAll('input'),
+    ) as HTMLInputElement[];
+    expect(startInput.value).toBe('2026-03');
+    expect(endInput.value).toBe('2026-03');
+    // 同月不同日确认时不交换（按 month 粒度比较，而非 day）
+    fireEvent.click(screen.getByTestId('compact-filter-confirm'));
+    await expectPanelClosed('compact-filter-panel');
+    const val = formRef.current?.getFieldValue('monthViaPicker') as [
+      dayjs.Dayjs,
+      dayjs.Dayjs,
+    ];
+    expect(val[0].date()).toBe(20);
+    expect(val[1].date()).toBe(2);
+  });
+
+  it('🪕 compareDateByUnit aligns week boundaries with zh_CN Monday-start vs en_US Sunday-start', () => {
+    // Vitest inline 模式下 CJS locale 副作用可能注册到外层 dayjs，显式注册到当前实例
+    dayjs.locale(zhCNDayjs, undefined, true);
+    const sun = dayjs('2026-01-04');
+    const mon = dayjs('2026-01-05');
+    // zh_CN 周一起始：2026-01-04(周日) 属于上一周，2026-01-05(周一) 属于下一周
+    expect(compareDateByUnit(sun, mon, 'week', 'zh_CN')).toBeLessThan(0);
+    // en_US 周日起始：周日与次日周一属于同一周
+    expect(compareDateByUnit(sun, mon, 'week', 'en_US')).toBe(0);
+  });
+
+  it('🪕 builtin ranges honor order=false, showTime.format precision, and array/function format', async () => {
+    const formRef = React.createRef<ProFormInstance>();
+    const fnOnChange = vi.fn();
+    render(
+      <CompactFilter
+        formRef={formRef}
+        initialValues={{
+          unordered: [dayjs('2026-12-20'), dayjs('2026-12-01')],
+          minutePrecision: [
+            dayjs('2026-12-05 09:30:45'),
+            dayjs('2026-12-05 09:30:10'),
+          ],
+          customFmt: [dayjs('2026-12-01'), dayjs('2026-12-05')],
+          arrayFmt: ['2026/12/01', '2026/12/05'],
+        }}
+      >
+        <CompactFilter.dateRange
+          name="unordered"
+          label="不排序"
+          fieldProps={{ order: false }}
+        />
+        <CompactFilter.dateTimeRange
+          name="minutePrecision"
+          label="分精度"
+          fieldProps={{
+            format: 'YYYY-MM-DD HH:mm',
+            showTime: { format: 'HH:mm' },
+          }}
+        />
+        <CompactFilter.dateRange
+          name="customFmt"
+          label="函数格式"
+          fieldProps={{
+            format: (v: dayjs.Dayjs) => `D:${v.format('MM-DD')}`,
+            onChange: fnOnChange,
+          }}
+        />
+        <CompactFilter.dateRange
+          name="arrayFmt"
+          label="数组格式"
+          fieldProps={{ format: ['YYYY/MM/DD', 'YYYY-MM-DD'] }}
+        />
+      </CompactFilter>,
+    );
+
+    // order=false 确认时不自动交换
+    fireEvent.click(await screen.findByTestId('compact-filter-tag-unordered'));
+    await screen.findByTestId('compact-filter-range-fields');
+    fireEvent.click(screen.getByTestId('compact-filter-confirm'));
+    await expectPanelClosed('compact-filter-panel');
+    expect(
+      screen.getByTestId('compact-filter-tag-unordered').textContent,
+    ).toContain('2026-12-20 - 2026-12-01');
+
+    // dateTimeRange showTime.format='HH:mm' 同分钟忽略隐藏秒数不交换
+    fireEvent.click(screen.getByTestId('compact-filter-tag-minutePrecision'));
+    await screen.findByTestId('compact-filter-range-fields');
+    fireEvent.click(screen.getByTestId('compact-filter-confirm'));
+    await expectPanelClosed('compact-filter-panel');
+    const mpVal = formRef.current?.getFieldValue('minutePrecision') as [
+      dayjs.Dayjs,
+      dayjs.Dayjs,
+    ];
+    expect(mpVal[0].second()).toBe(45);
+    expect(mpVal[1].second()).toBe(10);
+
+    // 函数格式同时用于标签展示与 onChange dateStrings
+    const customTag = screen.getByTestId('compact-filter-tag-customFmt');
+    expect(customTag.textContent).toContain('D:12-01 - D:12-05');
+    fireEvent.click(customTag);
+    await screen.findByTestId('compact-filter-range-fields');
+    fireEvent.click(screen.getByTestId('compact-filter-confirm'));
+    await expectPanelClosed('compact-filter-panel');
+    expect(fnOnChange).toHaveBeenCalledWith(expect.any(Array), [
+      'D:12-01',
+      'D:12-05',
+    ]);
+
+    // 数组格式解析并展示首格式
+    fireEvent.click(screen.getByTestId('compact-filter-tag-arrayFmt'));
+    const arrFields = await screen.findByTestId('compact-filter-range-fields');
+    const [arrStart, arrEnd] = Array.from(
+      arrFields.querySelectorAll('input'),
+    ) as HTMLInputElement[];
+    expect(arrStart.value).toBe('2026/12/01');
+    expect(arrEnd.value).toBe('2026/12/05');
+  });
+
+  it('🪕 clearing an existing textArea tag removes chip unless pinned by defaultActiveFields', async () => {
+    render(
+      <CompactFilter
+        defaultActiveFields={['pinnedRemark']}
+        initialValues={{ remark: 'line1\nline2', pinnedRemark: 'keep' }}
+      >
+        <CompactFilter.textArea name="remark" label="备注" />
+        <CompactFilter.textArea name="pinnedRemark" label="固定备注" />
+      </CompactFilter>,
+    );
+
+    // 非固定 textArea 清空并确认后移除标签，不留空芯片
+    fireEvent.click(await screen.findByTestId('compact-filter-tag-remark'));
+    const panel = await screen.findByTestId('compact-filter-panel');
+    const textarea = panel.querySelector('textarea') as HTMLTextAreaElement;
+    fireEvent.change(textarea, { target: { value: '' } });
+    fireEvent.click(screen.getByTestId('compact-filter-confirm'));
+    await expectPanelClosed('compact-filter-panel');
+    expect(screen.queryByTestId('compact-filter-tag-remark')).toBeFalsy();
+
+    // defaultActiveFields 钉住的 textArea 清空并确认后保留空芯片
+    fireEvent.click(screen.getByTestId('compact-filter-tag-pinnedRemark'));
+    const panel2 = await screen.findByTestId('compact-filter-panel');
+    const textarea2 = panel2.querySelector('textarea') as HTMLTextAreaElement;
+    fireEvent.change(textarea2, { target: { value: '' } });
+    fireEvent.click(screen.getByTestId('compact-filter-confirm'));
+    await expectPanelClosed('compact-filter-panel');
+    expect(screen.getByTestId('compact-filter-tag-pinnedRemark')).toBeTruthy();
+  });
+
+  it('🪕 RTL Popover defaults to bottomRight placement and anchors to tag right edge', async () => {
+    const { container } = render(
+      <ConfigProvider direction="rtl">
+        <CompactFilter initialValues={{ status: 'open' }}>
+          <CompactFilter.select
+            name="status"
+            label="状态"
+            valueEnum={{ open: '待处理', closed: '已完成' }}
+          />
+        </CompactFilter>
+      </ConfigProvider>,
+    );
+    const box = container.querySelector(
+      '.ant-pro-form-compact-filter-box-wrap',
+    ) as HTMLElement;
+    const tag = await screen.findByTestId('compact-filter-tag-status');
+    box.getBoundingClientRect = () =>
+      ({ left: 20, right: 620, width: 600, top: 0, bottom: 32 }) as DOMRect;
+    tag.getBoundingClientRect = () =>
+      ({ left: 520, right: 615, width: 95, top: 4, bottom: 26 }) as DOMRect;
+
+    fireEvent.click(tag);
+    await screen.findByTestId('compact-filter-panel');
+    const anchor = container.querySelector(
+      '.ant-pro-form-compact-filter-anchor',
+    ) as HTMLElement;
+    // RTL 锚定到标签右边缘 rect.right - boxRect.left = 595
+    expect(anchor.style.left).toBe('595px');
+    expect(
+      document.querySelector('.ant-popover-placement-bottomRight'),
+    ).toBeTruthy();
+  });
+
+  it('🪕 overflow=wrap re-measures break when typing into pending input reserves suffix padding', async () => {
+    const { container } = render(
+      <CompactFilter overflow="wrap" defaultActiveFields={['status']}>
+        <CompactFilter.select
+          name="status"
+          label="状态"
+          valueEnum={{ open: '待处理' }}
+        />
+        <CompactFilter.input name="keyword" label="关键词" />
+      </CompactFilter>,
+    );
+    const statusTag = await screen.findByTestId('compact-filter-tag-status');
+    const wrapper = container.querySelector(
+      '.ant-input-affix-wrapper',
+    ) as HTMLElement;
+    wrapper.style.paddingRight = '11px';
+    wrapper.getBoundingClientRect = () =>
+      ({ left: 0, right: 260, width: 260, top: 0, bottom: 32 }) as DOMRect;
+    statusTag.getBoundingClientRect = () =>
+      ({ left: 4, right: 80, width: 76, top: 4, bottom: 26 }) as DOMRect;
+
+    fireEvent.click(screen.getByTestId('compact-filter-add'));
+    fireEvent.click(await screen.findByTestId('compact-filter-add-keyword'));
+    const pendingEl = await screen.findByTestId(
+      'compact-filter-pending-keyword',
+    );
+    pendingEl.getBoundingClientRect = () =>
+      ({ left: 84, right: 140, width: 56, top: 4, bottom: 26 }) as DOMRect;
+
+    // 初始无条件：paddingRight=11，remaining=169 >= needed(4+56+4+99.6=163.6)，不换行
+    fireEvent(window, new Event('resize'));
+    await waitFor(() =>
+      expect(screen.queryByTestId('compact-filter-wrap-break')).toBeFalsy(),
+    );
+    expect(
+      container.querySelector(
+        '.ant-pro-form-compact-filter-search-wrap-has-suffix',
+      ),
+    ).toBeFalsy();
+
+    // 键入字符后 allowClear 出现，wrap-has-suffix 预留右侧内边距 31px：
+    // remaining=149 < needed(4+56+4+91.6=155.6)，触发换行
+    wrapper.style.paddingRight = '31px';
+    fireEvent.change(screen.getByPlaceholderText('请输入关键词'), {
+      target: { value: 'a' },
+    });
+    await waitFor(() =>
+      expect(screen.getByTestId('compact-filter-wrap-break')).toBeTruthy(),
+    );
+    expect(
+      container.querySelector(
+        '.ant-pro-form-compact-filter-search-wrap-has-suffix',
+      ),
+    ).toBeTruthy();
+  });
+
+  it('🪕 user scroll away cancels pending scheduled tail scroll', async () => {
+    const { container } = render(
+      <CompactFilter initialValues={{ a: '一', b: '二' }}>
+        <CompactFilter.text name="a" label="字段A" />
+        <CompactFilter.text name="b" label="字段B" />
+        <CompactFilter.text name="c" label="字段C" />
+      </CompactFilter>,
+    );
+    await screen.findByTestId('compact-filter-tag-b');
+    const tagsEl = container.querySelector(
+      '.ant-pro-form-compact-filter-tags-scroll',
+    ) as HTMLElement;
+    let mockScrollLeft = 200;
+    Object.defineProperty(tagsEl, 'scrollWidth', {
+      configurable: true,
+      get: () => 600,
+    });
+    Object.defineProperty(tagsEl, 'clientWidth', {
+      configurable: true,
+      get: () => 200,
+    });
+    Object.defineProperty(tagsEl, 'scrollLeft', {
+      configurable: true,
+      get: () => mockScrollLeft,
+      set: (value: number) => {
+        mockScrollLeft = value;
+      },
+    });
+
+    // 新增标签触发 80ms 贴尾校正，随后用户立刻滚到头部（scrollLeft = 10）
+    fireEvent.click(screen.getByTestId('compact-filter-add'));
+    fireEvent.click(await screen.findByTestId('compact-filter-add-c'));
+    const input = await screen.findByPlaceholderText('请输入字段C');
+    fireEvent.change(input, { target: { value: '三' } });
+    fireEvent.keyDown(input, { key: 'Enter' });
+    await screen.findByTestId('compact-filter-tag-c');
+
+    mockScrollLeft = 10;
+    fireEvent.scroll(tagsEl);
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 120));
+    });
+    // 80ms 延迟回调已被取消，不得把用户滚回尾部
+    expect(mockScrollLeft).toBe(10);
+  });
+
+  it('🪕 panel-range-datetime class follows effective range type and showTime', async () => {
+    render(
+      <CompactFilter
+        defaultActiveFields={[
+          'dtDefault',
+          'dtNoTime',
+          'dtMonth',
+          'dtTime',
+          'dtPickerDate',
+          'dtPickerDateNoTime',
+          'dDefault',
+          'dShowTime',
+          'dShowTimeObj',
+          'dYearShowTime',
+          'mPickerDate',
+          'mPickerDateShowTime',
+        ]}
+        initialValues={{
+          dtPickerDate: [
+            dayjs('2026-12-01 09:30:00'),
+            dayjs('2026-12-02 18:45:00'),
+          ],
+          dtNoTime: [
+            dayjs('2026-12-01 09:30:00'),
+            dayjs('2026-12-02 18:45:00'),
+          ],
+          dShowTime: [
+            dayjs('2026-12-01 09:30:00'),
+            dayjs('2026-12-02 18:45:00'),
+          ],
+        }}
+      >
+        <CompactFilter.dateTimeRange name="dtDefault" label="默认日期时间" />
+        <CompactFilter.dateTimeRange
+          name="dtNoTime"
+          label="关闭时间"
+          fieldProps={{ showTime: false }}
+        />
+        <CompactFilter.dateTimeRange
+          name="dtMonth"
+          label="月选择器"
+          fieldProps={{ picker: 'month' }}
+        />
+        <CompactFilter.dateTimeRange
+          name="dtTime"
+          label="时间选择器"
+          fieldProps={{ picker: 'time' }}
+        />
+        <CompactFilter.dateTimeRange
+          name="dtPickerDate"
+          label="日期时间显式date"
+          fieldProps={{ picker: 'date' }}
+        />
+        <CompactFilter.dateTimeRange
+          name="dtPickerDateNoTime"
+          label="日期时间显式date关时间"
+          fieldProps={{ picker: 'date', showTime: false }}
+        />
+        <CompactFilter.dateRange name="dDefault" label="默认日期" />
+        <CompactFilter.dateRange
+          name="dShowTime"
+          label="日期开时间"
+          fieldProps={{ showTime: true }}
+        />
+        <CompactFilter.dateRange
+          name="dShowTimeObj"
+          label="日期开时间配置"
+          fieldProps={{ showTime: { format: 'HH:mm' } }}
+        />
+        <CompactFilter.dateRange
+          name="dYearShowTime"
+          label="年选择器带showTime"
+          fieldProps={{ picker: 'year', showTime: true }}
+        />
+        <CompactFilter.monthRange
+          name="mPickerDate"
+          label="月改日期"
+          fieldProps={{ picker: 'date' }}
+        />
+        <CompactFilter.monthRange
+          name="mPickerDateShowTime"
+          label="月改日期时间"
+          fieldProps={{ picker: 'date', showTime: true }}
+        />
+      </CompactFilter>,
+    );
+
+    // 未显式传 format 时标签展示同样遵循 effective showTime
+    expect(
+      (await screen.findByTestId('compact-filter-tag-dShowTime')).textContent,
+    ).toContain('2026-12-01 09:30:00 - 2026-12-02 18:45:00');
+    expect(
+      screen.getByTestId('compact-filter-tag-dtPickerDate').textContent,
+    ).toContain('2026-12-01 09:30:00 - 2026-12-02 18:45:00');
+    expect(
+      screen.getByTestId('compact-filter-tag-dtNoTime').textContent,
+    ).toContain('2026-12-01 - 2026-12-02');
+    expect(
+      screen.getByTestId('compact-filter-tag-dtNoTime').textContent,
+    ).not.toContain('09:30:00');
+
+    const cases: [string, boolean][] = [
+      ['dtDefault', true],
+      ['dtNoTime', false],
+      ['dtMonth', false],
+      ['dtTime', false],
+      ['dtPickerDate', true],
+      ['dtPickerDateNoTime', false],
+      ['dDefault', false],
+      ['dShowTime', true],
+      ['dShowTimeObj', true],
+      ['dYearShowTime', false],
+      ['mPickerDate', false],
+      ['mPickerDateShowTime', true],
+    ];
+
+    for (const [key, shouldHaveDatetimeClass] of cases) {
+      fireEvent.click(await screen.findByTestId(`compact-filter-tag-${key}`));
+      const panel = await screen.findByTestId('compact-filter-panel');
+      expect(
+        panel.classList.contains(
+          'ant-pro-form-compact-filter-panel-range-datetime',
+        ),
+      ).toBe(shouldHaveDatetimeClass);
+      if (key === 'mPickerDate') {
+        expect(panel.textContent).toContain('开始日期');
+      }
+      fireEvent.click(screen.getByTestId('compact-filter-cancel'));
+      await expectPanelClosed('compact-filter-panel');
+    }
+  });
+
+  it('🪕 Esc closes inner DatePicker / TimePicker dropdown before closing CompactFilter panel', async () => {
+    const isDropdownVisible = (selector: string) =>
+      Array.from(document.querySelectorAll(selector)).some((el) => {
+        const htmlEl = el as HTMLElement;
+        return (
+          htmlEl.style.pointerEvents !== 'none' &&
+          htmlEl.style.display !== 'none' &&
+          !Array.from(htmlEl.classList).some((cls) => cls.endsWith('-hidden'))
+        );
+      });
+
+    const onRangeOpenChange = vi.fn();
+    const onSingleDateOpenChange = vi.fn();
+
+    render(
+      <CompactFilter
+        defaultActiveFields={['dateRange', 'timeRange', 'singleDate']}
+      >
+        <CompactFilter.dateRange
+          name="dateRange"
+          label="日期范围"
+          fieldProps={{ onOpenChange: onRangeOpenChange }}
+        />
+        <CompactFilter.timeRange name="timeRange" label="时间范围" />
+        <CompactFilter.date
+          name="singleDate"
+          label="单个日期"
+          fieldProps={{ onOpenChange: onSingleDateOpenChange }}
+        />
+      </CompactFilter>,
+    );
+
+    // 1. 内置 dateRange：输入框按 Esc 先关 DatePicker 弹层，面板保持打开；再按 Esc 关面板
+    fireEvent.click(await screen.findByTestId('compact-filter-tag-dateRange'));
+    const rangeFields = await screen.findByTestId(
+      'compact-filter-range-fields',
+    );
+    const startDateInput = rangeFields.querySelector(
+      'input',
+    ) as HTMLInputElement;
+    fireEvent.mouseDown(startDateInput);
+    fireEvent.click(startDateInput);
+    await waitFor(() =>
+      expect(isDropdownVisible('.ant-picker-dropdown')).toBe(true),
+    );
+    expect(onRangeOpenChange).toHaveBeenCalledWith(true);
+
+    fireEvent.keyDown(startDateInput, {
+      key: 'Escape',
+      keyCode: 27,
+      which: 27,
+    });
+    await waitFor(() =>
+      expect(isDropdownVisible('.ant-picker-dropdown')).toBe(false),
+    );
+    expect(onRangeOpenChange).toHaveBeenCalledWith(false);
+    // CompactFilter 面板必须保持打开
+    expect(screen.getByTestId('compact-filter-panel')).toBeTruthy();
+
+    // 再次按 Esc 关闭整个 CompactFilter 面板
+    fireEvent.keyDown(startDateInput, {
+      key: 'Escape',
+      keyCode: 27,
+      which: 27,
+    });
+    await expectPanelClosed('compact-filter-panel');
+
+    // 2. 内置 timeRange：在 document 上按 Esc（经 Portal onEsc 关闭 TimePicker），面板保持打开
+    fireEvent.click(screen.getByTestId('compact-filter-tag-timeRange'));
+    const timeFields = await screen.findByTestId('compact-filter-range-fields');
+    const startTimeInput = timeFields.querySelector(
+      'input',
+    ) as HTMLInputElement;
+    fireEvent.mouseDown(startTimeInput);
+    fireEvent.click(startTimeInput);
+    await waitFor(() =>
+      expect(isDropdownVisible('.ant-picker-dropdown')).toBe(true),
+    );
+
+    fireEvent.keyDown(document, { key: 'Escape', keyCode: 27, which: 27 });
+    await waitFor(() =>
+      expect(isDropdownVisible('.ant-picker-dropdown')).toBe(false),
+    );
+    expect(screen.getByTestId('compact-filter-panel')).toBeTruthy();
+
+    fireEvent.keyDown(document, { key: 'Escape', keyCode: 27, which: 27 });
+    await expectPanelClosed('compact-filter-panel');
+
+    // 3. generic 单个 DatePicker：按 Esc 先关弹层再关面板，同时透传 fieldProps.onOpenChange
+    fireEvent.click(screen.getByTestId('compact-filter-tag-singleDate'));
+    const singlePanel = await screen.findByTestId('compact-filter-panel');
+    const singleDateInput = singlePanel.querySelector(
+      'input',
+    ) as HTMLInputElement;
+    fireEvent.mouseDown(singleDateInput);
+    fireEvent.click(singleDateInput);
+    await waitFor(() =>
+      expect(isDropdownVisible('.ant-picker-dropdown')).toBe(true),
+    );
+    expect(onSingleDateOpenChange).toHaveBeenCalledWith(true);
+
+    fireEvent.keyDown(singleDateInput, {
+      key: 'Escape',
+      keyCode: 27,
+      which: 27,
+    });
+    await waitFor(() =>
+      expect(isDropdownVisible('.ant-picker-dropdown')).toBe(false),
+    );
+    expect(onSingleDateOpenChange).toHaveBeenCalledWith(false);
+    expect(screen.getByTestId('compact-filter-panel')).toBeTruthy();
+
+    fireEvent.keyDown(singleDateInput, {
+      key: 'Escape',
+      keyCode: 27,
+      which: 27,
+    });
+    await expectPanelClosed('compact-filter-panel');
+  });
+
+  it('🪕 Esc handles FieldSet nested ProFormDatePicker, switching range pickers, and custom prefixCls', async () => {
+    const isDropdownVisible = (selector: string) =>
+      Array.from(document.querySelectorAll(selector)).some((el) => {
+        const htmlEl = el as HTMLElement;
+        return (
+          htmlEl.style.pointerEvents !== 'none' &&
+          htmlEl.style.display !== 'none' &&
+          !Array.from(htmlEl.classList).some((cls) => cls.endsWith('-hidden'))
+        );
+      });
+
+    render(
+      <ConfigProvider prefixCls="custom">
+        <CompactFilter defaultActiveFields={['fieldSetDate', 'range']}>
+          <CompactFilter.fieldSet name="fieldSetDate" label="组合日期">
+            <ProFormDatePicker name="innerDate" />
+          </CompactFilter.fieldSet>
+          <CompactFilter.dateRange name="range" label="日期范围" />
+        </CompactFilter>
+      </ConfigProvider>,
+    );
+
+    // FieldSet 内嵌 ProFormDatePicker（走 DOM 焦点与弹层检测）+ 自定义 prefixCls
+    fireEvent.click(
+      await screen.findByTestId('compact-filter-tag-fieldSetDate'),
+    );
+    const panel = await screen.findByTestId('compact-filter-panel');
+    const nestedInput = panel.querySelector('input') as HTMLInputElement;
+    fireEvent.mouseDown(nestedInput);
+    fireEvent.click(nestedInput);
+    await waitFor(() =>
+      expect(isDropdownVisible('.custom-picker-dropdown')).toBe(true),
+    );
+    fireEvent.keyDown(nestedInput, { key: 'Escape', keyCode: 27, which: 27 });
+    await waitFor(() =>
+      expect(isDropdownVisible('.custom-picker-dropdown')).toBe(false),
+    );
+    expect(screen.getByTestId('compact-filter-panel')).toBeTruthy();
+    fireEvent.keyDown(nestedInput, { key: 'Escape', keyCode: 27, which: 27 });
+    await expectPanelClosed('compact-filter-panel');
+
+    // 内置范围从开始选择器切换到结束选择器后再按 Esc，仍优先关内层弹层
+    fireEvent.click(screen.getByTestId('compact-filter-tag-range'));
+    const rangeFields = await screen.findByTestId(
+      'compact-filter-range-fields',
+    );
+    const [startInput, endInput] = Array.from(
+      rangeFields.querySelectorAll('input'),
+    ) as HTMLInputElement[];
+    fireEvent.mouseDown(startInput);
+    fireEvent.click(startInput);
+    await waitFor(() =>
+      expect(isDropdownVisible('.custom-picker-dropdown')).toBe(true),
+    );
+    fireEvent.mouseDown(endInput);
+    fireEvent.click(endInput);
+    await waitFor(() =>
+      expect(isDropdownVisible('.custom-picker-dropdown')).toBe(true),
+    );
+    fireEvent.keyDown(endInput, { key: 'Escape', keyCode: 27, which: 27 });
+    await waitFor(() =>
+      expect(isDropdownVisible('.custom-picker-dropdown')).toBe(false),
+    );
+    expect(screen.getByTestId('compact-filter-panel')).toBeTruthy();
+    fireEvent.keyDown(endInput, { key: 'Escape', keyCode: 27, which: 27 });
+    await expectPanelClosed('compact-filter-panel');
+  });
+
+  it('🪕 Esc closes inner Select / Cascader / TreeSelect dropdown before closing CompactFilter panel', async () => {
+    render(
+      <CompactFilter
+        defaultActiveFields={['searchSelect', 'cascader', 'treeSelect']}
+      >
+        <CompactFilter.searchSelect
+          name="searchSelect"
+          label="搜索选择"
+          options={[
+            { label: '选项A', value: 'a' },
+            { label: '选项B', value: 'b' },
+          ]}
+        />
+        <CompactFilter.cascader
+          name="cascader"
+          label="级联"
+          fieldProps={{
+            options: [
+              {
+                value: 'zj',
+                label: '浙江',
+                children: [{ value: 'hz', label: '杭州' }],
+              },
+            ],
+          }}
+        />
+        <CompactFilter.treeSelect
+          name="treeSelect"
+          label="树选择"
+          fieldProps={{
+            treeData: [{ title: '研发部', value: 'rd' }],
+          }}
+        />
+      </CompactFilter>,
+    );
+
+    for (const key of ['searchSelect', 'cascader', 'treeSelect']) {
+      fireEvent.click(await screen.findByTestId(`compact-filter-tag-${key}`));
+      const panel = await screen.findByTestId('compact-filter-panel');
+      const selectRoot = panel.querySelector('.ant-select') as HTMLElement;
+      const combobox = panel.querySelector(
+        'input[role="combobox"]',
+      ) as HTMLInputElement;
+      fireEvent.mouseDown(selectRoot);
+      await waitFor(() => {
+        expect(selectRoot.classList.contains('ant-select-open')).toBe(true);
+      });
+
+      // 第一次按 Esc：仅关闭内层下拉，CompactFilter 面板保持打开
+      fireEvent.keyDown(combobox, { key: 'Escape', keyCode: 27, which: 27 });
+      await waitFor(() => {
+        expect(selectRoot.classList.contains('ant-select-open')).toBe(false);
+      });
+      expect(screen.getByTestId('compact-filter-panel')).toBeTruthy();
+
+      // 第二次按 Esc：关闭整个 CompactFilter 面板
+      fireEvent.keyDown(combobox, { key: 'Escape', keyCode: 27, which: 27 });
+      await expectPanelClosed('compact-filter-panel');
+    }
+  });
+
+  it('🪕 external open DatePicker outside CompactFilter does not block Esc closing CompactFilter panel', async () => {
+    render(
+      <div>
+        <DatePicker open />
+        <CompactFilter
+          defaultActiveFields={[
+            'range',
+            'singleDate',
+            'defaultOpenDate',
+            'fieldSetDate',
+          ]}
+        >
+          <CompactFilter.dateRange name="range" label="日期范围" />
+          <CompactFilter.date name="singleDate" label="单个日期" />
+          <CompactFilter.date
+            name="defaultOpenDate"
+            label="默认展开日期"
+            fieldProps={{ defaultOpen: true }}
+          />
+          <CompactFilter.fieldSet name="fieldSetDate" label="组合日期">
+            <ProFormDatePicker name="innerDate" />
+          </CompactFilter.fieldSet>
+        </CompactFilter>
+      </div>,
+    );
+
+    // 1. 内置 range 未展开内部弹层时，直接按 Esc 即可关闭面板
+    fireEvent.click(await screen.findByTestId('compact-filter-tag-range'));
+    await screen.findByTestId('compact-filter-range-fields');
+    fireEvent.keyDown(document, { key: 'Escape', keyCode: 27, which: 27 });
+    await expectPanelClosed('compact-filter-panel');
+
+    // 2. generic 单个 DatePicker 打开并聚焦后，第 1 次 Esc 关内部弹层，第 2 次 Esc 必须关闭面板（不受外部 DatePicker 干扰）
+    fireEvent.click(screen.getByTestId('compact-filter-tag-singleDate'));
+    const singlePanel = await screen.findByTestId('compact-filter-panel');
+    const singleInput = singlePanel.querySelector('input') as HTMLInputElement;
+    fireEvent.mouseDown(singleInput);
+    fireEvent.click(singleInput);
+    fireEvent.focus(singleInput);
+    fireEvent.keyDown(singleInput, { key: 'Escape', keyCode: 27, which: 27 });
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    });
+    expect(screen.getByTestId('compact-filter-panel')).toBeTruthy();
+    fireEvent.keyDown(singleInput, { key: 'Escape', keyCode: 27, which: 27 });
+    await expectPanelClosed('compact-filter-panel');
+
+    // 3. defaultOpen DatePicker：第 1 次 Esc 关内部弹层，第 2 次在 document（非 Element target）按 Esc 关闭面板且不抛错
+    fireEvent.click(screen.getByTestId('compact-filter-tag-defaultOpenDate'));
+    const defaultOpenPanel = await screen.findByTestId('compact-filter-panel');
+    const defaultOpenInput = defaultOpenPanel.querySelector(
+      'input',
+    ) as HTMLInputElement;
+    fireEvent.keyDown(defaultOpenInput, {
+      key: 'Escape',
+      keyCode: 27,
+      which: 27,
+    });
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    });
+    expect(screen.getByTestId('compact-filter-panel')).toBeTruthy();
+    fireEvent.keyDown(document, { key: 'Escape', keyCode: 27, which: 27 });
+    await expectPanelClosed('compact-filter-panel');
+
+    // 4. FieldSet 嵌套 ProFormDatePicker 同样不被外部 DatePicker 锁死
+    fireEvent.click(screen.getByTestId('compact-filter-tag-fieldSetDate'));
+    const fsPanel = await screen.findByTestId('compact-filter-panel');
+    const fsInput = fsPanel.querySelector('input') as HTMLInputElement;
+    fireEvent.mouseDown(fsInput);
+    fireEvent.click(fsInput);
+    fireEvent.focus(fsInput);
+    fireEvent.keyDown(fsInput, { key: 'Escape', keyCode: 27, which: 27 });
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    });
+    expect(screen.getByTestId('compact-filter-panel')).toBeTruthy();
+    fireEvent.keyDown(fsInput, { key: 'Escape', keyCode: 27, which: 27 });
+    await expectPanelClosed('compact-filter-panel');
+  });
+
+  it('🪕 Esc in CompactFilter inside Modal / Drawer / window listener layers cleanly without premature close', async () => {
+    const windowEscSpy = vi.fn();
+    const onWindowKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') windowEscSpy();
+    };
+    window.addEventListener('keydown', onWindowKeyDown);
+
+    try {
+      const onModalCancel = vi.fn();
+      const { unmount } = render(
+        <Modal open onCancel={onModalCancel}>
+          <CompactFilter
+            defaultActiveFields={['dr']}
+            initialValues={{ kw: 'hello' }}
+          >
+            <CompactFilter.dateRange name="dr" label="日期范围" />
+            <CompactFilter.text name="kw" label="关键词" />
+            <CompactFilter.input name="note" label="备注" />
+          </CompactFilter>
+        </Modal>,
+      );
+
+      // 1. dateRange 内层 DatePicker 打开：第 1 次 Esc 关 DatePicker，第 2 次关面板，第 3 次才冒泡到 window / Modal
+      fireEvent.click(await screen.findByTestId('compact-filter-tag-dr'));
+      const fields = await screen.findByTestId('compact-filter-range-fields');
+      const startInput = fields.querySelector('input') as HTMLInputElement;
+      fireEvent.mouseDown(startInput);
+      fireEvent.click(startInput);
+      await waitFor(() =>
+        expect(
+          Array.from(document.querySelectorAll('.ant-picker-dropdown')).some(
+            (el) => (el as HTMLElement).style.pointerEvents !== 'none',
+          ),
+        ).toBe(true),
+      );
+      fireEvent.keyDown(startInput, { key: 'Escape', keyCode: 27, which: 27 });
+      await waitFor(() =>
+        expect(
+          Array.from(document.querySelectorAll('.ant-picker-dropdown')).some(
+            (el) => (el as HTMLElement).style.pointerEvents !== 'none',
+          ),
+        ).toBe(false),
+      );
+      expect(screen.getByTestId('compact-filter-panel')).toBeTruthy();
+      expect(windowEscSpy).not.toHaveBeenCalled();
+      expect(onModalCancel).not.toHaveBeenCalled();
+
+      fireEvent.keyDown(startInput, { key: 'Escape', keyCode: 27, which: 27 });
+      await expectPanelClosed('compact-filter-panel');
+      expect(windowEscSpy).not.toHaveBeenCalled();
+      expect(onModalCancel).not.toHaveBeenCalled();
+
+      // 2. 文本编辑面板按 Esc 关闭面板时不冒泡到 window / Modal
+      fireEvent.click(screen.getByTestId('compact-filter-tag-kw'));
+      const editInput = await screen.findByTestId(
+        'compact-filter-text-edit-input',
+      );
+      fireEvent.keyDown(editInput, { key: 'Escape', keyCode: 27, which: 27 });
+      await expectPanelClosed('compact-filter-panel');
+      expect(windowEscSpy).not.toHaveBeenCalled();
+      expect(onModalCancel).not.toHaveBeenCalled();
+
+      // 3. 尾部输入框：有待输入前缀/关键字/添加面板时 Esc 仅清理内部状态，不冒泡；全部为空时 Esc 放行给外层
+      fireEvent.click(screen.getByTestId('compact-filter-add'));
+      fireEvent.click(await screen.findByTestId('compact-filter-add-note'));
+      const pendingTailInput = (await screen.findByPlaceholderText(
+        '请输入备注',
+      )) as HTMLInputElement;
+      fireEvent.keyDown(pendingTailInput, {
+        key: 'Escape',
+        keyCode: 27,
+        which: 27,
+      });
+      await waitFor(() =>
+        expect(screen.queryByTestId('compact-filter-pending-note')).toBeFalsy(),
+      );
+      expect(windowEscSpy).not.toHaveBeenCalled();
+      expect(onModalCancel).not.toHaveBeenCalled();
+
+      const emptyTailInput = screen.getByPlaceholderText(
+        '点击此处添加筛选条件',
+      ) as HTMLInputElement;
+      fireEvent.change(emptyTailInput, { target: { value: 'draft' } });
+      fireEvent.keyDown(emptyTailInput, {
+        key: 'Escape',
+        keyCode: 27,
+        which: 27,
+      });
+      await waitFor(() => expect(emptyTailInput.value).toBe(''));
+      expect(windowEscSpy).not.toHaveBeenCalled();
+
+      // 无任何展开状态且输入为空时，尾部输入框按 Esc 放行给外层监听
+      fireEvent.keyDown(emptyTailInput, {
+        key: 'Escape',
+        keyCode: 27,
+        which: 27,
+      });
+      expect(windowEscSpy).toHaveBeenCalledTimes(1);
+      unmount();
+
+      // 4. Drawer 内文本编辑面板按 Esc 不关闭 Drawer
+      windowEscSpy.mockClear();
+      const onDrawerClose = vi.fn();
+      render(
+        <Drawer open onClose={onDrawerClose}>
+          <CompactFilter initialValues={{ kw: 'drawer' }}>
+            <CompactFilter.text name="kw" label="关键词" />
+          </CompactFilter>
+        </Drawer>,
+      );
+      fireEvent.click(await screen.findByTestId('compact-filter-tag-kw'));
+      const drawerEditInput = await screen.findByTestId(
+        'compact-filter-text-edit-input',
+      );
+      fireEvent.keyDown(drawerEditInput, {
+        key: 'Escape',
+        keyCode: 27,
+        which: 27,
+      });
+      await expectPanelClosed('compact-filter-panel');
+      expect(windowEscSpy).not.toHaveBeenCalled();
+      expect(onDrawerClose).not.toHaveBeenCalled();
+    } finally {
+      window.removeEventListener('keydown', onWindowKeyDown);
+    }
+  });
+
+  it('🪕 preserves parent ConfigProvider and field-level semantic popup classNames inside filter panel', async () => {
+    render(
+      <ConfigProvider
+        datePicker={{
+          classNames: { popup: { root: 'parent-dp-popup' } },
+        }}
+        select={{
+          classNames: () => ({ popup: { root: 'parent-select-popup' } }),
+        }}
+      >
+        <CompactFilter defaultActiveFields={['d', 's']}>
+          <CompactFilter.date
+            name="d"
+            label="日期"
+            fieldProps={{
+              classNames: { popup: { root: 'field-dp-popup' } },
+            }}
+          />
+          <CompactFilter.searchSelect
+            name="s"
+            label="选择"
+            options={[{ label: 'A', value: 'a' }]}
+            fieldProps={{
+              classNames: { popup: { root: 'field-select-popup' } },
+            }}
+          />
+        </CompactFilter>
+      </ConfigProvider>,
+    );
+
+    fireEvent.click(await screen.findByTestId('compact-filter-tag-d'));
+    const datePanel = await screen.findByTestId('compact-filter-panel');
+    const dateInput = datePanel.querySelector('input') as HTMLInputElement;
+    fireEvent.mouseDown(dateInput);
+    fireEvent.click(dateInput);
+    await waitFor(() => {
+      const popup = document.querySelector('.ant-picker-dropdown');
+      expect(popup?.classList.contains('parent-dp-popup')).toBe(true);
+      expect(popup?.classList.contains('field-dp-popup')).toBe(true);
+    });
+    fireEvent.click(screen.getByTestId('compact-filter-cancel'));
+    await expectPanelClosed('compact-filter-panel');
+
+    fireEvent.click(screen.getByTestId('compact-filter-tag-s'));
+    const selectPanel = await screen.findByTestId('compact-filter-panel');
+    const selectRoot = selectPanel.querySelector('.ant-select') as HTMLElement;
+    fireEvent.mouseDown(selectRoot);
+    await waitFor(() => {
+      const popup = document.querySelector('.ant-select-dropdown');
+      expect(popup?.classList.contains('parent-select-popup')).toBe(true);
+      expect(popup?.classList.contains('field-select-popup')).toBe(true);
+    });
+  });
+
+  it('🪕 registers shrinkable Grid/Flex CSS rules and form rootClassName for scroll and wrap modes', async () => {
+    const { container, rerender } = render(
+      <div style={{ display: 'grid', gap: 16 }}>
+        <CompactFilter
+          overflow="scroll"
+          tagMaxWidth={280}
+          className="custom-cf-class"
+          rootClassName="custom-cf-root"
+          defaultActiveFields={['status', 'channel']}
+          initialValues={{ status: 'open', channel: ['online', 'store'] }}
+        >
+          <CompactFilter.select
+            name="status"
+            label="状态"
+            valueEnum={{ open: '待处理', closed: '已完成' }}
+          />
+          <CompactFilter.select
+            name="channel"
+            label="渠道"
+            valueEnum={{ online: '线上商城', store: '线下门店' }}
+            fieldProps={{ mode: 'multiple' }}
+          />
+        </CompactFilter>
+      </div>,
+    );
+
+    const scrollTag = await screen.findByTestId('compact-filter-tag-status');
+    // scroll 模式下标签保留完整 tagMaxWidth，允许在滚动条内按上限展示
+    expect(scrollTag.style.maxWidth).toBe('280px');
+
+    const form = container.querySelector('form');
+    const root = container.querySelector('.ant-pro-form-compact-filter');
+    expect(form).toBeTruthy();
+    expect(root).toBeTruthy();
+    // BaseForm 的 <form> 挂上 compact-filter-form 类并保留用户 className / rootClassName
+    expect(form?.classList.contains('ant-pro-form-compact-filter-form')).toBe(
+      true,
+    );
+    expect(form?.classList.contains('custom-cf-class')).toBe(true);
+    expect(form?.classList.contains('custom-cf-root')).toBe(true);
+    // <form> 必须携带与容器相同的 cssinjs hash 类，确保 -form 样式规则生效
+    const rootHashClasses = Array.from(root?.classList ?? []).filter((cls) =>
+      cls.startsWith('css-'),
+    );
+    rootHashClasses.forEach((cls) => {
+      expect(form?.classList.contains(cls)).toBe(true);
+    });
+
+    const css = Array.from(document.querySelectorAll('style[data-css-hash]'))
+      .map((style) => style.textContent ?? '')
+      .join('\n');
+
+    // <form> -> compact-filter -> box-wrap -> search -> affix-wrapper 整条链路声明 min-width: 0
+    expect(css).toMatch(
+      /\.ant-pro-form-compact-filter-form\{[^}]*min-width:\s*0/,
+    );
+    expect(css).toMatch(/\.ant-pro-form-compact-filter\{[^}]*min-width:\s*0/);
+    // box-wrap 用单列 minmax(0, 1fr) 网格压零 min-content 宽度，
+    // 即使外层再包普通 div（如 ProTable 工具栏或业务 Grid/Flex），
+    // scroll 标签、wrap 长标签与尾部待输入前缀都不会撑破容器
+    expect(css).toMatch(
+      /\.ant-pro-form-compact-filter-box-wrap\{[^}]*min-width:\s*0[^}]*display:\s*grid[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\)/,
+    );
+    expect(css).toMatch(
+      /\.ant-pro-form-compact-filter-search\{[^}]*min-width:\s*0/,
+    );
+    expect(css).toMatch(
+      /\.ant-pro-form-compact-filter-search\s+\.ant-input-affix-wrapper\{[^}]*min-width:\s*0/,
+    );
+    expect(css).toMatch(
+      /\.ant-pro-form-compact-filter-search\.ant-input-affix-wrapper\{[^}]*min-width:\s*0/,
+    );
+    // prefix 清除 antd 默认 margin-inline-end，避免与 gap 叠加产生双重间距
+    expect(css).toMatch(
+      /\.ant-pro-form-compact-filter-search\s+\.ant-input-prefix\s*>\s*\*:not\(:last-child\)\{[^}]*margin-inline-end:\s*0/,
+    );
+    // pending-prop 在窄容器下可省略截断，避免越界覆盖尾部输入框文字
+    expect(css).toMatch(
+      /\.ant-pro-form-compact-filter-pending-prop\{[^}]*min-width:\s*0[^}]*max-width:\s*100%[^}]*overflow:\s*hidden[^}]*text-overflow:\s*ellipsis/,
+    );
+    // wrap 模式下 tags-wrap 展开为 display: contents，且默认/自定义标签受容器宽度约束
+    expect(css).toMatch(
+      /\.ant-pro-form-compact-filter-search-wrap-mode\s+\.ant-input-affix-wrapper\s+\.ant-pro-form-compact-filter-tags-wrap\{[^}]*display:\s*contents/,
+    );
+    expect(css).toMatch(
+      /\.ant-pro-form-compact-filter-search-wrap-mode\.ant-input-affix-wrapper\s+\.ant-pro-form-compact-filter-tags-wrap\{[^}]*display:\s*contents/,
+    );
+    expect(css).toMatch(
+      /\.ant-pro-form-compact-filter-search-wrap-mode\s+\.ant-input-affix-wrapper\s+\.ant-pro-form-compact-filter-tag-custom\{[^}]*max-width:\s*100%/,
+    );
+
+    // 切到 wrap 模式后，单个标签的 maxWidth 受 min(tagMaxWidth, 100%) 约束，避免窄容器下撑出边框
+    rerender(
+      <div style={{ display: 'grid', gap: 16 }}>
+        <CompactFilter
+          overflow="wrap"
+          tagMaxWidth={280}
+          className="custom-cf-class"
+          rootClassName="custom-cf-root"
+          defaultActiveFields={['status', 'channel']}
+          initialValues={{ status: 'open', channel: ['online', 'store'] }}
+        >
+          <CompactFilter.select
+            name="status"
+            label="状态"
+            valueEnum={{ open: '待处理', closed: '已完成' }}
+          />
+          <CompactFilter.select
+            name="channel"
+            label="渠道"
+            valueEnum={{ online: '线上商城', store: '线下门店' }}
+            fieldProps={{ mode: 'multiple' }}
+          />
+        </CompactFilter>
+      </div>,
+    );
+    const wrapTag = await screen.findByTestId('compact-filter-tag-status');
+    expect(wrapTag.style.maxWidth).toBe('min(280px, 100%)');
+  });
+
+  it('🪕 clamps overlay scrollbar thumb when tags strip shrinks to 0 or below 24px', async () => {
+    const { container } = render(
+      <CompactFilter
+        overflow="scroll"
+        initialValues={{ status: 'open', channel: ['online', 'store'] }}
+      >
+        <CompactFilter.select
+          name="status"
+          label="状态"
+          valueEnum={{ open: '待处理' }}
+        />
+        <CompactFilter.select
+          name="channel"
+          label="渠道"
+          valueEnum={{ online: '线上商城', store: '线下门店' }}
+          fieldProps={{ mode: 'multiple' }}
+        />
+      </CompactFilter>,
+    );
+    await screen.findByTestId('compact-filter-tag-status');
+    const tagsEl = container.querySelector(
+      '.ant-pro-form-compact-filter-tags',
+    ) as HTMLElement;
+    let clientWidth = 16;
+    let scrollLeft = 400;
+    Object.defineProperty(tagsEl, 'scrollWidth', {
+      value: 600,
+      configurable: true,
+    });
+    Object.defineProperty(tagsEl, 'clientWidth', {
+      get: () => clientWidth,
+      configurable: true,
+    });
+    Object.defineProperty(tagsEl, 'scrollLeft', {
+      get: () => scrollLeft,
+      set: (value: number) => {
+        scrollLeft = value;
+      },
+      configurable: true,
+    });
+
+    // clientWidth < 24 时 thumb 宽度不得超过 clientWidth，left 不得为负数
+    fireEvent(window, new Event('resize'));
+    const thumb = (await screen.findByTestId(
+      'compact-filter-scrollbar-thumb',
+    )) as HTMLElement;
+    await waitFor(() => {
+      expect(thumb.style.width).toBe('16px');
+      expect(thumb.style.left).toBe('0px');
+    });
+
+    // clientWidth 收缩为 0（例如窄容器下尾部待输入前缀占满 prefix）时 thumb 清零，不产生负 left
+    clientWidth = 0;
+    fireEvent(window, new Event('resize'));
+    await waitFor(() => {
+      expect(thumb.style.width).toBe('0px');
+      expect(thumb.style.left).toBe('0px');
+    });
+  });
+
+  it('🪕 menu panels zero Popover container padding while multiple panel keeps padding and tags select-all', async () => {
+    render(
+      <CompactFilter
+        defaultActiveFields={['status', 'channel']}
+        popoverProps={{
+          styles: { container: { borderRadius: 10 } },
+        }}
+      >
+        <CompactFilter.select
+          name="status"
+          label="状态"
+          valueEnum={{ open: '待处理', closed: '已完成' }}
+        />
+        <CompactFilter.select
+          name="channel"
+          label="渠道"
+          fieldProps={{ mode: 'multiple' }}
+          valueEnum={{ online: '线上', offline: '线下' }}
+        />
+        <CompactFilter.input name="keyword" label="关键词" />
+      </CompactFilter>,
+    );
+
+    // 1. 添加列表（menu 形态）：Popover container 内边距归零，同时保留用户 styles.container
+    fireEvent.click(screen.getByTestId('compact-filter-add'));
+    const addPanel = await screen.findByTestId('compact-filter-add-panel');
+    const addContainer = addPanel.closest(
+      '.ant-popover-container',
+    ) as HTMLElement;
+    expect(addContainer.style.padding).toBe('0px');
+    expect(addContainer.style.borderRadius).toBe('10px');
+
+    // 2. 单选编辑面板（menu 形态）：Popover container 同样归零
+    fireEvent.click(await screen.findByTestId('compact-filter-tag-status'));
+    const singlePanel = await screen.findByTestId('compact-filter-panel');
+    const singleContainer = singlePanel.closest(
+      '.ant-popover-container',
+    ) as HTMLElement;
+    expect(singleContainer.style.padding).toBe('0px');
+
+    // 3. 多选编辑面板：保持 Popover 默认内边距，且全选复选框挂有显式 check-all 类名
+    fireEvent.click(await screen.findByTestId('compact-filter-tag-channel'));
+    const multiPanel = await screen.findByTestId('compact-filter-panel');
+    const multiContainer = multiPanel.closest(
+      '.ant-popover-container',
+    ) as HTMLElement;
+    expect(multiContainer.style.padding).toBe('');
+    expect(multiContainer.style.borderRadius).toBe('10px');
+    const selectAllWrapper = screen
+      .getByTestId('compact-filter-select-all')
+      .closest('.ant-checkbox-wrapper');
+    expect(
+      selectAllWrapper?.classList.contains(
+        'ant-pro-form-compact-filter-check-all',
+      ),
+    ).toBe(true);
+  });
+
+  it('🪕 does not reserve wrap suffix padding while typing without conditions when search button is hidden', async () => {
+    const { container } = render(
+      <CompactFilter overflow="wrap" submitter={{ submitButtonProps: false }}>
+        <CompactFilter.input name="keyword" label="关键词" />
+      </CompactFilter>,
+    );
+
+    const searchEl = container.querySelector(
+      '.ant-pro-form-compact-filter-search',
+    ) as HTMLElement;
+    const input = screen.getByTestId('compact-filter-add') as HTMLInputElement;
+
+    // 隐藏搜索按钮且尚无已选条件时，原生 allowClear 与补位清除按钮均未渲染，不应加 wrap-has-suffix
+    fireEvent.change(input, { target: { value: 'abc' } });
+    expect(
+      searchEl.classList.contains(
+        'ant-pro-form-compact-filter-search-wrap-has-suffix',
+      ),
+    ).toBe(false);
+
+    // 回车落为条件标签后，补位清除按钮出现，wrap-has-suffix 随之生效
+    fireEvent.keyDown(input, { key: 'Enter' });
+    await screen.findByTestId('compact-filter-tag-keyword');
+    expect(
+      searchEl.classList.contains(
+        'ant-pro-form-compact-filter-search-wrap-has-suffix',
+      ),
+    ).toBe(true);
+    expect(screen.getByTestId('compact-filter-clear')).toBeTruthy();
   });
 });

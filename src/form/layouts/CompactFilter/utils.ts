@@ -230,15 +230,94 @@ export type CompactFilterFormatTexts = {
   switchClose: string;
 };
 
-const resolveDateFormat = (
+export const isFieldDisabled = (disabled: unknown): boolean => {
+  if (Array.isArray(disabled)) {
+    return disabled.length > 0 && disabled.every(Boolean);
+  }
+  return Boolean(disabled);
+};
+
+const dateFormatByPicker: Record<string, string> = {
+  date: 'YYYY-MM-DD',
+  time: 'HH:mm:ss',
+  week: 'gggg-wo',
+  month: 'YYYY-MM',
+  quarter: 'YYYY-[Q]Q',
+  year: 'YYYY',
+};
+
+export const resolveDateFormat = (
   element: FilterElement,
   valueType?: string,
 ): string => {
   const fieldProps = getFieldProps(element);
   const format = fieldProps?.format;
   if (typeof format === 'string') return format;
+  if (Array.isArray(format)) {
+    const first = format.find(
+      (item): item is string => typeof item === 'string',
+    );
+    if (first) return first;
+  }
+  if (
+    format &&
+    typeof format === 'object' &&
+    !Array.isArray(format) &&
+    typeof (format as { format?: unknown }).format === 'string'
+  ) {
+    return (format as { format: string }).format;
+  }
   const type = valueType || String(element.props.valueType || '');
+  const picker = fieldProps?.picker;
+  if (typeof picker === 'string' && picker in dateFormatByPicker) {
+    if (picker === 'date') {
+      const showTime =
+        type === 'dateTime' || type === 'dateTimeRange'
+          ? fieldProps?.showTime !== false
+          : Boolean(fieldProps?.showTime);
+      return showTime ? 'YYYY-MM-DD HH:mm:ss' : 'YYYY-MM-DD';
+    }
+    return dateFormatByPicker[picker];
+  }
+  if (type === 'date' || type === 'dateRange') {
+    return fieldProps?.showTime ? 'YYYY-MM-DD HH:mm:ss' : 'YYYY-MM-DD';
+  }
+  if (type === 'dateTime' || type === 'dateTimeRange') {
+    return fieldProps?.showTime === false
+      ? 'YYYY-MM-DD'
+      : 'YYYY-MM-DD HH:mm:ss';
+  }
   return dateFormatByValueType[type] || 'YYYY-MM-DD';
+};
+
+export const resolveDateParseFormats = (
+  element: FilterElement,
+  valueType?: string,
+): string | string[] => {
+  const fieldProps = getFieldProps(element);
+  const format = fieldProps?.format;
+  if (Array.isArray(format)) {
+    const strings = format.filter(
+      (item): item is string => typeof item === 'string' && item.length > 0,
+    );
+    if (strings.length) return strings;
+  }
+  return resolveDateFormat(element, valueType);
+};
+
+export const formatDateLike = (
+  element: FilterElement,
+  value: { format: (template: string) => string },
+  valueType?: string,
+): string => {
+  const format = getFieldProps(element)?.format;
+  if (typeof format === 'function') {
+    const formatted = (format as (date: unknown) => unknown)(value);
+    if (formatted !== undefined && formatted !== null) {
+      return String(formatted);
+    }
+  }
+  return value.format(resolveDateFormat(element, valueType));
 };
 
 const isPasswordField = (element: FilterElement): boolean => {
@@ -261,8 +340,7 @@ const formatSingleValue = (
   if (fromEnum !== undefined) return fromEnum;
   const fromOptions = optionsText(element, value);
   if (fromOptions !== undefined) return fromOptions;
-  if (isDateLike(value))
-    return value.format(resolveDateFormat(element, valueType));
+  if (isDateLike(value)) return formatDateLike(element, value, valueType);
   if (value instanceof Date) {
     // 用本地时间拼装，避免 toLocaleDateString 丢时间/格式随环境变化
     const pad = (n: number) => String(n).padStart(2, '0');
@@ -291,7 +369,7 @@ const formatSingleValue = (
   return String(value);
 };
 
-/** 标签值文案：多选用 ` | ` 连接，范围用 ` - ` 连接（DevUI CategorySearch 形态） */
+/** 标签值文案：多选用 ` | ` 连接，范围用 ` - ` 连接 */
 export const formatValue = (
   element: FilterElement,
   value: unknown,
@@ -309,9 +387,7 @@ export const formatValue = (
     const isRange =
       kind === 'range' ||
       (value.length <= 2 &&
-        (String(valueType || element.props.valueType || '').includes(
-          'Range',
-        ) ||
+        (String(valueType || element.props.valueType || '').includes('Range') ||
           (value.length === 2 && value.some((item) => isDateLike(item)))));
     // 原生 digitRange 从空数组只填首端时产生单元素数组 [10]（尾端缺失），
     // 与 [10, undefined] 等价，同样要保留方向标记。
@@ -386,6 +462,7 @@ export const getEditKind = (field: FieldMeta): EditKind => {
   if (valueType === 'password') return 'text';
   if (
     [
+      'textarea',
       'digit',
       'date',
       'dateTime',
@@ -425,8 +502,8 @@ export const collectFields = (items: React.ReactNode[]): FieldMeta[] => {
       const namePath = toNamePath(element.props.name);
       if (!namePath.length) {
         if (
-          (globalThis as { process?: { env?: { NODE_ENV?: string } } })
-            .process?.env?.NODE_ENV !== 'production'
+          (globalThis as { process?: { env?: { NODE_ENV?: string } } }).process
+            ?.env?.NODE_ENV !== 'production'
         ) {
           // 未命名元素 / ProFormDependency 无法作为筛选条件收集，开发期提示避免静默丢失
           console.warn(
@@ -443,7 +520,7 @@ export const collectFields = (items: React.ReactNode[]): FieldMeta[] => {
         namePath,
         label: element.props.label ?? element.props.title ?? namePath.join('.'),
         element,
-        disabled: !!fieldProps?.disabled,
+        disabled: isFieldDisabled(fieldProps?.disabled),
         readonly: !!element.props.readonly,
         password: isPasswordField(element),
         valueType: String(

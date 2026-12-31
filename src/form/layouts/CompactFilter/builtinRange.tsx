@@ -1,0 +1,889 @@
+import { omit } from '@rc-component/util';
+import type { ConfigProviderProps } from 'antd';
+import { DatePicker, InputNumber, TimePicker } from 'antd';
+import { clsx } from 'clsx';
+import type { Dayjs } from 'dayjs';
+import dayjs from 'dayjs';
+import React from 'react';
+import '../../../field/initDayjs';
+import type { IntlType } from '../../../provider';
+import { parseValueToDay } from '../../../utils/parseValueToMoment';
+import type { FieldMeta } from './utils';
+import {
+  formatDateLike,
+  getFieldProps,
+  isEmptyValue,
+  resolveDateFormat,
+  resolveDateParseFormats,
+} from './utils';
+
+export type BuiltinDateRangeType =
+  | 'dateRange'
+  | 'dateTimeRange'
+  | 'timeRange'
+  | 'dateWeekRange'
+  | 'dateMonthRange'
+  | 'dateQuarterRange'
+  | 'dateYearRange';
+
+export type BuiltinRangeType = 'digitRange' | BuiltinDateRangeType;
+
+const builtinRangeTypes = new Set<string>([
+  'digitRange',
+  'dateRange',
+  'dateTimeRange',
+  'timeRange',
+  'dateWeekRange',
+  'dateMonthRange',
+  'dateQuarterRange',
+  'dateYearRange',
+]);
+
+export const isBuiltinRangeType = (
+  valueType: string,
+): valueType is BuiltinRangeType => builtinRangeTypes.has(valueType);
+
+const pickerToRangeType: Partial<Record<string, BuiltinDateRangeType>> = {
+  time: 'timeRange',
+  week: 'dateWeekRange',
+  month: 'dateMonthRange',
+  quarter: 'dateQuarterRange',
+  year: 'dateYearRange',
+};
+
+export const resolveEffectiveRangeType = (
+  rangeType: BuiltinRangeType,
+  fieldProps?: Record<string, unknown>,
+): BuiltinRangeType => {
+  if (rangeType === 'digitRange') return rangeType;
+  const picker = fieldProps?.picker;
+  if (picker === 'date') {
+    return rangeType === 'dateTimeRange' ? 'dateTimeRange' : 'dateRange';
+  }
+  if (typeof picker === 'string' && picker in pickerToRangeType) {
+    return pickerToRangeType[picker] as BuiltinDateRangeType;
+  }
+  return rangeType;
+};
+
+export const hasRangeShowTime = (
+  rangeType: BuiltinRangeType,
+  fieldProps?: Record<string, unknown>,
+): boolean => {
+  const effectiveRangeType = resolveEffectiveRangeType(rangeType, fieldProps);
+  if (effectiveRangeType === 'dateTimeRange') {
+    return fieldProps?.showTime !== false;
+  }
+  if (effectiveRangeType === 'dateRange') {
+    return Boolean(fieldProps?.showTime);
+  }
+  return false;
+};
+
+const dateRangeUnit: Record<
+  Exclude<BuiltinDateRangeType, 'timeRange'>,
+  'day' | 'week' | 'month' | 'quarter' | 'year'
+> = {
+  dateRange: 'day',
+  dateTimeRange: 'day',
+  dateWeekRange: 'week',
+  dateMonthRange: 'month',
+  dateQuarterRange: 'quarter',
+  dateYearRange: 'year',
+};
+
+const dateRangePickerMode: Partial<
+  Record<BuiltinDateRangeType, 'week' | 'month' | 'quarter' | 'year'>
+> = {
+  dateWeekRange: 'week',
+  dateMonthRange: 'month',
+  dateQuarterRange: 'quarter',
+  dateYearRange: 'year',
+};
+
+const antdToDayjsLocaleMap: Record<string, string> = {
+  bn_BD: 'bn-bd',
+  by_BY: 'be',
+  en_GB: 'en-gb',
+  en_US: 'en',
+  fr_BE: 'fr',
+  fr_CA: 'fr-ca',
+  hy_AM: 'hy-am',
+  kmr_IQ: 'ku',
+  nl_BE: 'nl-be',
+  pt_BR: 'pt-br',
+  zh_CN: 'zh-cn',
+  zh_HK: 'zh-hk',
+  zh_TW: 'zh-tw',
+};
+
+const toDayjsLocale = (antdPickerLocale?: string): string | undefined => {
+  if (!antdPickerLocale) return undefined;
+  return (
+    antdToDayjsLocaleMap[antdPickerLocale] ??
+    antdPickerLocale.split('_')[0]?.toLowerCase()
+  );
+};
+
+const getWeekStartDay = (date: Dayjs, antdPickerLocale?: string): Dayjs => {
+  const dayjsLocale = toDayjsLocale(antdPickerLocale);
+  const localized = dayjsLocale ? date.locale(dayjsLocale) : date;
+  if (typeof localized.weekday === 'function') {
+    return localized.weekday(0);
+  }
+  return localized.startOf('week');
+};
+
+export const compareDateByUnit = (
+  a: Dayjs,
+  b: Dayjs,
+  unit: 'day' | 'week' | 'month' | 'quarter' | 'year',
+  antdPickerLocale?: string,
+): number => {
+  if (unit === 'quarter') {
+    return (
+      a.year() * 4 +
+      Math.floor(a.month() / 3) -
+      (b.year() * 4 + Math.floor(b.month() / 3))
+    );
+  }
+  if (unit === 'week') {
+    const startA = getWeekStartDay(a, antdPickerLocale);
+    const startB = getWeekStartDay(b, antdPickerLocale);
+    return compareDateByUnit(startA, startB, 'day');
+  }
+  if (a.isBefore(b, unit)) return -1;
+  if (a.isAfter(b, unit)) return 1;
+  return 0;
+};
+
+type TimePrecision = 'hour' | 'minute' | 'second';
+
+const resolveTimePrecision = (format?: string): TimePrecision => {
+  if (!format) return 'second';
+  if (/[sS]/.test(format)) return 'second';
+  if (/m/.test(format)) return 'minute';
+  if (/[hHk]/.test(format)) return 'hour';
+  return 'second';
+};
+
+const compareTimeOfDay = (
+  a: Dayjs,
+  b: Dayjs,
+  precision: TimePrecision,
+): number => {
+  const toScalar = (date: Dayjs) => {
+    if (precision === 'hour') return date.hour();
+    if (precision === 'minute') return date.hour() * 60 + date.minute();
+    return date.hour() * 3600 + date.minute() * 60 + date.second();
+  };
+  return toScalar(a) - toScalar(b);
+};
+
+const parseWeekString = (
+  text: string,
+  antdPickerLocale?: string,
+): Dayjs | null => {
+  const trimmed = text.trim();
+  const isoMatch = /^(\d{4})-W(\d{1,2})$/i.exec(trimmed);
+  if (isoMatch) {
+    const year = Number(isoMatch[1]);
+    const week = Number(isoMatch[2]);
+    if (week >= 1 && week <= 53) {
+      const candidate = dayjs()
+        .year(year)
+        .month(0)
+        .date(4)
+        .startOf('day')
+        .isoWeek(week)
+        .startOf('isoWeek');
+      if (
+        candidate.isValid() &&
+        candidate.isoWeekYear() === year &&
+        candidate.isoWeek() === week
+      ) {
+        return candidate;
+      }
+    }
+    return null;
+  }
+  const localMatch = /^(\d{4})-(\d{1,2})(st|nd|rd|th|周|週)?$/i.exec(trimmed);
+  if (localMatch) {
+    const year = Number(localMatch[1]);
+    const week = Number(localMatch[2]);
+    const suffix = localMatch[3];
+    if (week >= 1 && week <= 54) {
+      const dayjsLocale = toDayjsLocale(antdPickerLocale);
+      const locales = (dayjs as unknown as { Ls?: Record<string, unknown> }).Ls;
+      const hasRegisteredLocale = !!(dayjsLocale && locales?.[dayjsLocale]);
+      // 中文周（周/週）在当前 dayjs 实例未注册对应 locale 时按 ISO 周（周一起始、yearStart=4）兜底，
+      // 避免回退到 en 周日起始导致落入前一周。
+      if (!hasRegisteredLocale && (suffix === '周' || suffix === '週')) {
+        if (week <= 53) {
+          const iso = dayjs()
+            .year(year)
+            .month(0)
+            .date(4)
+            .startOf('day')
+            .isoWeek(week)
+            .startOf('isoWeek');
+          if (
+            iso.isValid() &&
+            iso.isoWeekYear() === year &&
+            iso.isoWeek() === week
+          ) {
+            return iso;
+          }
+        }
+        return null;
+      }
+      let base = dayjs().year(year).month(0).date(1).startOf('day');
+      if (dayjsLocale) base = base.locale(dayjsLocale);
+      for (let offset = -1; offset <= 54; offset += 1) {
+        const candidate = base.add(offset, 'week');
+        if (candidate.weekYear() === year && candidate.week() === week) {
+          // 优先返回周中（周四），避免 Sunday-start 与 Monday-start 边界差一天落到相邻周
+          const mid = candidate.isoWeekday(4);
+          return mid.weekYear() === year && mid.week() === week
+            ? mid
+            : candidate;
+        }
+      }
+    }
+  }
+  return null;
+};
+
+const parseQuarterString = (text: string): Dayjs | null => {
+  const match = /^(\d{4})-Q([1-4])$/i.exec(text.trim());
+  if (!match) return null;
+  const parsed = dayjs()
+    .year(Number(match[1]))
+    .month((Number(match[2]) - 1) * 3)
+    .date(1)
+    .startOf('day');
+  return parsed.isValid() ? parsed : null;
+};
+
+export const resolveRangeDisabled = (
+  disabled: unknown,
+  interactiveDisabled: boolean,
+): [boolean, boolean] => {
+  if (interactiveDisabled) return [true, true];
+  if (Array.isArray(disabled)) {
+    return [Boolean(disabled[0]), Boolean(disabled[1])];
+  }
+  const flag = Boolean(disabled);
+  return [flag, flag];
+};
+
+export const toRangeDraft = (
+  field: FieldMeta,
+  raw: unknown,
+  antdPickerLocale?: string,
+): [unknown, unknown] => {
+  const pair = Array.isArray(raw) ? raw : [];
+  if (field.valueType === 'digitRange') {
+    const start = isEmptyValue(pair[0]) ? undefined : pair[0];
+    const end = isEmptyValue(pair[1]) ? undefined : pair[1];
+    return [start, end];
+  }
+  const fieldProps = getFieldProps(field.element);
+  const effectiveType = isBuiltinRangeType(field.valueType)
+    ? resolveEffectiveRangeType(field.valueType, fieldProps)
+    : field.valueType;
+  const parseFormats = resolveDateParseFormats(field.element, effectiveType);
+  const parse = (item: unknown) => {
+    if (isEmptyValue(item)) return null;
+    if (typeof item === 'string') {
+      if (effectiveType === 'dateWeekRange') {
+        const weekDay = parseWeekString(item, antdPickerLocale);
+        if (weekDay) return weekDay;
+      }
+      if (effectiveType === 'dateQuarterRange') {
+        const quarterDay = parseQuarterString(item);
+        if (quarterDay) return quarterDay;
+      }
+    }
+    const parsed = parseValueToDay(
+      item as string | number | Dayjs | Date,
+      parseFormats,
+    );
+    return parsed && !Array.isArray(parsed) && parsed.isValid() ? parsed : null;
+  };
+  return [parse(pair[0]), parse(pair[1])];
+};
+
+export const normalizeRangeOnConfirm = (
+  field: FieldMeta,
+  draft: [unknown, unknown],
+  interactiveDisabled: boolean,
+  antdPickerLocale?: string,
+): [unknown, unknown] | undefined => {
+  const start = isEmptyValue(draft[0]) ? undefined : draft[0];
+  const end = isEmptyValue(draft[1]) ? undefined : draft[1];
+  if (start === undefined && end === undefined) return undefined;
+  if (start === undefined || end === undefined) return [start, end];
+
+  const fieldProps = getFieldProps(field.element) ?? {};
+  if (fieldProps.order === false) return [start, end];
+  const [startDisabled, endDisabled] = resolveRangeDisabled(
+    fieldProps.disabled,
+    interactiveDisabled,
+  );
+  // 任一端点被单独禁用时不自动交换，避免覆盖锁定端点
+  if (startDisabled || endDisabled) return [start, end];
+
+  const rawValueType = field.valueType;
+  const valueType = isBuiltinRangeType(rawValueType)
+    ? resolveEffectiveRangeType(rawValueType, fieldProps)
+    : rawValueType;
+  if (valueType === 'digitRange') {
+    const startNum = Number(start);
+    const endNum = Number(end);
+    if (
+      Number.isFinite(startNum) &&
+      Number.isFinite(endNum) &&
+      startNum > endNum
+    ) {
+      return [end, start];
+    }
+    return [start, end];
+  }
+
+  const startDay = start as Dayjs;
+  const endDay = end as Dayjs;
+  if (
+    typeof startDay?.isBefore !== 'function' ||
+    typeof endDay?.isBefore !== 'function'
+  ) {
+    return [start, end];
+  }
+
+  if (valueType === 'timeRange') {
+    const format = resolveDateFormat(field.element, valueType);
+    const precision = resolveTimePrecision(format);
+    if (compareTimeOfDay(endDay, startDay, precision) < 0) {
+      return [endDay, startDay];
+    }
+    return [startDay, endDay];
+  }
+
+  if (
+    isBuiltinRangeType(valueType) &&
+    valueType !== 'digitRange' &&
+    valueType !== 'timeRange'
+  ) {
+    if (hasRangeShowTime(valueType, fieldProps)) {
+      const showTimeObj =
+        fieldProps.showTime && typeof fieldProps.showTime === 'object'
+          ? (fieldProps.showTime as { format?: unknown })
+          : undefined;
+      const timeFormat =
+        typeof showTimeObj?.format === 'string'
+          ? showTimeObj.format
+          : resolveDateFormat(field.element, valueType);
+      const precision = resolveTimePrecision(timeFormat);
+      if (endDay.isBefore(startDay, precision)) {
+        return [endDay, startDay];
+      }
+      return [startDay, endDay];
+    }
+    const unit = dateRangeUnit[valueType];
+    if (compareDateByUnit(endDay, startDay, unit, antdPickerLocale) < 0) {
+      return [endDay, startDay];
+    }
+  }
+  return [startDay, endDay];
+};
+
+export const notifyRangeFieldOnChange = (
+  field: FieldMeta,
+  nextPair: [unknown, unknown] | undefined,
+): void => {
+  const fieldProps = getFieldProps(field.element);
+  const userOnChange = fieldProps?.onChange;
+  if (typeof userOnChange !== 'function') return;
+  if (field.valueType === 'digitRange') {
+    (userOnChange as (value?: [unknown, unknown]) => void)(nextPair);
+    return;
+  }
+  if (!nextPair) {
+    (userOnChange as (dates: null, dateStrings: [string, string]) => void)(
+      null,
+      ['', ''],
+    );
+    return;
+  }
+  const effectiveType = isBuiltinRangeType(field.valueType)
+    ? resolveEffectiveRangeType(field.valueType, fieldProps)
+    : field.valueType;
+  const start = (nextPair[0] as Dayjs | undefined) ?? null;
+  const end = (nextPair[1] as Dayjs | undefined) ?? null;
+  const startStr =
+    start && typeof start.format === 'function'
+      ? formatDateLike(field.element, start, effectiveType)
+      : '';
+  const endStr =
+    end && typeof end.format === 'function'
+      ? formatDateLike(field.element, end, effectiveType)
+      : '';
+  (
+    userOnChange as (
+      dates: [Dayjs | null, Dayjs | null],
+      dateStrings: [string, string],
+    ) => void
+  )([start, end], [startStr, endStr]);
+};
+
+export const resolveRangeLabels = (
+  valueType: BuiltinRangeType,
+  intl: IntlType,
+  antdLocale?: ConfigProviderProps['locale'],
+): [string, string] => {
+  const isEn = intl.locale.toLowerCase().startsWith('en');
+  const dpLang = antdLocale?.DatePicker?.lang;
+  const tpLocale = antdLocale?.TimePicker;
+  switch (valueType) {
+    case 'digitRange':
+      return isEn ? ['Min', 'Max'] : ['最小值', '最大值'];
+    case 'dateRange':
+      return (
+        (dpLang?.rangePlaceholder as [string, string] | undefined) ??
+        (isEn ? ['Start date', 'End date'] : ['开始日期', '结束日期'])
+      );
+    case 'dateTimeRange':
+      return isEn ? ['Start time', 'End time'] : ['开始时间', '结束时间'];
+    case 'timeRange':
+      return (
+        (tpLocale?.rangePlaceholder as [string, string] | undefined) ??
+        (isEn ? ['Start time', 'End time'] : ['开始时间', '结束时间'])
+      );
+    case 'dateWeekRange':
+      return (
+        (dpLang?.rangeWeekPlaceholder as [string, string] | undefined) ??
+        (isEn ? ['Start week', 'End week'] : ['开始周', '结束周'])
+      );
+    case 'dateMonthRange':
+      return (
+        (dpLang?.rangeMonthPlaceholder as [string, string] | undefined) ??
+        (isEn ? ['Start month', 'End month'] : ['开始月份', '结束月份'])
+      );
+    case 'dateQuarterRange':
+      return (
+        (dpLang?.rangeQuarterPlaceholder as [string, string] | undefined) ??
+        (isEn ? ['Start quarter', 'End quarter'] : ['开始季度', '结束季度'])
+      );
+    case 'dateYearRange':
+      return (
+        (dpLang?.rangeYearPlaceholder as [string, string] | undefined) ??
+        (isEn ? ['Start year', 'End year'] : ['开始年份', '结束年份'])
+      );
+    default:
+      return isEn ? ['Start', 'End'] : ['开始', '结束'];
+  }
+};
+
+const resolveSideShowTime = (
+  rawShowTime: unknown,
+  side: 0 | 1,
+): React.ComponentProps<typeof DatePicker>['showTime'] => {
+  if (!rawShowTime || typeof rawShowTime !== 'object') {
+    return rawShowTime as React.ComponentProps<typeof DatePicker>['showTime'];
+  }
+  const config = { ...(rawShowTime as Record<string, unknown>) };
+  if (Array.isArray(config.defaultValue)) {
+    config.defaultValue = config.defaultValue[side];
+  }
+  if (Array.isArray(config.defaultOpenValue)) {
+    config.defaultOpenValue = config.defaultOpenValue[side];
+  }
+  return config as React.ComponentProps<typeof DatePicker>['showTime'];
+};
+
+const resolveSideTuple = <T,>(raw: unknown, side: 0 | 1): T | undefined => {
+  if (Array.isArray(raw)) {
+    return raw[side] as T | undefined;
+  }
+  return raw as T | undefined;
+};
+
+type RangeDisabledTimeFn = (
+  date: Dayjs,
+  partial: 'start' | 'end',
+  info?: { from?: Dayjs },
+) => unknown;
+
+type SingleDisabledTimeFn = React.ComponentProps<
+  typeof DatePicker
+>['disabledTime'];
+
+const adaptDisabledTime = (
+  userDisabledTime: unknown,
+  partial: 'start' | 'end',
+  otherDay: Dayjs | null,
+): SingleDisabledTimeFn => {
+  if (typeof userDisabledTime !== 'function') return undefined;
+  const fn = userDisabledTime as RangeDisabledTimeFn;
+  return ((date: Dayjs) =>
+    fn(date, partial, {
+      from: otherDay ?? undefined,
+    })) as SingleDisabledTimeFn;
+};
+
+type RangeCellRenderFn = (
+  current: unknown,
+  info: Record<string, unknown>,
+) => React.ReactNode;
+
+const adaptCellRender = (
+  userCellRender: unknown,
+  range: 'start' | 'end',
+): RangeCellRenderFn | undefined => {
+  if (typeof userCellRender !== 'function') return undefined;
+  const fn = userCellRender as RangeCellRenderFn;
+  return (current, info) => fn(current, { ...info, range });
+};
+
+export type BuiltinRangeFieldsProps = {
+  field: FieldMeta;
+  rangeType: BuiltinRangeType;
+  rangeDraft: [unknown, unknown];
+  rangeDraftRef: React.MutableRefObject<[unknown, unknown]>;
+  updateRangeDraft: (next: [unknown, unknown]) => void;
+  onConfirm: () => void;
+  interactiveDisabled: boolean;
+  compactFilterClassName: string;
+  hashId: string;
+  intl: IntlType;
+  antdLocale?: ConfigProviderProps['locale'];
+};
+
+export const BuiltinRangeFields: React.FC<BuiltinRangeFieldsProps> = ({
+  field,
+  rangeType,
+  rangeDraft,
+  rangeDraftRef,
+  updateRangeDraft,
+  onConfirm,
+  interactiveDisabled,
+  compactFilterClassName,
+  hashId,
+  intl,
+  antdLocale,
+}) => {
+  const fieldProps = getFieldProps(field.element) ?? {};
+  const effectiveRangeType = resolveEffectiveRangeType(rangeType, fieldProps);
+  const antdPickerLocale = antdLocale?.DatePicker?.lang?.locale;
+  const [startDisabled, endDisabled] = resolveRangeDisabled(
+    fieldProps.disabled,
+    interactiveDisabled,
+  );
+  const [startLabel, endLabel] = resolveRangeLabels(
+    effectiveRangeType,
+    intl,
+    antdLocale,
+  );
+  const rawPlaceholder = fieldProps.placeholder;
+  const startPlaceholder = Array.isArray(rawPlaceholder)
+    ? (rawPlaceholder[0] as string | undefined)
+    : typeof rawPlaceholder === 'string'
+      ? rawPlaceholder
+      : startLabel;
+  const endPlaceholder = Array.isArray(rawPlaceholder)
+    ? (rawPlaceholder[1] as string | undefined)
+    : typeof rawPlaceholder === 'string'
+      ? rawPlaceholder
+      : endLabel;
+
+  if (effectiveRangeType === 'digitRange') {
+    const numberProps = omit(fieldProps, [
+      'value',
+      'defaultValue',
+      'onChange',
+      'placeholder',
+      'style',
+      'className',
+      'id',
+      'disabled',
+      'separator',
+      'separatorWidth',
+    ]);
+    const handleEnter = (event: React.KeyboardEvent<HTMLInputElement>) => {
+      if (event.nativeEvent.isComposing || event.keyCode === 229) return;
+      event.preventDefault();
+      event.stopPropagation();
+      onConfirm();
+    };
+    return (
+      <div
+        className={clsx(`${compactFilterClassName}-range-fields`, hashId)}
+        data-testid="compact-filter-range-fields"
+      >
+        <div className={clsx(`${compactFilterClassName}-range-field`, hashId)}>
+          <div
+            className={clsx(`${compactFilterClassName}-range-label`, hashId)}
+          >
+            {startLabel}
+          </div>
+          <InputNumber
+            {...(numberProps as React.ComponentProps<typeof InputNumber>)}
+            className={clsx(`${compactFilterClassName}-range-control`, hashId)}
+            disabled={startDisabled}
+            aria-label={startLabel}
+            placeholder={startPlaceholder}
+            value={rangeDraft[0] as string | number | null | undefined}
+            onChange={(value) =>
+              updateRangeDraft([
+                value === null ? undefined : value,
+                rangeDraftRef.current[1],
+              ])
+            }
+            onPressEnter={handleEnter}
+          />
+        </div>
+        <div className={clsx(`${compactFilterClassName}-range-field`, hashId)}>
+          <div
+            className={clsx(`${compactFilterClassName}-range-label`, hashId)}
+          >
+            {endLabel}
+          </div>
+          <InputNumber
+            {...(numberProps as React.ComponentProps<typeof InputNumber>)}
+            className={clsx(`${compactFilterClassName}-range-control`, hashId)}
+            disabled={endDisabled}
+            aria-label={endLabel}
+            placeholder={endPlaceholder}
+            value={rangeDraft[1] as string | number | null | undefined}
+            onChange={(value) =>
+              updateRangeDraft([
+                rangeDraftRef.current[0],
+                value === null ? undefined : value,
+              ])
+            }
+            onPressEnter={handleEnter}
+          />
+        </div>
+      </div>
+    );
+  }
+
+  const startDay = (rangeDraft[0] as Dayjs | null | undefined) ?? null;
+  const endDay = (rangeDraft[1] as Dayjs | null | undefined) ?? null;
+  const sharedPickerProps = omit(fieldProps, [
+    'value',
+    'defaultValue',
+    'onChange',
+    'placeholder',
+    'allowEmpty',
+    'separator',
+    'style',
+    'className',
+    'id',
+    'disabled',
+    'disabledDate',
+    'disabledTime',
+    'presets',
+    'onCalendarChange',
+    'onPanelChange',
+    'onOk',
+    'open',
+    'defaultOpen',
+    'order',
+    'picker',
+    'showTime',
+    'defaultPickerValue',
+    'pickerValue',
+    'defaultOpenValue',
+    'cellRender',
+  ]);
+  const startCellRender = adaptCellRender(fieldProps.cellRender, 'start');
+  const endCellRender = adaptCellRender(fieldProps.cellRender, 'end');
+
+  if (effectiveRangeType === 'timeRange') {
+    return (
+      <div
+        className={clsx(`${compactFilterClassName}-range-fields`, hashId)}
+        data-testid="compact-filter-range-fields"
+      >
+        <div className={clsx(`${compactFilterClassName}-range-field`, hashId)}>
+          <div
+            className={clsx(`${compactFilterClassName}-range-label`, hashId)}
+          >
+            {startLabel}
+          </div>
+          <TimePicker
+            {...(sharedPickerProps as React.ComponentProps<typeof TimePicker>)}
+            className={clsx(`${compactFilterClassName}-range-control`, hashId)}
+            disabled={startDisabled}
+            aria-label={startLabel}
+            placeholder={startPlaceholder}
+            value={startDay}
+            defaultOpenValue={resolveSideTuple<Dayjs>(
+              fieldProps.defaultOpenValue,
+              0,
+            )}
+            disabledTime={
+              adaptDisabledTime(
+                fieldProps.disabledTime,
+                'start',
+                endDay,
+              ) as React.ComponentProps<typeof TimePicker>['disabledTime']
+            }
+            cellRender={
+              startCellRender as React.ComponentProps<
+                typeof TimePicker
+              >['cellRender']
+            }
+            onChange={(value) =>
+              updateRangeDraft([value ?? null, rangeDraftRef.current[1]])
+            }
+          />
+        </div>
+        <div className={clsx(`${compactFilterClassName}-range-field`, hashId)}>
+          <div
+            className={clsx(`${compactFilterClassName}-range-label`, hashId)}
+          >
+            {endLabel}
+          </div>
+          <TimePicker
+            {...(sharedPickerProps as React.ComponentProps<typeof TimePicker>)}
+            className={clsx(`${compactFilterClassName}-range-control`, hashId)}
+            disabled={endDisabled}
+            aria-label={endLabel}
+            placeholder={endPlaceholder}
+            value={endDay}
+            defaultOpenValue={resolveSideTuple<Dayjs>(
+              fieldProps.defaultOpenValue,
+              1,
+            )}
+            disabledTime={
+              adaptDisabledTime(
+                fieldProps.disabledTime,
+                'end',
+                startDay,
+              ) as React.ComponentProps<typeof TimePicker>['disabledTime']
+            }
+            cellRender={
+              endCellRender as React.ComponentProps<
+                typeof TimePicker
+              >['cellRender']
+            }
+            onChange={(value) =>
+              updateRangeDraft([rangeDraftRef.current[0], value ?? null])
+            }
+          />
+        </div>
+      </div>
+    );
+  }
+
+  const unit = dateRangeUnit[effectiveRangeType];
+  const pickerMode = dateRangePickerMode[effectiveRangeType];
+  const enforceOrder = fieldProps.order !== false;
+  const rawShowTime = hasRangeShowTime(rangeType, fieldProps)
+    ? effectiveRangeType === 'dateTimeRange'
+      ? (fieldProps.showTime ?? true)
+      : fieldProps.showTime
+    : false;
+  const userDisabledDate = fieldProps.disabledDate as
+    ((date: Dayjs, info?: Record<string, unknown>) => boolean) | undefined;
+  const startDefaultPickerValue =
+    resolveSideTuple<Dayjs>(fieldProps.defaultPickerValue, 0) ??
+    (!startDay && endDay ? endDay : undefined);
+  const endDefaultPickerValue =
+    resolveSideTuple<Dayjs>(fieldProps.defaultPickerValue, 1) ??
+    (!endDay && startDay ? startDay : undefined);
+  const startPickerValue = resolveSideTuple<Dayjs>(fieldProps.pickerValue, 0);
+  const endPickerValue = resolveSideTuple<Dayjs>(fieldProps.pickerValue, 1);
+
+  return (
+    <div
+      className={clsx(`${compactFilterClassName}-range-fields`, hashId)}
+      data-testid="compact-filter-range-fields"
+    >
+      <div className={clsx(`${compactFilterClassName}-range-field`, hashId)}>
+        <div className={clsx(`${compactFilterClassName}-range-label`, hashId)}>
+          {startLabel}
+        </div>
+        <DatePicker
+          {...(sharedPickerProps as React.ComponentProps<typeof DatePicker>)}
+          picker={pickerMode}
+          showTime={resolveSideShowTime(rawShowTime, 0)}
+          className={clsx(`${compactFilterClassName}-range-control`, hashId)}
+          disabled={startDisabled}
+          aria-label={startLabel}
+          placeholder={startPlaceholder}
+          value={startDay}
+          defaultPickerValue={startDefaultPickerValue}
+          pickerValue={startPickerValue}
+          disabledTime={adaptDisabledTime(
+            fieldProps.disabledTime,
+            'start',
+            endDay,
+          )}
+          cellRender={
+            startCellRender as React.ComponentProps<
+              typeof DatePicker
+            >['cellRender']
+          }
+          disabledDate={(current, info) =>
+            Boolean(
+              userDisabledDate?.(current, {
+                ...(info as Record<string, unknown> | undefined),
+                from: endDay ?? undefined,
+              }),
+            ) ||
+            (enforceOrder && endDay
+              ? compareDateByUnit(current, endDay, unit, antdPickerLocale) > 0
+              : false)
+          }
+          onChange={(value) =>
+            updateRangeDraft([value ?? null, rangeDraftRef.current[1]])
+          }
+        />
+      </div>
+      <div className={clsx(`${compactFilterClassName}-range-field`, hashId)}>
+        <div className={clsx(`${compactFilterClassName}-range-label`, hashId)}>
+          {endLabel}
+        </div>
+        <DatePicker
+          {...(sharedPickerProps as React.ComponentProps<typeof DatePicker>)}
+          picker={pickerMode}
+          showTime={resolveSideShowTime(rawShowTime, 1)}
+          className={clsx(`${compactFilterClassName}-range-control`, hashId)}
+          disabled={endDisabled}
+          aria-label={endLabel}
+          placeholder={endPlaceholder}
+          value={endDay}
+          defaultPickerValue={endDefaultPickerValue}
+          pickerValue={endPickerValue}
+          disabledTime={adaptDisabledTime(
+            fieldProps.disabledTime,
+            'end',
+            startDay,
+          )}
+          cellRender={
+            endCellRender as React.ComponentProps<
+              typeof DatePicker
+            >['cellRender']
+          }
+          disabledDate={(current, info) =>
+            Boolean(
+              userDisabledDate?.(current, {
+                ...(info as Record<string, unknown> | undefined),
+                from: startDay ?? undefined,
+              }),
+            ) ||
+            (enforceOrder && startDay
+              ? compareDateByUnit(current, startDay, unit, antdPickerLocale) < 0
+              : false)
+          }
+          onChange={(value) =>
+            updateRangeDraft([rangeDraftRef.current[0], value ?? null])
+          }
+        />
+      </div>
+    </div>
+  );
+};
