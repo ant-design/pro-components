@@ -277,25 +277,71 @@ export const resolveRangeDisabled = (
   return [flag, flag];
 };
 
+export type ConvertValueTypeCache = Map<
+  string,
+  { source: string; target: string }
+>;
+
+const getControlValueType = (value: unknown): string => {
+  if (value === null) return 'null';
+  if (Array.isArray(value)) return 'array';
+  return typeof value;
+};
+
 export const resolveRangeControlValue = (
   field: FieldMeta,
   rawValue: unknown,
+  allValues?: Record<string, unknown>,
+  convertValueTypeCache?: ConvertValueTypeCache,
 ): unknown => {
   const elementProps = field.element.props as Record<string, unknown>;
   const formItemProps = field.element.props.formItemProps;
+  const convertValue = (formItemProps?.convertValue ??
+    elementProps.convertValue) as
+    | ((
+        value: unknown,
+        namePath: unknown,
+        entity?: Record<string, unknown>,
+      ) => unknown)
+    | undefined;
+  let nextValue = rawValue;
+  if (typeof convertValue === 'function') {
+    const valueType = getControlValueType(rawValue);
+    const cachedTypes = convertValueTypeCache?.get(field.key);
+    const shouldReuseComponentValue = Boolean(
+      cachedTypes &&
+      cachedTypes.source !== cachedTypes.target &&
+      valueType === cachedTypes.target,
+    );
+    if (!shouldReuseComponentValue) {
+      const converted = convertValue(
+        rawValue,
+        field.element.props.name ?? field.namePath,
+        allValues,
+      );
+      nextValue = converted ?? rawValue;
+      const targetType = getControlValueType(nextValue);
+      if (convertValueTypeCache && (valueType !== targetType || !cachedTypes)) {
+        convertValueTypeCache.set(field.key, {
+          source: valueType,
+          target: targetType,
+        });
+      }
+    }
+  }
   const getValueProps = (formItemProps?.getValueProps ??
     elementProps.getValueProps) as
     ((value: unknown) => Record<string, unknown> | undefined) | undefined;
-  if (typeof getValueProps !== 'function') return rawValue;
-  const mapped = getValueProps(rawValue);
-  if (!mapped || typeof mapped !== 'object') return rawValue;
+  if (typeof getValueProps !== 'function') return nextValue;
+  const mapped = getValueProps(nextValue);
+  if (!mapped || typeof mapped !== 'object') return nextValue;
   const valuePropName =
     (typeof formItemProps?.valuePropName === 'string' &&
       formItemProps.valuePropName) ||
     (typeof elementProps.valuePropName === 'string' &&
       elementProps.valuePropName) ||
     'value';
-  return valuePropName in mapped ? mapped[valuePropName] : rawValue;
+  return valuePropName in mapped ? mapped[valuePropName] : nextValue;
 };
 
 export const toRangeDraft = (
@@ -565,6 +611,41 @@ type SingleOnPickerValueChange = NonNullable<
 >;
 
 type DatePickerPanelMode = Parameters<SingleOnPanelChange>[1];
+
+type DisabledTimesConfig = {
+  disabledHours?: () => number[];
+  disabledMinutes?: (hour: number) => number[];
+  disabledSeconds?: (hour: number, minute: number) => number[];
+  disabledMilliseconds?: (
+    hour: number,
+    minute: number,
+    second: number,
+  ) => number[];
+};
+
+const isTimeValueDisabled = (
+  date: Dayjs,
+  disabledTimes?: DisabledTimesConfig | null,
+): boolean => {
+  if (!disabledTimes) return false;
+  const hour = date.hour();
+  const minute = date.minute();
+  const second = date.second();
+  const millisecond = date.millisecond();
+  if (disabledTimes.disabledHours?.().includes(hour)) return true;
+  if (disabledTimes.disabledMinutes?.(hour).includes(minute)) return true;
+  if (disabledTimes.disabledSeconds?.(hour, minute).includes(second)) {
+    return true;
+  }
+  if (
+    disabledTimes
+      .disabledMilliseconds?.(hour, minute, second)
+      .includes(millisecond)
+  ) {
+    return true;
+  }
+  return false;
+};
 
 const adaptDisabledTime = (
   userDisabledTime: unknown,
@@ -960,6 +1041,77 @@ export const BuiltinRangeFields: React.FC<BuiltinRangeFieldsProps> = ({
       typeof dateString === 'string' ? dateString : undefined,
     );
   };
+  const unit =
+    effectiveRangeType === 'timeRange'
+      ? undefined
+      : dateRangeUnit[effectiveRangeType];
+  const pickerMode =
+    effectiveRangeType === 'timeRange'
+      ? undefined
+      : dateRangePickerMode[effectiveRangeType];
+  const enforceOrder = fieldProps.order !== false;
+  const rawShowTime =
+    effectiveRangeType === 'timeRange'
+      ? false
+      : hasRangeShowTime(rangeType, fieldProps)
+        ? effectiveRangeType === 'dateTimeRange'
+          ? (fieldProps.showTime ?? true)
+          : fieldProps.showTime
+        : false;
+  const userDisabledDate = fieldProps.disabledDate as
+    ((date: Dayjs, info?: Record<string, unknown>) => boolean) | undefined;
+  const isPresetEndpointInvalid = (
+    date: Dayjs | null,
+    side: 'start' | 'end',
+    otherDate: Dayjs | null,
+  ): boolean => {
+    if (!date) return false;
+    if (!date.isValid()) return true;
+    const pickerType =
+      effectiveRangeType === 'timeRange' ? 'time' : (pickerMode ?? 'date');
+    if (
+      effectiveRangeType !== 'timeRange' &&
+      typeof userDisabledDate === 'function' &&
+      userDisabledDate(date, {
+        type: pickerType,
+        from: otherDate ?? undefined,
+      })
+    ) {
+      return true;
+    }
+    if (effectiveRangeType === 'timeRange' || Boolean(rawShowTime)) {
+      const showTimeObj =
+        rawShowTime && typeof rawShowTime === 'object'
+          ? (rawShowTime as Record<string, unknown>)
+          : undefined;
+      const disabledTimeFn =
+        typeof fieldProps.disabledTime === 'function'
+          ? fieldProps.disabledTime
+          : typeof showTimeObj?.disabledTime === 'function'
+            ? showTimeObj.disabledTime
+            : undefined;
+      const resolvedTimes =
+        typeof disabledTimeFn === 'function'
+          ? ((disabledTimeFn as RangeDisabledTimeFn)(date, side, {
+              from: otherDate ?? undefined,
+            }) as DisabledTimesConfig | undefined)
+          : undefined;
+      const mergedTimes: DisabledTimesConfig = {
+        disabledHours:
+          resolvedTimes?.disabledHours ??
+          (showTimeObj?.disabledHours as DisabledTimesConfig['disabledHours']),
+        disabledMinutes:
+          resolvedTimes?.disabledMinutes ??
+          (showTimeObj?.disabledMinutes as DisabledTimesConfig['disabledMinutes']),
+        disabledSeconds:
+          resolvedTimes?.disabledSeconds ??
+          (showTimeObj?.disabledSeconds as DisabledTimesConfig['disabledSeconds']),
+        disabledMilliseconds: resolvedTimes?.disabledMilliseconds,
+      };
+      if (isTimeValueDisabled(date, mergedTimes)) return true;
+    }
+    return false;
+  };
   const rawPresets = fieldProps.presets;
   const presets = Array.isArray(rawPresets)
     ? rawPresets.filter(
@@ -1001,10 +1153,27 @@ export const BuiltinRangeFields: React.FC<BuiltinRangeFieldsProps> = ({
               (rangeDraftRef.current[0] as Dayjs | null | undefined) ?? null;
             const currentEnd =
               (rangeDraftRef.current[1] as Dayjs | null | undefined) ?? null;
-            const nextPair: [Dayjs | null, Dayjs | null] = [
-              startDisabled ? currentStart : parsedStart,
-              endDisabled ? currentEnd : parsedEnd,
-            ];
+            const nextStart = startDisabled ? currentStart : parsedStart;
+            const nextEnd = endDisabled ? currentEnd : parsedEnd;
+            if (
+              (!startDisabled &&
+                isPresetEndpointInvalid(nextStart, 'start', nextEnd)) ||
+              (!endDisabled &&
+                isPresetEndpointInvalid(nextEnd, 'end', nextStart))
+            ) {
+              return;
+            }
+            if (
+              unit &&
+              enforceOrder &&
+              nextStart &&
+              nextEnd &&
+              startDisabled !== endDisabled &&
+              compareDateByUnit(nextStart, nextEnd, unit, antdPickerLocale) > 0
+            ) {
+              return;
+            }
+            const nextPair: [Dayjs | null, Dayjs | null] = [nextStart, nextEnd];
             updateRangeDraft(nextPair);
             notifyCalendarChange(
               nextPair,
@@ -1111,17 +1280,6 @@ export const BuiltinRangeFields: React.FC<BuiltinRangeFieldsProps> = ({
     );
   }
 
-  const unit = dateRangeUnit[effectiveRangeType];
-  const pickerMode = dateRangePickerMode[effectiveRangeType];
-  const enforceOrder = fieldProps.order !== false;
-  const rawShowTime = hasRangeShowTime(rangeType, fieldProps)
-    ? effectiveRangeType === 'dateTimeRange'
-      ? (fieldProps.showTime ?? true)
-      : fieldProps.showTime
-    : false;
-  const userDisabledDate = fieldProps.disabledDate as
-    ((date: Dayjs, info?: Record<string, unknown>) => boolean) | undefined;
-
   return (
     <div
       className={clsx(`${compactFilterClassName}-range-fields`, hashId)}
@@ -1163,7 +1321,7 @@ export const BuiltinRangeFields: React.FC<BuiltinRangeFieldsProps> = ({
                 from: endDay ?? undefined,
               }),
             ) ||
-            (enforceOrder && endDay
+            (enforceOrder && endDay && unit
               ? compareDateByUnit(current, endDay, unit, antdPickerLocale) > 0
               : false)
           }
@@ -1210,7 +1368,7 @@ export const BuiltinRangeFields: React.FC<BuiltinRangeFieldsProps> = ({
                 from: startDay ?? undefined,
               }),
             ) ||
-            (enforceOrder && startDay
+            (enforceOrder && startDay && unit
               ? compareDateByUnit(current, startDay, unit, antdPickerLocale) < 0
               : false)
           }

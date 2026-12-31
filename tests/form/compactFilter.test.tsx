@@ -6567,4 +6567,353 @@ describe('CompactFilter', () => {
     });
     expect(screen.queryByTestId('compact-filter-pending-note')).toBeNull();
   });
+
+  it('🪕 builtin range runs convertValue before getValueProps and reuses converted array across direct confirm and reopen', async () => {
+    const formRef = React.createRef<ProFormInstance>();
+    const convertCsvSpy = vi.fn(
+      (value: unknown, _name: unknown, _allValues?: Record<string, unknown>) =>
+        (value as string).split(',').map(Number),
+    );
+    const convertObjSpy = vi.fn((value: unknown) => {
+      const obj = value as { min: string; max: string };
+      return [obj.min, obj.max];
+    });
+    const getValuePropsSpy = vi.fn((value: unknown) => ({
+      value: (value as unknown[]).map(Number),
+    }));
+
+    const { container } = render(
+      <CompactFilter
+        formRef={formRef}
+        initialValues={{
+          csvPrice: '10,20',
+          objPrice: { min: '30', max: '40' },
+        }}
+      >
+        <CompactFilter.digitRange
+          name="csvPrice"
+          label="CSV价格"
+          convertValue={convertCsvSpy}
+        />
+        <CompactFilter.digitRange
+          name="objPrice"
+          label="对象价格"
+          convertValue={convertObjSpy}
+          formItemProps={{
+            getValueProps: getValuePropsSpy,
+          }}
+        />
+      </CompactFilter>,
+    );
+
+    // 等隐藏区懒加载的 FormItem 完成首帧挂载并记录初始 convertValue 类型
+    await waitFor(() => {
+      expect(
+        container.querySelectorAll(
+          '[data-testid="compact-filter-hidden-fields"] .ant-form-item',
+        ).length,
+      ).toBe(2);
+    });
+
+    // 1. 仅配置 convertValue：初始标签正常格式化；打开预填；直接确认不丢条件；再次打开不重复对数组调 split
+    expect(
+      screen.getByTestId('compact-filter-tag-csvPrice').textContent,
+    ).toContain('10 - 20');
+    expect(convertCsvSpy).toHaveBeenCalledWith(
+      '10,20',
+      'csvPrice',
+      expect.objectContaining({ csvPrice: '10,20' }),
+    );
+
+    fireEvent.click(screen.getByTestId('compact-filter-tag-csvPrice'));
+    const csvFields = await screen.findByTestId('compact-filter-range-fields');
+    const csvInputs = Array.from(
+      csvFields.querySelectorAll<HTMLInputElement>('input'),
+    );
+    expect(csvInputs[0].value).toBe('10');
+    expect(csvInputs[1].value).toBe('20');
+
+    // 不修改直接确认：保留条件 [10, 20]，不误清空
+    fireEvent.click(screen.getByTestId('compact-filter-confirm'));
+    await expectPanelClosed('compact-filter-panel');
+    expect(formRef.current?.getFieldValue('csvPrice')).toEqual([10, 20]);
+    expect(
+      screen.getByTestId('compact-filter-tag-csvPrice').textContent,
+    ).toContain('10 - 20');
+
+    // 确认后再次打开：store 已是数组，复用已转换值，不会再执行 value.split(',') 抛错
+    convertCsvSpy.mockClear();
+    fireEvent.click(screen.getByTestId('compact-filter-tag-csvPrice'));
+    const csvFields2 = await screen.findByTestId('compact-filter-range-fields');
+    const csvInputs2 = Array.from(
+      csvFields2.querySelectorAll<HTMLInputElement>('input'),
+    );
+    expect(csvInputs2[0].value).toBe('10');
+    expect(csvInputs2[1].value).toBe('20');
+    expect(convertCsvSpy).not.toHaveBeenCalled();
+
+    // 编辑期间外部 resetFields 回到字符串初始值，重新执行 convertValue 同步草稿
+    fireEvent.change(csvInputs2[0], { target: { value: '99' } });
+    act(() => {
+      formRef.current?.resetFields(['csvPrice']);
+    });
+    await waitFor(() => {
+      expect(csvInputs2[0].value).toBe('10');
+      expect(csvInputs2[1].value).toBe('20');
+    });
+    fireEvent.click(screen.getByTestId('compact-filter-cancel'));
+    await expectPanelClosed('compact-filter-panel');
+
+    // 2. 同时配置 convertValue 与 getValueProps：渲染阶段不抛错，直接确认与再次打开均正常
+    expect(
+      screen.getByTestId('compact-filter-tag-objPrice').textContent,
+    ).toContain('30 - 40');
+
+    fireEvent.click(screen.getByTestId('compact-filter-tag-objPrice'));
+    const objFields = await screen.findByTestId('compact-filter-range-fields');
+    const objInputs = Array.from(
+      objFields.querySelectorAll<HTMLInputElement>('input'),
+    );
+    expect(objInputs[0].value).toBe('30');
+    expect(objInputs[1].value).toBe('40');
+
+    fireEvent.click(screen.getByTestId('compact-filter-confirm'));
+    await expectPanelClosed('compact-filter-panel');
+    expect(formRef.current?.getFieldValue('objPrice')).toEqual([30, 40]);
+    expect(
+      screen.getByTestId('compact-filter-tag-objPrice').textContent,
+    ).toContain('30 - 40');
+
+    convertObjSpy.mockClear();
+    fireEvent.click(screen.getByTestId('compact-filter-tag-objPrice'));
+    const objFields2 = await screen.findByTestId('compact-filter-range-fields');
+    const objInputs2 = Array.from(
+      objFields2.querySelectorAll<HTMLInputElement>('input'),
+    );
+    expect(objInputs2[0].value).toBe('30');
+    expect(objInputs2[1].value).toBe('40');
+    expect(convertObjSpy).not.toHaveBeenCalled();
+  });
+
+  it('🪕 builtin range presets reject endpoints excluded by disabledDate, disabledTime, or locked-side order', async () => {
+    const formRef = React.createRef<ProFormInstance>();
+    const dateCalendarSpy = vi.fn();
+    const lockedCalendarSpy = vi.fn();
+    const timeCalendarSpy = vi.fn();
+    const dtCalendarSpy = vi.fn();
+
+    render(
+      <CompactFilter
+        formRef={formRef}
+        defaultActiveFields={['dateSpan', 'lockedSpan', 'timeSpan', 'dtSpan']}
+        initialValues={{
+          lockedSpan: [dayjs('2026-04-10'), dayjs('2026-04-12')],
+        }}
+      >
+        <CompactFilter.dateRange
+          name="dateSpan"
+          label="日期范围"
+          fieldProps={{
+            disabledDate: (current: dayjs.Dayjs) =>
+              current.format('YYYY-MM-DD') === '2026-04-07',
+            presets: [
+              {
+                label: '含禁用日',
+                value: [dayjs('2026-04-01'), dayjs('2026-04-07')],
+              },
+              {
+                label: '合法日期',
+                value: [dayjs('2026-04-01'), dayjs('2026-04-05')],
+              },
+            ],
+            onCalendarChange: dateCalendarSpy,
+          }}
+        />
+        <CompactFilter.dateRange
+          name="lockedSpan"
+          label="锁起点"
+          fieldProps={{
+            disabled: [true, false],
+            disabledDate: (
+              current: dayjs.Dayjs,
+              info?: { from?: dayjs.Dayjs },
+            ) =>
+              // 仅禁止超过 from 7 天的结束日；锁定起点自身 04-10 即使匹配也不应阻断
+              current.format('YYYY-MM-DD') === '2026-04-10' ||
+              Boolean(info?.from && current.diff(info.from, 'day') > 7),
+            presets: [
+              {
+                label: '早于锁定起点',
+                value: [dayjs('2026-04-01'), dayjs('2026-04-08')],
+              },
+              {
+                label: '超7天结束日',
+                value: [dayjs('2026-04-01'), dayjs('2026-04-20')],
+              },
+              {
+                label: '合法结束日',
+                value: [dayjs('2026-04-01'), dayjs('2026-04-15')],
+              },
+            ],
+            onCalendarChange: lockedCalendarSpy,
+          }}
+        />
+        <CompactFilter.timeRange
+          name="timeSpan"
+          label="时间范围"
+          fieldProps={{
+            disabledTime: () => ({
+              disabledHours: () => [22],
+              disabledMinutes: (hour: number) => (hour === 10 ? [30] : []),
+              disabledSeconds: (hour: number, minute: number) =>
+                hour === 11 && minute === 15 ? [45] : [],
+            }),
+            presets: [
+              {
+                label: '禁用小时',
+                value: [
+                  dayjs('2026-04-01 09:00:00'),
+                  dayjs('2026-04-01 22:00:00'),
+                ],
+              },
+              {
+                label: '禁用分钟',
+                value: [
+                  dayjs('2026-04-01 10:30:00'),
+                  dayjs('2026-04-01 12:00:00'),
+                ],
+              },
+              {
+                label: '禁用秒',
+                value: [
+                  dayjs('2026-04-01 09:00:00'),
+                  dayjs('2026-04-01 11:15:45'),
+                ],
+              },
+              {
+                label: '合法时间',
+                value: [
+                  dayjs('2026-04-01 09:00:00'),
+                  dayjs('2026-04-01 12:00:00'),
+                ],
+              },
+            ],
+            onCalendarChange: timeCalendarSpy,
+          }}
+        />
+        <CompactFilter.dateTimeRange
+          name="dtSpan"
+          label="日期时间"
+          fieldProps={{
+            disabledTime: (_date: dayjs.Dayjs, partial: 'start' | 'end') =>
+              partial === 'end' ? { disabledHours: () => [23] } : {},
+            presets: [
+              {
+                label: '禁结束点',
+                value: [
+                  dayjs('2026-04-01 08:00:00'),
+                  dayjs('2026-04-02 23:00:00'),
+                ],
+              },
+              {
+                label: '合法时间段',
+                value: [
+                  dayjs('2026-04-01 08:00:00'),
+                  dayjs('2026-04-02 18:00:00'),
+                ],
+              },
+            ],
+            onCalendarChange: dtCalendarSpy,
+          }}
+        />
+      </CompactFilter>,
+    );
+
+    // 1. dateRange：含 disabledDate 的预设不更新草稿；合法预设可更新并确认
+    fireEvent.click(screen.getByTestId('compact-filter-tag-dateSpan'));
+    await screen.findByTestId('compact-filter-range-presets');
+    const dateInputs = Array.from(
+      screen
+        .getByTestId('compact-filter-range-fields')
+        .querySelectorAll<HTMLInputElement>('input'),
+    );
+    fireEvent.click(screen.getByRole('button', { name: '含禁用日' }));
+    expect(dateInputs[0].value).toBe('');
+    expect(dateInputs[1].value).toBe('');
+    expect(dateCalendarSpy).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole('button', { name: '合法日期' }));
+    expect(dateInputs[0].value).toBe('2026-04-01');
+    expect(dateInputs[1].value).toBe('2026-04-05');
+    expect(dateCalendarSpy).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByTestId('compact-filter-confirm'));
+    await expectPanelClosed('compact-filter-panel');
+    expect(
+      screen.getByTestId('compact-filter-tag-dateSpan').textContent,
+    ).toContain('2026-04-01 - 2026-04-05');
+
+    // 2. disabled=[true, false]：跳过锁定起点校验，校验结束端时传入锁定起点作为 from，并拒绝早于锁定起点的预设
+    fireEvent.click(screen.getByTestId('compact-filter-tag-lockedSpan'));
+    await screen.findByTestId('compact-filter-range-presets');
+    const lockedInputs = Array.from(
+      screen
+        .getByTestId('compact-filter-range-fields')
+        .querySelectorAll<HTMLInputElement>('input'),
+    );
+    fireEvent.click(screen.getByRole('button', { name: '早于锁定起点' }));
+    expect(lockedInputs[1].value).toBe('2026-04-12');
+    fireEvent.click(screen.getByRole('button', { name: '超7天结束日' }));
+    expect(lockedInputs[1].value).toBe('2026-04-12');
+    expect(lockedCalendarSpy).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole('button', { name: '合法结束日' }));
+    expect(lockedInputs[0].value).toBe('2026-04-10');
+    expect(lockedInputs[1].value).toBe('2026-04-15');
+    expect(lockedCalendarSpy).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByTestId('compact-filter-confirm'));
+    await expectPanelClosed('compact-filter-panel');
+
+    // 3. timeRange：校验禁用小时/分钟/秒
+    fireEvent.click(screen.getByTestId('compact-filter-tag-timeSpan'));
+    await screen.findByTestId('compact-filter-range-presets');
+    const timeInputs = Array.from(
+      screen
+        .getByTestId('compact-filter-range-fields')
+        .querySelectorAll<HTMLInputElement>('input'),
+    );
+    fireEvent.click(screen.getByRole('button', { name: '禁用小时' }));
+    fireEvent.click(screen.getByRole('button', { name: '禁用分钟' }));
+    fireEvent.click(screen.getByRole('button', { name: '禁用秒' }));
+    expect(timeInputs[0].value).toBe('');
+    expect(timeInputs[1].value).toBe('');
+    expect(timeCalendarSpy).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole('button', { name: '合法时间' }));
+    expect(timeInputs[0].value).toBe('09:00:00');
+    expect(timeInputs[1].value).toBe('12:00:00');
+    expect(timeCalendarSpy).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByTestId('compact-filter-confirm'));
+    await expectPanelClosed('compact-filter-panel');
+
+    // 4. dateTimeRange：校验 showTime 禁用时间
+    fireEvent.click(screen.getByTestId('compact-filter-tag-dtSpan'));
+    await screen.findByTestId('compact-filter-range-presets');
+    const dtInputs = Array.from(
+      screen
+        .getByTestId('compact-filter-range-fields')
+        .querySelectorAll<HTMLInputElement>('input'),
+    );
+    fireEvent.click(screen.getByRole('button', { name: '禁结束点' }));
+    expect(dtInputs[0].value).toBe('');
+    expect(dtCalendarSpy).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole('button', { name: '合法时间段' }));
+    expect(dtInputs[0].value).toBe('2026-04-01 08:00:00');
+    expect(dtInputs[1].value).toBe('2026-04-02 18:00:00');
+    fireEvent.click(screen.getByTestId('compact-filter-confirm'));
+    await expectPanelClosed('compact-filter-panel');
+    expect(
+      screen.getByTestId('compact-filter-tag-dtSpan').textContent,
+    ).toContain('2026-04-01 08:00:00 - 2026-04-02 18:00:00');
+  });
 });

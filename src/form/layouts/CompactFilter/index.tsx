@@ -25,6 +25,7 @@ import type { CommonFormProps, ProFormInstance } from '../../BaseForm';
 import { BaseForm } from '../../BaseForm';
 import type { SubmitterProps } from '../../BaseForm/Submitter';
 import { genUrlSyncParams } from '../../BaseForm/useUrlSync';
+import type { ConvertValueTypeCache } from './builtinRange';
 import {
   isBuiltinRangeType,
   normalizeRangeOnConfirm,
@@ -363,6 +364,7 @@ const CompactFilterContainer: React.FC<{
   const textEditInputRef = useRef<InputRef>(null);
   const pendingPropRef = useRef<HTMLSpanElement>(null);
   const [pendingWrapBreak, setPendingWrapBreak] = useState(false);
+  const convertValueTypeCacheRef = useRef<ConvertValueTypeCache>(new Map());
 
   /** 本次通过添加区新插入、尚未确认取值的空标签（非文本字段），放弃编辑时移除 */
   const pendingNewKeyRef = useRef<string | null>(null);
@@ -604,7 +606,12 @@ const CompactFilterContainer: React.FC<{
       updateRangeDraft(
         toRangeDraft(
           field,
-          resolveRangeControlValue(field, value),
+          resolveRangeControlValue(
+            field,
+            value,
+            form.getFieldsValue(true) as Record<string, unknown>,
+            convertValueTypeCacheRef.current,
+          ),
           antdLocale?.DatePicker?.lang?.locale,
         ),
       );
@@ -936,7 +943,12 @@ const CompactFilterContainer: React.FC<{
       updateRangeDraft(
         toRangeDraft(
           field,
-          resolveRangeControlValue(field, current),
+          resolveRangeControlValue(
+            field,
+            current,
+            form.getFieldsValue(true) as Record<string, unknown>,
+            convertValueTypeCacheRef.current,
+          ),
           antdLocale?.DatePicker?.lang?.locale,
         ),
       );
@@ -1249,14 +1261,22 @@ const CompactFilterContainer: React.FC<{
   const renderChip = (field: FieldMeta, inAllPanel = false) => {
     const kind = kindMap.get(field.key) ?? 'generic';
     // 范围/通用面板编辑中，标签仍展示打开时的快照值，确定后才更新
+    const storeValue = getValueByPath(values, field.namePath);
     const displayValue =
       panel?.mode === 'edit' &&
       panel.key === field.key &&
       snapshotRef.current?.key === field.key
         ? snapshotRef.current.value
-        : getValueByPath(values, field.namePath);
+        : storeValue === undefined && !initializedFieldKeys.has(field.key)
+          ? form.getFieldValue(field.namePath)
+          : storeValue;
     const formatInputValue = isBuiltinRangeType(field.valueType)
-      ? resolveRangeControlValue(field, displayValue)
+      ? resolveRangeControlValue(
+          field,
+          displayValue,
+          form.getFieldsValue(true) as Record<string, unknown>,
+          convertValueTypeCacheRef.current,
+        )
       : displayValue;
     const valueText = formatValue(
       field.element,
