@@ -831,6 +831,14 @@ describe('LightFilter', () => {
       expect(picker.className).toContain('ant-picker-borderless');
       expect(picker.className).not.toContain('ant-picker-outlined');
     });
+
+    // 内嵌 picker 去除了内层焦点环，但外层 FieldLabel 必须保留可见的键盘聚焦指示器
+    const injectedCss = Array.from(document.head.querySelectorAll('style'))
+      .map((node) => node.textContent || '')
+      .join('\n');
+    expect(injectedCss).toMatch(
+      /\.ant-pro-core-field-label:not\(\.ant-pro-core-field-label-disabled\):has\(:focus-visible\)\{[^}]*outline:[^;]*solid/,
+    );
   });
 
   it(' 🪕 secondary LightFilter.input renders directly in more-filters popover, clears cleanly, and does not clobber outside fields', async () => {
@@ -910,6 +918,231 @@ describe('LightFilter', () => {
     await waitFor(() => {
       expect(ownerInput.value).toBe('张三');
       expect(onFinish).toHaveBeenLastCalledWith({ owner: '张三' });
+    });
+  });
+
+  it(' 🪕 secondary collapsed edits stay isolated until confirm and discarding restores committed values', async () => {
+    const onFinish = vi.fn();
+    const onValuesChange = vi.fn();
+    const formRef = React.createRef<ProFormInstance>();
+    const { container, baseElement } = render(
+      <LightFilter
+        formRef={formRef}
+        variant="outlined"
+        initialValues={{ status: 'open', owner: '张三', meta: { tag: 'v1' } }}
+        onValuesChange={onValuesChange}
+        onFinish={onFinish}
+      >
+        <LightFilter.select
+          name="status"
+          label="状态"
+          valueEnum={{ open: '待处理', closed: '已完成' }}
+        />
+        <LightFilter.input name="owner" label="负责人" secondary />
+        <LightFilter.input name={['meta', 'tag']} label="标签" secondary />
+      </LightFilter>,
+    );
+
+    const moreTrigger = await waitFor(() => {
+      const el = container.querySelector('.ant-pro-core-field-dropdown-label');
+      expect(el).toBeTruthy();
+      return el as HTMLElement;
+    });
+    fireEvent.click(moreTrigger);
+
+    const overlay = await waitFor(() => {
+      const el = baseElement.querySelector(
+        '.ant-pro-core-field-dropdown-content',
+      );
+      expect(el).toBeTruthy();
+      return el as HTMLElement;
+    });
+    const inputs = Array.from(
+      overlay.querySelectorAll<HTMLInputElement>('input'),
+    );
+    expect(inputs).toHaveLength(2);
+    expect(inputs[0].value).toBe('张三');
+    expect(inputs[1].value).toBe('v1');
+
+    // 输入草稿时不应写入主表单，也不应触发 onValuesChange / onFinish
+    fireEvent.change(inputs[0], { target: { value: '李四' } });
+    fireEvent.change(inputs[1], { target: { value: 'v2' } });
+    expect(inputs[0].value).toBe('李四');
+    expect(inputs[1].value).toBe('v2');
+    expect(onFinish).not.toHaveBeenCalled();
+    expect(onValuesChange).not.toHaveBeenCalled();
+    expect(formRef.current?.getFieldValue('owner')).toBe('张三');
+    expect(formRef.current?.getFieldValue(['meta', 'tag'])).toBe('v1');
+
+    // 不点确认直接点击外部关闭弹层再重新打开：草稿应被丢弃，恢复主表单已提交值
+    expect(moreTrigger.className).toContain('ant-popover-open');
+    fireEvent.mouseDown(document.body);
+    await waitFor(() => {
+      expect(moreTrigger.className).not.toContain('ant-popover-open');
+    });
+    expect(onFinish).not.toHaveBeenCalled();
+    expect(onValuesChange).not.toHaveBeenCalled();
+
+    fireEvent.click(moreTrigger);
+    await waitFor(() => {
+      expect(moreTrigger.className).toContain('ant-popover-open');
+      expect(inputs[0].value).toBe('张三');
+      expect(inputs[1].value).toBe('v1');
+    });
+
+    // 修改后点击确认，才一次性写入并提交主表单
+    fireEvent.change(inputs[0], { target: { value: '王五' } });
+    fireEvent.change(inputs[1], { target: { value: 'v3' } });
+    fireEvent.click(
+      baseElement.querySelector('[data-type="confirm"]') as HTMLElement,
+    );
+    await waitFor(() => {
+      expect(onFinish).toHaveBeenCalledTimes(1);
+      expect(onFinish).toHaveBeenLastCalledWith({
+        status: 'open',
+        owner: '王五',
+        meta: { tag: 'v3' },
+      });
+    });
+    expect(onValuesChange).toHaveBeenCalledTimes(1);
+  });
+
+  it(' 🪕 collapsed Select and DatePicker preserve full fieldProps.onChange arguments without premature submit', async () => {
+    const onFinish = vi.fn();
+    const selectOnChange = vi.fn();
+    const dateOnChange = vi.fn();
+    const { container, baseElement } = render(
+      <LightFilter collapse variant="filled" onFinish={onFinish}>
+        <LightFilter.select
+          name="status"
+          label="状态"
+          options={[
+            { label: '待处理', value: 'open' },
+            { label: '已完成', value: 'closed' },
+          ]}
+          fieldProps={{ onChange: selectOnChange }}
+        />
+        <LightFilter.date
+          name="createdAt"
+          label="创建日期"
+          fieldProps={{ onChange: dateOnChange }}
+        />
+      </LightFilter>,
+    );
+
+    const moreTrigger = await waitFor(() => {
+      const el = container.querySelector('.ant-pro-core-field-dropdown-label');
+      expect(el).toBeTruthy();
+      return el as HTMLElement;
+    });
+    fireEvent.click(moreTrigger);
+
+    const overlay = await waitFor(() => {
+      const el = baseElement.querySelector(
+        '.ant-pro-core-field-dropdown-content',
+      );
+      expect(el).toBeTruthy();
+      return el as HTMLElement;
+    });
+
+    // 1. Select：fieldProps.onChange 应保留 (value, option) 完整参数，且确认前不提交
+    const selectBox = overlay.querySelector('.ant-select') as HTMLElement;
+    expect(selectBox.className).toContain('ant-select-filled');
+    fireEvent.mouseDown(
+      selectBox.querySelector('.ant-select-selector') || selectBox,
+    );
+    const closedOption = await waitFor(() => {
+      const el = baseElement.querySelector(
+        '.ant-select-item-option[title="已完成"]',
+      );
+      expect(el).toBeTruthy();
+      return el as HTMLElement;
+    });
+    fireEvent.click(closedOption);
+
+    await waitFor(() => {
+      expect(selectOnChange).toHaveBeenCalledTimes(1);
+    });
+    expect(selectOnChange.mock.calls[0][0]).toBe('closed');
+    expect(selectOnChange.mock.calls[0][1]).toMatchObject({
+      label: '已完成',
+      value: 'closed',
+    });
+    expect(onFinish).not.toHaveBeenCalled();
+
+    // 2. DatePicker：fieldProps.onChange 应保留 (date, dateString) 完整参数，且确认前不提交
+    const dateInput = overlay.querySelector(
+      '.ant-picker input',
+    ) as HTMLInputElement;
+    fireEvent.mouseDown(dateInput);
+    fireEvent.click(dateInput);
+    const dateCell = await waitFor(() => {
+      const el = baseElement.querySelector(
+        '.ant-picker-cell-in-view .ant-picker-cell-inner',
+      );
+      expect(el).toBeTruthy();
+      return el as HTMLElement;
+    });
+    fireEvent.mouseDown(dateCell);
+    fireEvent.click(dateCell);
+
+    await waitFor(() => {
+      expect(dateOnChange).toHaveBeenCalledTimes(1);
+    });
+    expect(dayjs.isDayjs(dateOnChange.mock.calls[0][0])).toBe(true);
+    const pickedDateString = dateOnChange.mock.calls[0][1];
+    expect(typeof pickedDateString).toBe('string');
+    expect(pickedDateString).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    expect(onFinish).not.toHaveBeenCalled();
+
+    // 3. 点击确认：外层提交包含转换后的日期字符串与所选状态
+    fireEvent.click(
+      baseElement.querySelector('[data-type="confirm"]') as HTMLElement,
+    );
+    await waitFor(() => {
+      expect(onFinish).toHaveBeenCalledTimes(1);
+      expect(onFinish).toHaveBeenLastCalledWith({
+        status: 'closed',
+        createdAt: pickedDateString,
+      });
+    });
+  });
+
+  it(' 🪕 collapsed field-level initialValue resets cleanly alongside unnamed secondary items', async () => {
+    const onFinish = vi.fn();
+    const { container, baseElement } = render(
+      <LightFilter collapse onFinish={onFinish}>
+        <LightFilter.input name="remark" label="备注" initialValue="默认备注" />
+        <ProFormText label="无名项" />
+      </LightFilter>,
+    );
+
+    const moreTrigger = await waitFor(() => {
+      const el = container.querySelector('.ant-pro-core-field-dropdown-label');
+      expect(el).toBeTruthy();
+      return el as HTMLElement;
+    });
+    fireEvent.click(moreTrigger);
+
+    const overlay = await waitFor(() => {
+      const el = baseElement.querySelector(
+        '.ant-pro-core-field-dropdown-content',
+      );
+      expect(el).toBeTruthy();
+      return el as HTMLElement;
+    });
+    const remarkInput = overlay.querySelector<HTMLInputElement>('input')!;
+    expect(remarkInput.value).toBe('默认备注');
+
+    // 修改后点重置，应恢复字段自身的 initialValue
+    fireEvent.change(remarkInput, { target: { value: '临时内容' } });
+    const resetBtn = baseElement.querySelector(
+      '.ant-pro-core-dropdown-footer button:not([data-type="confirm"])',
+    ) as HTMLElement;
+    fireEvent.click(resetBtn);
+    await waitFor(() => {
+      expect(remarkInput.value).toBe('默认备注');
+      expect(onFinish).toHaveBeenLastCalledWith({ remark: '默认备注' });
     });
   });
 });

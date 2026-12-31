@@ -1,4 +1,6 @@
 ﻿import {
+  CompactFilter,
+  LightFilter,
   ProForm,
   ProFormFieldSet,
   ProFormText,
@@ -11,7 +13,9 @@ import {
   waitFor,
 } from '@testing-library/react';
 import { Input } from 'antd';
-import { afterEach, describe, expect, it } from 'vitest';
+import React from 'react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { ProFormInstance } from '../../src/form';
 
 afterEach(() => {
   cleanup();
@@ -228,5 +232,60 @@ describe('ProFormFieldSet', () => {
     expect(container.querySelector('#filedSet1')).toHaveValue('1');
     expect(container.querySelector('#filedSet2')).toHaveValue('2');
     expect(container.querySelector('#filedSet3')).toHaveValue('2-2');
+  });
+
+  it('😊 ProFormFieldSet preserves top-level onChange and single fieldProps.onChange on LightFilter and CompactFilter helpers', async () => {
+    const formRef = React.createRef<ProFormInstance>();
+    const lightTopOnChange = vi.fn();
+    const lightFieldOnChange = vi.fn();
+    const compactTopOnChange = vi.fn();
+    const compactFieldOnChange = vi.fn();
+
+    const { container } = render(
+      <ProForm formRef={formRef}>
+        <ProFormFieldSet name="pair">
+          <LightFilter.input
+            proFieldProps={{ light: false }}
+            onChange={lightTopOnChange}
+            fieldProps={{
+              id: 'light-helper-input',
+              onChange: lightFieldOnChange,
+            }}
+          />
+          <CompactFilter.input
+            onChange={compactTopOnChange}
+            fieldProps={{
+              id: 'compact-helper-input',
+              onChange: compactFieldOnChange,
+            }}
+          />
+        </ProFormFieldSet>
+      </ProForm>,
+    );
+
+    const lightInput = await waitFor(() => {
+      const el = container.querySelector<HTMLInputElement>(
+        '#light-helper-input',
+      );
+      expect(el).toBeTruthy();
+      return el!;
+    });
+    const compactInput = container.querySelector<HTMLInputElement>(
+      '#compact-helper-input',
+    )!;
+    expect(compactInput).toBeTruthy();
+    expect(
+      container.querySelectorAll('.ant-pro-core-field-label'),
+    ).toHaveLength(0);
+
+    fireEvent.change(lightInput, { target: { value: 'foo' } });
+    expect(lightTopOnChange).toHaveBeenCalledTimes(1);
+    expect(lightFieldOnChange).toHaveBeenCalledTimes(1);
+    expect(formRef.current?.getFieldValue('pair')).toEqual(['foo']);
+
+    fireEvent.change(compactInput, { target: { value: 'bar' } });
+    expect(compactTopOnChange).toHaveBeenCalledTimes(1);
+    expect(compactFieldOnChange).toHaveBeenCalledTimes(1);
+    expect(formRef.current?.getFieldValue('pair')).toEqual(['foo', 'bar']);
   });
 });

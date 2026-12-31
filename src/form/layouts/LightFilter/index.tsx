@@ -1,10 +1,11 @@
 import { FilterOutlined } from '@ant-design/icons';
-import { omit } from '@rc-component/util';
-import type { FormProps, PopoverProps } from 'antd';
-import { ConfigProvider } from 'antd';
+import { get, omit, set } from '@rc-component/util';
+import type { FormItemProps, FormProps, PopoverProps } from 'antd';
+import { ConfigProvider, Form } from 'antd';
 import { clsx } from 'clsx';
 import React, {
   useContext,
+  useEffect,
   useImperativeHandle,
   useMemo,
   useRef,
@@ -35,10 +36,18 @@ export type LightFilterLayoutProps<T, U = Record<string, unknown>> = {
 } & Omit<FormProps<T>, 'onFinish' | 'onReset'> &
   CommonFormProps<T, U>;
 
+type FilterNamePath = FormItemProps['name'];
+
+const toNamePath = (name: FilterNamePath): (string | number)[] => {
+  if (name === undefined || name === null || name === '') return [];
+  return Array.isArray(name) ? name : [name];
+};
+
 type FilterElement = React.ReactElement<{
   variant?: string;
   secondary?: boolean;
-  name: string;
+  name?: FilterNamePath;
+  initialValue?: unknown;
   valuePropName?: string;
   label?: React.ReactNode;
   fieldProps?: Record<string, unknown>;
@@ -46,10 +55,123 @@ type FilterElement = React.ReactElement<{
   formItemProps?: object;
   children?: React.ReactNode;
 }>;
+
+type CollapseFilterFormHandle = {
+  getValues: () => Record<string, unknown>;
+  setValues: (nextValues: Record<string, unknown>) => void;
+};
+
+const CollapseFilterForm = React.forwardRef<
+  CollapseFilterFormHandle,
+  {
+    collapseItems: FilterElement[];
+    collapseNames: (string | number)[][];
+    openVersion: number;
+    lightFilterClassName: string;
+    hashId: string;
+    variant: 'outlined' | 'filled' | 'borderless';
+    size?: SizeType;
+    layout?: FormProps['layout'];
+    placement?: TooltipPlacement;
+    getCommittedValues: () => Record<string, unknown>;
+  }
+>(
+  (
+    {
+      collapseItems,
+      collapseNames,
+      openVersion,
+      lightFilterClassName,
+      hashId,
+      variant,
+      size,
+      layout,
+      placement,
+      getCommittedValues,
+    },
+    ref,
+  ) => {
+    // 折叠弹层使用独立草稿 Form 承载输入态，避免输入时直接写入外层 BaseForm 并触发即时提交；
+    // 外层 FieldContext 仍继续向下透传，保留 valueType/transform 等提交元信息注册。
+    const [collapseForm] = Form.useForm<Record<string, unknown>>();
+    const getCommittedValuesRef = useRef(getCommittedValues);
+    getCommittedValuesRef.current = getCommittedValues;
+    const initialCollapseValues = useMemo(
+      () => getCommittedValuesRef.current(),
+      [],
+    );
+
+    useImperativeHandle(
+      ref,
+      () => ({
+        getValues: () =>
+          collapseForm.getFieldsValue(collapseNames) as Record<string, unknown>,
+        setValues: (nextValues) => {
+          collapseForm.setFieldsValue(nextValues);
+        },
+      }),
+      [collapseForm, collapseNames],
+    );
+
+    // Popover 关闭时 @rc-component/trigger 的 PopupContent 会冻结子树跳过渲染，
+    // 用单调递增的 openVersion 确保每次重新打开都能同步主表单已提交值、丢弃未确认草稿。
+    useEffect(() => {
+      collapseForm.setFieldsValue(getCommittedValuesRef.current());
+    }, [openVersion, collapseForm]);
+
+    return (
+      <Form
+        component={false}
+        form={collapseForm}
+        size={size}
+        layout={layout}
+        variant={variant === 'borderless' ? undefined : variant}
+        initialValues={initialCollapseValues}
+      >
+        {collapseItems.map((child, index) => {
+          const { key } = child;
+          const { name, fieldProps } = child.props;
+          const nameKey = toNamePath(name).join('.');
+          const newPlacement = fieldProps?.placement
+            ? fieldProps?.placement
+            : placement;
+          const collapseVariant =
+            fieldProps?.variant ??
+            (variant === 'borderless' ? undefined : variant);
+          return (
+            <div
+              className={clsx(`${lightFilterClassName}-line`, hashId)}
+              key={key ?? (nameKey || index)}
+            >
+              {React.cloneElement(child, {
+                // 折叠进「更多筛选」弹层的字段助手直接渲染常规表单项，
+                // 不再套第二层 LightWrapper 弹层，避免双层弹窗与值同步错位。
+                initialValue: undefined,
+                proFieldProps: {
+                  ...child.props.proFieldProps,
+                  light: false,
+                },
+                fieldProps: {
+                  ...fieldProps,
+                  placement: newPlacement,
+                  ...(collapseVariant !== undefined
+                    ? { variant: collapseVariant }
+                    : {}),
+                },
+              })}
+            </div>
+          );
+        })}
+      </Form>
+    );
+  },
+);
+
 const LightFilterContainer: React.FC<{
   items: React.ReactNode[];
   prefixCls: string;
   size?: SizeType;
+  layout?: FormProps['layout'];
   values: Record<string, unknown>;
   initialValues?: Record<string, unknown>;
   onValuesChange: (values: Record<string, unknown>) => void;
@@ -67,6 +189,7 @@ const LightFilterContainer: React.FC<{
     items,
     prefixCls,
     size = 'middle',
+    layout,
     collapse,
     collapseLabel,
     onValuesChange,
@@ -78,10 +201,13 @@ const LightFilterContainer: React.FC<{
     popoverProps,
   } = props;
   const intl = useIntl();
+  const outerForm = Form.useFormInstance();
   const lightFilterClassName = `${prefixCls}-light-filter`;
   const { wrapSSR, hashId } = useStyle(lightFilterClassName);
 
   const [open, setOpen] = useState<boolean>(false);
+  const [openVersion, setOpenVersion] = useState<number>(0);
+  const collapseFormRef = useRef<CollapseFilterFormHandle>(null);
 
   const { collapseItems, outsideItems } = useMemo(() => {
     const collapseItemsArr: FilterElement[] = [];
@@ -100,20 +226,16 @@ const LightFilterContainer: React.FC<{
     };
   }, [props.items, collapse]);
 
-  const pickCollapseValues = (source: Record<string, unknown>) => {
-    const picked: Record<string, unknown> = {};
-    collapseItems.forEach((child) => {
-      const { name } = child.props || {};
-      if (name && Object.prototype.hasOwnProperty.call(source, name)) {
-        picked[name] = source[name];
-      }
-    });
-    return picked;
-  };
-
-  const [moreValues, setMoreValues] = useState<Record<string, unknown>>(() =>
-    pickCollapseValues(values),
+  const collapseNames = useMemo(
+    () =>
+      collapseItems
+        .map((child) => toNamePath(child?.props?.name))
+        .filter((namePath) => namePath.length > 0),
+    [collapseItems],
   );
+
+  const getCommittedCollapseValues = () =>
+    (outerForm?.getFieldsValue(collapseNames) ?? {}) as Record<string, unknown>;
 
   const collapseLabelNode = useMemo(() => {
     if (collapseLabel) return collapseLabel;
@@ -193,14 +315,27 @@ const LightFilterContainer: React.FC<{
             className={clsx(`${lightFilterClassName}-item`, hashId)}
             key="more"
           >
+            {/* 在外层 BaseForm 中保留折叠字段的 store 注册，确保提交时包含已确认的折叠字段 */}
+            {collapseItems.map((child) => {
+              const namePath = toNamePath(child?.props?.name);
+              if (!namePath.length) return null;
+              return (
+                <Form.Item
+                  key={child.key ?? namePath.join('.')}
+                  name={child.props.name}
+                  initialValue={child.props.initialValue}
+                  noStyle
+                />
+              );
+            })}
             <FilterDropdown
               padding={24}
               open={open}
-              onOpenChange={(changeOpen) => {
-                if (changeOpen) {
-                  setMoreValues(pickCollapseValues(values));
+              onOpenChange={(nextOpen) => {
+                if (nextOpen) {
+                  setOpenVersion((prev) => prev + 1);
                 }
-                setOpen(changeOpen);
+                setOpen(nextOpen);
               }}
               placement={placement}
               popoverProps={popoverProps}
@@ -209,77 +344,41 @@ const LightFilterContainer: React.FC<{
               footer={{
                 clearText: intl.getMessage('tableForm.reset', '重置'),
                 onConfirm: () => {
-                  onValuesChange(pickCollapseValues(moreValues));
+                  onValuesChange(collapseFormRef.current?.getValues() ?? {});
                   setOpen(false);
                 },
                 onClear: () => {
-                  const resetValues = {} as Record<string, unknown>;
+                  let resetValues: Record<string, unknown> = {};
                   collapseItems.forEach((child) => {
-                    const { name } = child.props;
-                    resetValues[name] = initialValues?.[name];
+                    const { name, initialValue } = child.props || {};
+                    const namePath = toNamePath(name);
+                    if (namePath.length) {
+                      const nextInitial = get(initialValues, namePath);
+                      resetValues = set(
+                        resetValues,
+                        namePath,
+                        nextInitial !== undefined ? nextInitial : initialValue,
+                      );
+                    }
                   });
-                  setMoreValues((currentValues) => ({
-                    ...currentValues,
-                    ...resetValues,
-                  }));
+                  collapseFormRef.current?.setValues(resetValues);
                   onValuesChange(resetValues);
                 },
               }}
             >
-              {collapseItems.map((child, index) => {
-                const { key } = child;
-                const { name, fieldProps } = child.props;
-                const newFieldProps: Record<string, unknown> = {
-                  ...fieldProps,
-                  onChange: (e: unknown) => {
-                    const nextValue = (e as { target?: { value: unknown } })
-                      ?.target
-                      ? (e as { target: { value: unknown } }).target.value
-                      : e;
-                    setMoreValues((prev) => ({
-                      ...prev,
-                      [name]: nextValue,
-                    }));
-                    (
-                      fieldProps?.onChange as
-                        ((...args: unknown[]) => void) | undefined
-                    )?.(e);
-                    return false;
-                  },
-                };
-                if (Object.prototype.hasOwnProperty.call(moreValues, name)) {
-                  newFieldProps[child.props.valuePropName || 'value'] =
-                    moreValues[name];
-                }
-                const newPlacement = fieldProps?.placement
-                  ? fieldProps?.placement
-                  : placement;
-                const collapseVariant =
-                  fieldProps?.variant ??
-                  (variant === 'borderless' ? undefined : variant);
-                return (
-                  <div
-                    className={clsx(`${lightFilterClassName}-line`, hashId)}
-                    key={key ?? name ?? index}
-                  >
-                    {React.cloneElement(child, {
-                      // 折叠进「更多筛选」弹层的字段助手直接渲染常规表单项，
-                      // 不再套第二层 LightWrapper 弹层，避免双层弹窗与值同步错位。
-                      proFieldProps: {
-                        ...child.props.proFieldProps,
-                        light: false,
-                      },
-                      fieldProps: {
-                        ...newFieldProps,
-                        placement: newPlacement,
-                        ...(collapseVariant !== undefined
-                          ? { variant: collapseVariant }
-                          : {}),
-                      },
-                    })}
-                  </div>
-                );
-              })}
+              <CollapseFilterForm
+                ref={collapseFormRef}
+                collapseItems={collapseItems}
+                collapseNames={collapseNames}
+                openVersion={openVersion}
+                lightFilterClassName={lightFilterClassName}
+                hashId={hashId}
+                variant={variant}
+                size={size}
+                layout={layout}
+                placement={placement}
+                getCommittedValues={getCommittedCollapseValues}
+              />
             </FilterDropdown>
           </div>
         ) : null}
@@ -367,6 +466,7 @@ function LightFilterComponent<T = Record<string, unknown>>(
               prefixCls={prefixCls}
               items={filterItems}
               size={size}
+              layout={reset.layout}
               variant={mergedVariant}
               collapse={collapse}
               collapseLabel={collapseLabel}
@@ -376,16 +476,20 @@ function LightFilterComponent<T = Record<string, unknown>>(
               initialValues={initialValues}
               footerRender={footerRender}
               onValuesChange={(newValues: Record<string, unknown>) => {
-                const newAllValues = {
-                  ...values,
-                  ...newValues,
-                };
-                setValues(newAllValues);
                 formRef.current?.setFieldsValue(
-                  newAllValues as Parameters<
+                  newValues as Parameters<
                     ProFormInstance<T>['setFieldsValue']
                   >[0],
                 );
+                const newAllValues =
+                  (formRef.current?.getFieldsValue?.() as Record<
+                    string,
+                    unknown
+                  >) || {
+                    ...values,
+                    ...newValues,
+                  };
+                setValues(newAllValues);
                 formRef.current?.submit();
                 if (onValuesChange) {
                   onValuesChange(newValues as Partial<T>, newAllValues as T);

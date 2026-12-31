@@ -84,7 +84,7 @@ const FieldSet: React.FC<ProFormFieldSetProps> = (props) => {
           unknown
         >;
         proFieldProps?: Record<string, unknown>;
-        onChange?: (value: unknown) => void;
+        onChange?: (...args: unknown[]) => void;
         value?: unknown;
         readonly?: boolean;
       }>(item)
@@ -121,6 +121,7 @@ const FieldSet: React.FC<ProFormFieldSetProps> = (props) => {
               ...item?.props?.fieldProps,
               onChange: (...restParams: unknown[]) => {
                 fieldSetOnChange(restParams[0], index);
+                item?.props?.onChange?.(...restParams);
                 item?.props?.fieldProps?.onChange?.(...restParams);
               },
             },
@@ -131,9 +132,9 @@ const FieldSet: React.FC<ProFormFieldSetProps> = (props) => {
             key: index,
             ...(item.props || {}),
             value: safeValue[index],
-            onChange: (itemValue: unknown) => {
-              fieldSetOnChange(itemValue, index);
-              item.props.onChange?.(itemValue);
+            onChange: (...restParams: unknown[]) => {
+              fieldSetOnChange(restParams[0], index);
+              item.props.onChange?.(...restParams);
             },
           };
       return React.cloneElement(item, forkProps);
