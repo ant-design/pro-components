@@ -23,6 +23,13 @@ const genProStyle: GenerateStyle<ProToken> = (token) => {
       '&:hover': {
         backgroundColor: token.colorBgTextHover,
       },
+      // 内嵌控件去掉自身焦点环后，由外层 FieldLabel 提供内缩焦点指示。
+      [`&:not(${token.componentCls}-disabled)`]: {
+        '&:focus-visible, &:has(:focus-visible)': {
+          outline: `${addUnit(token.lineWidthFocus, token.calc)} solid ${token.colorPrimaryBorder}`,
+          outlineOffset: -2,
+        },
+      },
       '&-active': {
         paddingBlock: 0,
         paddingInline: 8,

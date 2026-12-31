@@ -801,7 +801,7 @@ describe('LightFilter', () => {
     });
   });
 
-  it(' 🪕 LightFilter embedded date/time pickers stay borderless inside FieldLabel without outer focus ring', async () => {
+  it(' 🪕 LightFilter embedded date/time pickers stay borderless and retain the FieldLabel focus ring', async () => {
     const { container } = render(
       <LightFilter
         variant="outlined"
@@ -838,12 +838,12 @@ describe('LightFilter', () => {
       expect(picker.className).not.toContain('ant-picker-outlined');
     });
 
-    // 外层 FieldLabel 不追加外扩蓝环，内嵌 picker 边框、阴影与焦点环被抑制
+    // 外层 FieldLabel 保留内缩焦点环，内嵌 picker 边框、阴影与焦点环被抑制
     const injectedCss = Array.from(document.head.querySelectorAll('style'))
       .map((node) => node.textContent || '')
       .join('\n');
-    expect(injectedCss).not.toMatch(
-      /\.ant-pro-core-field-label:not\(\.ant-pro-core-field-label-disabled\):has\(:focus-visible\)/,
+    expect(injectedCss).toMatch(
+      /\.ant-pro-core-field-label:not\(\.ant-pro-core-field-label-disabled\):has\(:focus-visible\)\{[^}]*outline:[^;]*solid[^}]*outline-offset:\s*-/,
     );
     const pickerFocusMatch = injectedCss.match(
       /\.ant-pro-core-field-label\s+\.ant-picker\.ant-picker:not\(\.ant-picker-disabled\):has\(input:focus-visible\)[^{]*\{([^}]*)\}/,
@@ -2505,7 +2505,7 @@ describe('LightFilter', () => {
       expect(innerSelect?.className).toContain('ant-select-borderless');
     });
 
-    // 保留 RangePicker 底部激活条以区分起止焦点，验证内嵌 select/picker 焦点规则实际抑制边框、阴影与焦点环，且外层 FieldLabel 不追加外扩蓝环
+    // 抑制内嵌 select/picker 的焦点环，保留 RangePicker 底部激活条和外层 FieldLabel 焦点环
     const injectedCss = Array.from(document.head.querySelectorAll('style'))
       .map((node) => node.textContent || '')
       .join('\n');
@@ -2524,8 +2524,8 @@ describe('LightFilter', () => {
     expect(injectedCss).not.toMatch(
       /\.ant-picker-active-bar\{[^}]*display:\s*none/,
     );
-    expect(injectedCss).not.toMatch(
-      /\.ant-pro-core-field-label:not\(\.ant-pro-core-field-label-disabled\):has\(:focus-visible\)/,
+    expect(injectedCss).toMatch(
+      /\.ant-pro-core-field-label:not\(\.ant-pro-core-field-label-disabled\):has\(:focus-visible\)\{[^}]*outline:[^;]*solid[^}]*outline-offset:\s*-/,
     );
   });
 
