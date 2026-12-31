@@ -586,9 +586,11 @@ export const BuiltinRangeFields: React.FC<BuiltinRangeFieldsProps> = ({
   const effectiveRangeType = resolveEffectiveRangeType(rangeType, fieldProps);
   const antdPickerLocale = antdLocale?.DatePicker?.lang?.locale;
   const defaultPanelMode: DatePickerPanelMode =
-    effectiveRangeType === 'digitRange' || effectiveRangeType === 'timeRange'
+    effectiveRangeType === 'digitRange'
       ? 'date'
-      : (dateRangePickerMode[effectiveRangeType] ?? 'date');
+      : effectiveRangeType === 'timeRange'
+        ? 'time'
+        : (dateRangePickerMode[effectiveRangeType] ?? 'date');
   const startControlledMode = resolveSideTuple<DatePickerPanelMode>(
     fieldProps.mode,
     0,
@@ -607,9 +609,12 @@ export const BuiltinRangeFields: React.FC<BuiltinRangeFieldsProps> = ({
     undefined,
     undefined,
   ]);
-  const prevFieldKeyRef = React.useRef(field.key);
-  if (prevFieldKeyRef.current !== field.key) {
-    prevFieldKeyRef.current = field.key;
+  const prevFieldMetaRef = React.useRef(
+    `${field.key}:${effectiveRangeType}:${defaultPanelMode}`,
+  );
+  const currentFieldMeta = `${field.key}:${effectiveRangeType}:${defaultPanelMode}`;
+  if (prevFieldMetaRef.current !== currentFieldMeta) {
+    prevFieldMetaRef.current = currentFieldMeta;
     panelModesRef.current = [
       startControlledMode ?? defaultPanelMode,
       endControlledMode ?? defaultPanelMode,
@@ -742,6 +747,127 @@ export const BuiltinRangeFields: React.FC<BuiltinRangeFieldsProps> = ({
   ]);
   const startCellRender = adaptCellRender(fieldProps.cellRender, 'start');
   const endCellRender = adaptCellRender(fieldProps.cellRender, 'end');
+  const startDefaultPickerValue =
+    resolveSideTuple<Dayjs>(fieldProps.defaultPickerValue, 0) ??
+    (!startDay && endDay ? endDay : undefined);
+  const endDefaultPickerValue =
+    resolveSideTuple<Dayjs>(fieldProps.defaultPickerValue, 1) ??
+    (!endDay && startDay ? startDay : undefined);
+  const startPickerValue = resolveSideTuple<Dayjs>(fieldProps.pickerValue, 0);
+  const endPickerValue = resolveSideTuple<Dayjs>(fieldProps.pickerValue, 1);
+  // 事件执行时实时读取另一端点模式，避免子控件切换模式未触发父组件重渲染时读到旧快照
+  const getStartMode = (): DatePickerPanelMode =>
+    startControlledMode ?? panelModesRef.current[0];
+  const getEndMode = (): DatePickerPanelMode =>
+    endControlledMode ?? panelModesRef.current[1];
+  const userOnPanelChange = fieldProps.onPanelChange as
+    | ((
+        values: [Dayjs | null, Dayjs | null],
+        modes: [DatePickerPanelMode, DatePickerPanelMode],
+      ) => void)
+    | undefined;
+  const userOnPickerValueChange = fieldProps.onPickerValueChange as
+    | ((
+        dates: [Dayjs, Dayjs],
+        info: {
+          source: 'reset' | 'panel';
+          range?: 'start' | 'end';
+          mode: [DatePickerPanelMode, DatePickerPanelMode];
+        },
+      ) => void)
+    | undefined;
+  // 只要外部监听了 onPanelChange 或 onPickerValueChange 任一回调，
+  // 两侧面板模式与浏览日期均同步追踪，避免只传其中一个回调时另一侧快照陈旧。
+  const trackPanelAndPickerState =
+    typeof userOnPanelChange === 'function' ||
+    typeof userOnPickerValueChange === 'function';
+  const handleStartPanelChange: SingleOnPanelChange | undefined =
+    trackPanelAndPickerState
+      ? (value, mode) => {
+          const nextModes: [DatePickerPanelMode, DatePickerPanelMode] = [
+            mode,
+            getEndMode(),
+          ];
+          panelModesRef.current = nextModes;
+          if (value) {
+            pickerValuesRef.current = [value, pickerValuesRef.current[1]];
+          }
+          userOnPanelChange?.(
+            [
+              value,
+              endPickerValue ?? pickerValuesRef.current[1] ?? endDay ?? null,
+            ],
+            nextModes,
+          );
+        }
+      : undefined;
+  const handleEndPanelChange: SingleOnPanelChange | undefined =
+    trackPanelAndPickerState
+      ? (value, mode) => {
+          const nextModes: [DatePickerPanelMode, DatePickerPanelMode] = [
+            getStartMode(),
+            mode,
+          ];
+          panelModesRef.current = nextModes;
+          if (value) {
+            pickerValuesRef.current = [pickerValuesRef.current[0], value];
+          }
+          userOnPanelChange?.(
+            [
+              startPickerValue ??
+                pickerValuesRef.current[0] ??
+                startDay ??
+                null,
+              value,
+            ],
+            nextModes,
+          );
+        }
+      : undefined;
+  const handleStartPickerValueChange: SingleOnPickerValueChange | undefined =
+    trackPanelAndPickerState
+      ? (value, info) => {
+          const nextModes: [DatePickerPanelMode, DatePickerPanelMode] = [
+            info.mode,
+            getEndMode(),
+          ];
+          const otherDate =
+            endPickerValue ??
+            pickerValuesRef.current[1] ??
+            endDefaultPickerValue ??
+            endDay ??
+            value;
+          panelModesRef.current = nextModes;
+          pickerValuesRef.current = [value, pickerValuesRef.current[1]];
+          userOnPickerValueChange?.([value, otherDate], {
+            source: info.source,
+            range: 'start',
+            mode: nextModes,
+          });
+        }
+      : undefined;
+  const handleEndPickerValueChange: SingleOnPickerValueChange | undefined =
+    trackPanelAndPickerState
+      ? (value, info) => {
+          const nextModes: [DatePickerPanelMode, DatePickerPanelMode] = [
+            getStartMode(),
+            info.mode,
+          ];
+          const otherDate =
+            startPickerValue ??
+            pickerValuesRef.current[0] ??
+            startDefaultPickerValue ??
+            startDay ??
+            value;
+          panelModesRef.current = nextModes;
+          pickerValuesRef.current = [pickerValuesRef.current[0], value];
+          userOnPickerValueChange?.([otherDate, value], {
+            source: info.source,
+            range: 'end',
+            mode: nextModes,
+          });
+        }
+      : undefined;
 
   if (effectiveRangeType === 'timeRange') {
     return (
@@ -762,10 +888,14 @@ export const BuiltinRangeFields: React.FC<BuiltinRangeFieldsProps> = ({
             aria-label={startLabel}
             placeholder={startPlaceholder}
             value={startDay}
+            defaultPickerValue={startDefaultPickerValue}
+            pickerValue={startPickerValue}
             defaultOpenValue={resolveSideTuple<Dayjs>(
               fieldProps.defaultOpenValue,
               0,
             )}
+            onPanelChange={handleStartPanelChange}
+            onPickerValueChange={handleStartPickerValueChange}
             disabledTime={
               adaptDisabledTime(
                 fieldProps.disabledTime,
@@ -796,10 +926,14 @@ export const BuiltinRangeFields: React.FC<BuiltinRangeFieldsProps> = ({
             aria-label={endLabel}
             placeholder={endPlaceholder}
             value={endDay}
+            defaultPickerValue={endDefaultPickerValue}
+            pickerValue={endPickerValue}
             defaultOpenValue={resolveSideTuple<Dayjs>(
               fieldProps.defaultOpenValue,
               1,
             )}
+            onPanelChange={handleEndPanelChange}
+            onPickerValueChange={handleEndPickerValueChange}
             disabledTime={
               adaptDisabledTime(
                 fieldProps.disabledTime,
@@ -831,106 +965,6 @@ export const BuiltinRangeFields: React.FC<BuiltinRangeFieldsProps> = ({
     : false;
   const userDisabledDate = fieldProps.disabledDate as
     ((date: Dayjs, info?: Record<string, unknown>) => boolean) | undefined;
-  const startDefaultPickerValue =
-    resolveSideTuple<Dayjs>(fieldProps.defaultPickerValue, 0) ??
-    (!startDay && endDay ? endDay : undefined);
-  const endDefaultPickerValue =
-    resolveSideTuple<Dayjs>(fieldProps.defaultPickerValue, 1) ??
-    (!endDay && startDay ? startDay : undefined);
-  const startPickerValue = resolveSideTuple<Dayjs>(fieldProps.pickerValue, 0);
-  const endPickerValue = resolveSideTuple<Dayjs>(fieldProps.pickerValue, 1);
-  const currentStartMode = startControlledMode ?? panelModesRef.current[0];
-  const currentEndMode = endControlledMode ?? panelModesRef.current[1];
-  const userOnPanelChange = fieldProps.onPanelChange as
-    | ((
-        values: [Dayjs | null, Dayjs | null],
-        modes: [DatePickerPanelMode, DatePickerPanelMode],
-      ) => void)
-    | undefined;
-  const handleStartPanelChange: SingleOnPanelChange | undefined =
-    typeof userOnPanelChange === 'function'
-      ? (value, mode) => {
-          const nextModes: [DatePickerPanelMode, DatePickerPanelMode] = [
-            mode,
-            currentEndMode,
-          ];
-          panelModesRef.current = nextModes;
-          userOnPanelChange(
-            [value, endPickerValue ?? endDay ?? null],
-            nextModes,
-          );
-        }
-      : undefined;
-  const handleEndPanelChange: SingleOnPanelChange | undefined =
-    typeof userOnPanelChange === 'function'
-      ? (value, mode) => {
-          const nextModes: [DatePickerPanelMode, DatePickerPanelMode] = [
-            currentStartMode,
-            mode,
-          ];
-          panelModesRef.current = nextModes;
-          userOnPanelChange(
-            [startPickerValue ?? startDay ?? null, value],
-            nextModes,
-          );
-        }
-      : undefined;
-  const userOnPickerValueChange = fieldProps.onPickerValueChange as
-    | ((
-        dates: [Dayjs, Dayjs],
-        info: {
-          source: 'reset' | 'panel';
-          range?: 'start' | 'end';
-          mode: [DatePickerPanelMode, DatePickerPanelMode];
-        },
-      ) => void)
-    | undefined;
-  const handleStartPickerValueChange: SingleOnPickerValueChange | undefined =
-    typeof userOnPickerValueChange === 'function'
-      ? (value, info) => {
-          const nextModes: [DatePickerPanelMode, DatePickerPanelMode] = [
-            info.mode,
-            currentEndMode,
-          ];
-          const otherDate =
-            endPickerValue ??
-            pickerValuesRef.current[1] ??
-            endDefaultPickerValue ??
-            endDay ??
-            value;
-          const nextValues: [Dayjs, Dayjs] = [value, otherDate];
-          panelModesRef.current = nextModes;
-          pickerValuesRef.current = nextValues;
-          userOnPickerValueChange(nextValues, {
-            source: info.source,
-            range: 'start',
-            mode: nextModes,
-          });
-        }
-      : undefined;
-  const handleEndPickerValueChange: SingleOnPickerValueChange | undefined =
-    typeof userOnPickerValueChange === 'function'
-      ? (value, info) => {
-          const nextModes: [DatePickerPanelMode, DatePickerPanelMode] = [
-            currentStartMode,
-            info.mode,
-          ];
-          const otherDate =
-            startPickerValue ??
-            pickerValuesRef.current[0] ??
-            startDefaultPickerValue ??
-            startDay ??
-            value;
-          const nextValues: [Dayjs, Dayjs] = [otherDate, value];
-          panelModesRef.current = nextModes;
-          pickerValuesRef.current = nextValues;
-          userOnPickerValueChange(nextValues, {
-            source: info.source,
-            range: 'end',
-            mode: nextModes,
-          });
-        }
-      : undefined;
 
   return (
     <div

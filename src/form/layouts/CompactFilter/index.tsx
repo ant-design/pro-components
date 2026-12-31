@@ -719,7 +719,10 @@ const CompactFilterContainer: React.FC<{
   const removeField = (field: FieldMeta, force = false) => {
     if (!force && isFieldLocked(field)) return;
     setActiveKeys((keys) => keys.filter((key) => key !== field.key));
-    if (pendingTextKeyRef.current === field.key) updatePendingTextKey(null);
+    if (pendingTextKeyRef.current === field.key) {
+      updatePendingTextKey(null);
+      setKeyword('');
+    }
     if (pendingNewKeyRef.current === field.key) {
       pendingNewKeyRef.current = null;
     }
@@ -852,13 +855,34 @@ const CompactFilterContainer: React.FC<{
     };
   }, [panel, allOpen, pendingTextKey, panelId, antdPrefixCls]);
 
-  // 面板打开后切 disabled/readonly：立即关闭面板、浮层与尾部待输入前缀
+  // 面板打开后切 disabled/readonly：立即关闭面板、浮层与尾部待输入前缀，
+  // 并同步取消该前缀的草稿文字，避免恢复启用后按回车落入其他字段。
   useEffect(() => {
     if (!interactiveDisabled) return;
     if (panelRef.current) closePanelRef.current('cancel');
     setAllOpen(false);
-    updatePendingTextKey(null);
+    if (pendingTextKeyRef.current) {
+      updatePendingTextKey(null);
+      setKeyword('');
+    }
   }, [interactiveDisabled]);
+
+  // 尾部前缀目标字段被动态移除、锁定或切换为非普通文本字段时，同步取消该前缀草稿
+  useEffect(() => {
+    if (!pendingTextKey) return;
+    const target = fieldMap.get(pendingTextKey);
+    if (
+      !target ||
+      kindMap.get(target.key) !== 'text' ||
+      target.password ||
+      interactiveDisabled ||
+      target.disabled ||
+      target.readonly
+    ) {
+      updatePendingTextKey(null);
+      setKeyword('');
+    }
+  }, [pendingTextKey, fieldMap, kindMap, interactiveDisabled]);
 
   // 面板外部点击关闭：Popover 不用 trigger="click" 的 outside dismiss——
   // 面板内嵌套弹层（日期/下拉选择器）渲染在 body 中，会被 rc-trigger
@@ -1003,11 +1027,22 @@ const CompactFilterContainer: React.FC<{
     allowSearch = true,
   ) => {
     const text = (rawText ?? keyword).trim();
-    const pendingField = pendingTextKeyRef.current
-      ? fieldMap.get(pendingTextKeyRef.current)
-      : undefined;
-    if (pendingField) {
+    const pendingKey = pendingTextKeyRef.current;
+    if (pendingKey) {
+      const pendingField = fieldMap.get(pendingKey);
       updatePendingTextKey(null);
+      if (
+        !pendingField ||
+        kindMap.get(pendingField.key) !== 'text' ||
+        pendingField.password ||
+        isFieldLocked(pendingField)
+      ) {
+        // 目标字段已失效（被动态移除或锁定）：取消定向草稿，不回落到自动关键字匹配
+        setKeyword('');
+        closePanel('cancel');
+        if (thenSearch && allowSearch) onSearch();
+        return;
+      }
       if (!text) {
         // 选中字段前缀但未输入内容：回车仅退出前缀不触发查询，
         // 点击搜索按钮则退出前缀并正常查询。

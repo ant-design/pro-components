@@ -5784,4 +5784,402 @@ describe('CompactFilter', () => {
     fireEvent.keyDown(tailInput, { key: 'Backspace', repeat: false });
     expect(screen.queryByTestId('compact-filter-tag-period')).toBeNull();
   });
+
+  it('🪕 timeRange forwards adapted onPickerValueChange tuples with time modes for both TimePickers', async () => {
+    const onPickerValueChangeSpy = vi.fn();
+    const cellRenderSpy = vi.fn(
+      (_current: unknown, info: { originNode: React.ReactNode }) =>
+        info.originNode,
+    );
+
+    render(
+      <CompactFilter
+        defaultActiveFields={['period']}
+        initialValues={{
+          period: [dayjs('2026-03-01 09:00:00'), dayjs('2026-03-01 18:00:00')],
+        }}
+      >
+        <CompactFilter.timeRange
+          name="period"
+          label="营业时段"
+          fieldProps={{
+            onPickerValueChange: onPickerValueChangeSpy,
+            cellRender: cellRenderSpy,
+          }}
+        />
+      </CompactFilter>,
+    );
+
+    fireEvent.click(await screen.findByTestId('compact-filter-tag-period'));
+    const rangeFields = await screen.findByTestId(
+      'compact-filter-range-fields',
+    );
+    const inputs = Array.from(
+      rangeFields.querySelectorAll<HTMLInputElement>('input'),
+    );
+    expect(inputs).toHaveLength(2);
+
+    // 打开开始时间并点选小时：应触发 onPickerValueChange 并携带日期元组与 ['time', 'time']
+    fireEvent.mouseDown(inputs[0]);
+    fireEvent.click(inputs[0]);
+    const startHourCell = await waitFor(() => {
+      const cells = Array.from(
+        document.querySelectorAll<HTMLElement>(
+          '.ant-picker-dropdown:not(.ant-picker-dropdown-hidden) .ant-picker-time-panel-column:first-child .ant-picker-time-panel-cell-inner',
+        ),
+      );
+      const cell = cells.find((el) => el.textContent === '10');
+      expect(cell).toBeTruthy();
+      return cell!;
+    });
+    onPickerValueChangeSpy.mockClear();
+    fireEvent.click(startHourCell);
+    await waitFor(() => {
+      expect(onPickerValueChangeSpy).toHaveBeenCalled();
+    });
+    const [startDates, startInfo] = onPickerValueChangeSpy.mock.calls.at(
+      -1,
+    ) as [
+      [dayjs.Dayjs, dayjs.Dayjs],
+      { source: string; range: string; mode: [string, string] },
+    ];
+    expect(Array.isArray(startDates)).toBe(true);
+    expect(startDates).toHaveLength(2);
+    expect(startInfo.range).toBe('start');
+    expect(startInfo.mode).toEqual(['time', 'time']);
+    expect(cellRenderSpy).toHaveBeenCalled();
+
+    const startOkBtn = document.querySelector<HTMLButtonElement>(
+      '.ant-picker-dropdown:not(.ant-picker-dropdown-hidden) .ant-picker-ok button',
+    );
+    if (startOkBtn) fireEvent.click(startOkBtn);
+
+    // 打开结束时间并点选小时：range 为 'end'，mode 仍为 ['time', 'time']
+    fireEvent.mouseDown(inputs[1]);
+    fireEvent.click(inputs[1]);
+    const endHourCell = await waitFor(() => {
+      const dropdowns = Array.from(
+        document.querySelectorAll<HTMLElement>(
+          '.ant-picker-dropdown:not(.ant-picker-dropdown-hidden)',
+        ),
+      );
+      const lastDropdown = dropdowns.at(-1);
+      const cells = Array.from(
+        lastDropdown?.querySelectorAll<HTMLElement>(
+          '.ant-picker-time-panel-column:first-child .ant-picker-time-panel-cell-inner',
+        ) ?? [],
+      );
+      const cell = cells.find((el) => el.textContent === '20');
+      expect(cell).toBeTruthy();
+      return cell!;
+    });
+    onPickerValueChangeSpy.mockClear();
+    fireEvent.click(endHourCell);
+    await waitFor(() => {
+      expect(onPickerValueChangeSpy).toHaveBeenCalled();
+    });
+    const [endDates, endInfo] = onPickerValueChangeSpy.mock.calls.at(-1) as [
+      [dayjs.Dayjs, dayjs.Dayjs],
+      { source: string; range: string; mode: [string, string] },
+    ];
+    expect(Array.isArray(endDates)).toBe(true);
+    expect(endDates).toHaveLength(2);
+    expect(endInfo.range).toBe('end');
+    expect(endInfo.mode).toEqual(['time', 'time']);
+  });
+
+  it('🪕 dateRange onPanelChange and onPickerValueChange read live other-side panel mode without parent rerender', async () => {
+    const onPanelChangeSpy = vi.fn();
+    const onPickerValueChangeSpy = vi.fn();
+
+    render(
+      <CompactFilter
+        defaultActiveFields={['createdAt']}
+        initialValues={{
+          createdAt: [dayjs('2026-03-01'), dayjs('2026-04-01')],
+        }}
+      >
+        <CompactFilter.dateRange
+          name="createdAt"
+          label="创建时间"
+          fieldProps={{
+            onPanelChange: onPanelChangeSpy,
+            onPickerValueChange: onPickerValueChangeSpy,
+          }}
+        />
+      </CompactFilter>,
+    );
+
+    fireEvent.click(await screen.findByTestId('compact-filter-tag-createdAt'));
+    const rangeFields = await screen.findByTestId(
+      'compact-filter-range-fields',
+    );
+    const inputs = Array.from(
+      rangeFields.querySelectorAll<HTMLInputElement>('input'),
+    );
+
+    // 1. 开始端切到年份面板（父组件未重渲染）
+    fireEvent.mouseDown(inputs[0]);
+    fireEvent.click(inputs[0]);
+    const yearBtn = await waitFor(() => {
+      const btn = document.querySelector<HTMLButtonElement>(
+        '.ant-picker-dropdown:not(.ant-picker-dropdown-hidden) .ant-picker-year-btn',
+      );
+      expect(btn).toBeTruthy();
+      return btn!;
+    });
+    fireEvent.click(yearBtn);
+    await waitFor(() => {
+      expect(onPanelChangeSpy).toHaveBeenCalled();
+    });
+    expect(onPanelChangeSpy.mock.calls.at(-1)?.[1]).toEqual(['year', 'date']);
+
+    // 2. 不触发父组件重渲染，直接操作结束端翻月：应读取到开始端最新的 'year' 模式
+    fireEvent.mouseDown(inputs[1]);
+    fireEvent.click(inputs[1]);
+    const endNextBtn = await waitFor(() => {
+      const dropdowns = Array.from(
+        document.querySelectorAll<HTMLElement>(
+          '.ant-picker-dropdown:not(.ant-picker-dropdown-hidden)',
+        ),
+      );
+      const btn = dropdowns
+        .at(-1)
+        ?.querySelector<HTMLButtonElement>('.ant-picker-header-next-btn');
+      expect(btn).toBeTruthy();
+      return btn!;
+    });
+    onPanelChangeSpy.mockClear();
+    onPickerValueChangeSpy.mockClear();
+    fireEvent.click(endNextBtn);
+    await waitFor(() => {
+      expect(onPanelChangeSpy).toHaveBeenCalled();
+      expect(onPickerValueChangeSpy).toHaveBeenCalled();
+    });
+    expect(onPanelChangeSpy.mock.calls.at(-1)?.[1]).toEqual(['year', 'date']);
+    const [, endPvInfo] = onPickerValueChangeSpy.mock.calls.at(-1) as [
+      [dayjs.Dayjs, dayjs.Dayjs],
+      { range: string; mode: [string, string] },
+    ];
+    expect(endPvInfo.range).toBe('end');
+    expect(endPvInfo.mode).toEqual(['year', 'date']);
+  });
+
+  it('🪕 invalidating pending text prefix via disabled toggle or dynamic field removal cancels its draft instead of writing to another field', async () => {
+    const onFinish = vi.fn();
+
+    const renderFilter = (opts: {
+      disabled?: boolean;
+      includeB?: boolean;
+      disableB?: boolean;
+    }) => (
+      <CompactFilter disabled={opts.disabled} onFinish={onFinish}>
+        <CompactFilter.input name="a" label="字段A" />
+        {opts.includeB !== false ? (
+          <CompactFilter.input
+            name="b"
+            label="字段B"
+            fieldProps={{ disabled: opts.disableB }}
+          />
+        ) : null}
+      </CompactFilter>
+    );
+
+    const { container, rerender } = render(renderFilter({}));
+    const getTailInput = () =>
+      container.querySelector<HTMLInputElement>(
+        '.ant-pro-form-compact-filter-search input',
+      )!;
+
+    // 1. 选 B 并输入草稿 -> 禁用再恢复启用 -> 草稿应已取消，回车不会误写到 A
+    fireEvent.click(getTailInput());
+    fireEvent.click(await screen.findByTestId('compact-filter-add-b'));
+    expect(screen.getByTestId('compact-filter-pending-b')).toBeTruthy();
+    fireEvent.change(getTailInput(), { target: { value: 'for-B' } });
+
+    rerender(renderFilter({ disabled: true }));
+    await waitFor(() => {
+      expect(screen.queryByTestId('compact-filter-pending-b')).toBeNull();
+      expect(getTailInput().value).toBe('');
+    });
+
+    rerender(renderFilter({ disabled: false }));
+    fireEvent.keyDown(getTailInput(), { key: 'Enter' });
+    fireEvent.keyUp(getTailInput(), { key: 'Enter' });
+    await waitFor(() => {
+      expect(onFinish).toHaveBeenCalledTimes(1);
+    });
+    expect(onFinish).toHaveBeenLastCalledWith({});
+    expect(screen.queryByTestId('compact-filter-tag-a')).toBeNull();
+
+    // 2. 选 B 并输入草稿 -> 动态移除字段 B -> 草稿取消，回车不误写到 A
+    onFinish.mockClear();
+    fireEvent.click(getTailInput());
+    fireEvent.click(await screen.findByTestId('compact-filter-add-b'));
+    fireEvent.change(getTailInput(), { target: { value: 'for-B-removed' } });
+    rerender(renderFilter({ includeB: false }));
+    await waitFor(() => {
+      expect(screen.queryByTestId('compact-filter-pending-b')).toBeNull();
+      expect(getTailInput().value).toBe('');
+    });
+    fireEvent.keyDown(getTailInput(), { key: 'Enter' });
+    fireEvent.keyUp(getTailInput(), { key: 'Enter' });
+    await waitFor(() => {
+      expect(onFinish).toHaveBeenCalledTimes(1);
+    });
+    expect(onFinish).toHaveBeenLastCalledWith({});
+    expect(screen.queryByTestId('compact-filter-tag-a')).toBeNull();
+
+    // 3. 选 B 并输入草稿 -> 动态禁用字段 B -> 草稿同步取消，回车不误写到 A
+    onFinish.mockClear();
+    rerender(renderFilter({ includeB: true, disableB: false }));
+    fireEvent.click(getTailInput());
+    fireEvent.click(await screen.findByTestId('compact-filter-add-b'));
+    fireEvent.change(getTailInput(), { target: { value: 'for-B-locked' } });
+    rerender(renderFilter({ includeB: true, disableB: true }));
+    await waitFor(() => {
+      expect(screen.queryByTestId('compact-filter-pending-b')).toBeNull();
+      expect(getTailInput().value).toBe('');
+    });
+    fireEvent.keyDown(getTailInput(), { key: 'Enter' });
+    fireEvent.keyUp(getTailInput(), { key: 'Enter' });
+    await waitFor(() => {
+      expect(onFinish).toHaveBeenCalledTimes(1);
+    });
+    expect(onFinish).toHaveBeenLastCalledWith({});
+    expect(screen.queryByTestId('compact-filter-tag-a')).toBeNull();
+  });
+
+  it('🪕 covers pending prefix interactions, external reset sync on open editors, function popoverProps.styles, and range edge paths', async () => {
+    const formRef = React.createRef<ProFormInstance>();
+    const onFinish = vi.fn();
+
+    const { container } = render(
+      <CompactFilter
+        formRef={formRef}
+        defaultActiveFields={['keyword']}
+        initialValues={{
+          keyword: 'init-kw',
+          amount: [10, 20],
+          monthSpan: [dayjs('2026-02-01'), dayjs('2026-05-01')],
+          quarterSpan: [dayjs('2026-01-01'), dayjs('2026-07-01')],
+          yearSpan: [dayjs('2025-01-01'), dayjs('2027-01-01')],
+        }}
+        popoverProps={{
+          styles: () => ({ container: { borderRadius: 12 } }),
+        }}
+        onFinish={onFinish}
+      >
+        <CompactFilter.input name="keyword" label="关键词" />
+        <CompactFilter.input name="note" label="备注" />
+        <CompactFilter.digitRange
+          name="amount"
+          label="金额"
+          normalize={(val: unknown) => (val === undefined ? [] : val)}
+        />
+        <CompactFilter.monthRange name="monthSpan" label="月份" />
+        <CompactFilter.quarterRange name="quarterSpan" label="季度" />
+        <CompactFilter.yearRange name="yearSpan" label="年份" />
+      </CompactFilter>,
+    );
+
+    const tailInput = container.querySelector<HTMLInputElement>(
+      '.ant-pro-form-compact-filter-search input',
+    )!;
+
+    // 1. popoverProps.styles 函数形态：菜单态归零 padding 且合并自定义 container 样式
+    fireEvent.click(tailInput);
+    const addPanel = await screen.findByTestId('compact-filter-add-panel');
+    const addContainer = addPanel.closest(
+      '.ant-popover-container',
+    ) as HTMLElement;
+    expect(addContainer.style.padding).toBe('0px');
+    expect(addContainer.style.borderRadius).toBe('12px');
+
+    // 2. 选中前缀后：点击前缀保持聚焦、空输入回车退出前缀不查询、再选后点搜索按钮退出并查询
+    fireEvent.click(screen.getByTestId('compact-filter-add-note'));
+    const pendingEl = screen.getByTestId('compact-filter-pending-note');
+    fireEvent.mouseDown(pendingEl);
+    fireEvent.click(pendingEl);
+    fireEvent.keyDown(tailInput, { key: 'Enter' });
+    expect(screen.queryByTestId('compact-filter-pending-note')).toBeNull();
+    expect(onFinish).not.toHaveBeenCalled();
+
+    fireEvent.click(tailInput);
+    fireEvent.click(await screen.findByTestId('compact-filter-add-note'));
+    fireEvent.click(
+      container.querySelector('.ant-input-search-btn') as HTMLElement,
+    );
+    await waitFor(() => {
+      expect(onFinish).toHaveBeenCalledTimes(1);
+    });
+    expect(screen.queryByTestId('compact-filter-pending-note')).toBeNull();
+
+    // 3. 前缀存在时点标签会取消前缀并打开标签编辑；再次点击同一标签关闭；键盘 Enter 打开
+    fireEvent.click(tailInput);
+    fireEvent.click(await screen.findByTestId('compact-filter-add-note'));
+    expect(screen.getByTestId('compact-filter-pending-note')).toBeTruthy();
+    const kwTag = screen.getByTestId('compact-filter-tag-keyword');
+    fireEvent.click(kwTag);
+    expect(screen.queryByTestId('compact-filter-pending-note')).toBeNull();
+    const textInput = (
+      await screen.findByTestId('compact-filter-panel')
+    ).querySelector('input') as HTMLInputElement;
+    expect(textInput.value).toBe('init-kw');
+
+    // 外部 resetFields 命中正在编辑的文本面板：同步草稿
+    fireEvent.change(textInput, { target: { value: 'draft-kw' } });
+    act(() => {
+      formRef.current?.resetFields(['keyword']);
+    });
+    await waitFor(() => {
+      expect(textInput.value).toBe('init-kw');
+    });
+
+    // 清空钉住的 defaultActiveFields 文本字段：保留标签但值为 undefined
+    fireEvent.change(textInput, { target: { value: '   ' } });
+    fireEvent.click(screen.getByTestId('compact-filter-confirm'));
+    await expectPanelClosed('compact-filter-panel');
+    expect(screen.getByTestId('compact-filter-tag-keyword')).toBeTruthy();
+    expect(formRef.current?.getFieldValue('keyword')).toBeUndefined();
+
+    // 键盘 Enter 打开标签面板，再次点同标签关闭
+    fireEvent.keyDown(kwTag, { key: 'Enter' });
+    await screen.findByTestId('compact-filter-panel');
+    fireEvent.click(kwTag);
+    await expectPanelClosed('compact-filter-panel');
+
+    // 4. 外部 resetFields 命中正在编辑的内置范围面板；清空后 normalize 返回 [] 时移除非钉住标签
+    fireEvent.click(screen.getByTestId('compact-filter-tag-amount'));
+    const rangeFields = await screen.findByTestId(
+      'compact-filter-range-fields',
+    );
+    const rangeInputs = Array.from(
+      rangeFields.querySelectorAll<HTMLInputElement>('input'),
+    );
+    fireEvent.change(rangeInputs[0], { target: { value: '99' } });
+    act(() => {
+      formRef.current?.resetFields(['amount']);
+    });
+    await waitFor(() => {
+      expect(rangeInputs[0].value).toBe('10');
+    });
+    fireEvent.change(rangeInputs[0], { target: { value: '' } });
+    fireEvent.change(rangeInputs[1], { target: { value: '' } });
+    fireEvent.click(screen.getByTestId('compact-filter-confirm'));
+    await expectPanelClosed('compact-filter-panel');
+    expect(screen.queryByTestId('compact-filter-tag-amount')).toBeNull();
+    expect(formRef.current?.getFieldValue('amount')).toEqual([]);
+
+    // 5. compareDateByUnit 覆盖 month / quarter / year 单位比较
+    expect(
+      compareDateByUnit(dayjs('2026-02-28'), dayjs('2026-02-01'), 'month'),
+    ).toBe(0);
+    expect(
+      compareDateByUnit(dayjs('2026-03-01'), dayjs('2026-01-15'), 'quarter'),
+    ).toBe(0);
+    expect(
+      compareDateByUnit(dayjs('2026-12-31'), dayjs('2026-01-01'), 'year'),
+    ).toBe(0);
+  });
 });
