@@ -43,6 +43,9 @@ import {
   isEmptyValue,
 } from './utils';
 
+const useIsomorphicLayoutEffect =
+  typeof window !== 'undefined' ? useLayoutEffect : useEffect;
+
 export type BaseCompactFilterProps = {
   className?: string;
   /**
@@ -438,7 +441,7 @@ const CompactFilterContainer: React.FC<{
     editingField && snapshotRef.current?.openingSelect
       ? form.getFieldValue(editingField.namePath)
       : undefined;
-  useLayoutEffect(() => {
+  useIsomorphicLayoutEffect(() => {
     const snapshot = snapshotRef.current;
     if (
       !editingField ||
