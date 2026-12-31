@@ -37,6 +37,7 @@ import type {
   ProFormRef,
 } from '../../BaseForm';
 import { BaseForm } from '../../BaseForm';
+import type { FieldContextProps } from '../../FieldContext';
 import FieldContext from '../../FieldContext';
 import type { LightFilterFooterRender } from '../../typing';
 import { lightFilterFieldComponents } from './lightFilterFieldComponents';
@@ -281,6 +282,19 @@ const CollapseFilterForm = React.forwardRef<
     dateFormatter: CommonFormProps['dateFormatter'];
     omitNil: boolean;
     outerForm: FormInstance | undefined;
+    mergedFieldsValueTypeRef: React.MutableRefObject<
+      Record<
+        string,
+        { valueType?: ProFieldValueType; dateFormat?: string } | unknown
+      >
+    >;
+    mergedTransformKeyRef: React.MutableRefObject<
+      Record<string, SearchTransformKeyFn | unknown>
+    >;
+    getMergedRawValuesRef: React.MutableRefObject<
+      () => Record<string, unknown> | undefined
+    >;
+    onDraftChange: () => void;
   }
 >(
   (
@@ -300,6 +314,10 @@ const CollapseFilterForm = React.forwardRef<
       dateFormatter,
       omitNil,
       outerForm,
+      mergedFieldsValueTypeRef,
+      mergedTransformKeyRef,
+      getMergedRawValuesRef,
+      onDraftChange,
     },
     ref,
   ) => {
@@ -319,17 +337,8 @@ const CollapseFilterForm = React.forwardRef<
     // 记录动态发现字段（未命名包装组件 / ProFormDependency 内字段）首次挂载时的初始值，
     // 避免调用 resetFields() 触发 rc-field-form 递增 resetCount 重建 DOM 节点。
     const dynamicInitialValuesRef = useRef<Map<string, unknown>>(new Map());
-    const collapseFieldsValueTypeRef = useRef<
-      Record<
-        string,
-        { valueType?: ProFieldValueType; dateFormat?: string } | unknown
-      >
-    >({});
-    const collapseTransformKeyRef = useRef<
-      Record<string, SearchTransformKeyFn | unknown>
-    >({});
 
-    const formatDraftValues = useCallback(
+    const formatMergedValues = useCallback(
       (
         rawValues: Record<string, unknown>,
         paramsOmitNil: boolean,
@@ -339,31 +348,91 @@ const CollapseFilterForm = React.forwardRef<
           conversionMomentValue(
             rawValues,
             dateFormatter ?? 'string',
-            collapseFieldsValueTypeRef.current as Parameters<
+            mergedFieldsValueTypeRef.current as Parameters<
               typeof conversionMomentValue
             >[2],
             paramsOmitNil,
             undefined,
-            collapseTransformKeyRef.current as Parameters<
+            mergedTransformKeyRef.current as Parameters<
               typeof conversionMomentValue
             >[5],
           ),
-          collapseTransformKeyRef.current as Parameters<
+          mergedTransformKeyRef.current as Parameters<
             typeof transformKeySubmitValue
           >[1],
           paramsOmitNil,
           transformNil,
         ) as Record<string, unknown>,
-      [dateFormatter],
+      [dateFormatter, mergedFieldsValueTypeRef, mergedTransformKeyRef],
+    );
+
+    const getPrunedCollapsePaths = useCallback(
+      () => pruneDescendantPaths(getRegisteredPaths(collapseForm)),
+      [collapseForm],
     );
 
     const isCollapsePath = useCallback(
       (targetPath: InternalNamePath): boolean =>
         targetPath.length > 0 &&
-        getRegisteredPaths(collapseForm).some((registered) =>
+        getPrunedCollapsePaths().some((registered) =>
           isSameOrDescendantPath(targetPath, registered),
         ),
-      [collapseForm],
+      [getPrunedCollapsePaths],
+    );
+
+    const hasCollapseDescendant = useCallback(
+      (ancestorPath: InternalNamePath): boolean =>
+        ancestorPath.length > 0 &&
+        mergeUniquePaths(
+          getPrunedCollapsePaths(),
+          dynamicNamesRef.current,
+        ).some((candidate) => isStrictDescendantPath(candidate, ancestorPath)),
+      [getPrunedCollapsePaths],
+    );
+
+    /**
+     * 按叶子路径将折叠表单草稿叠加到外层值之上，保留同对象/同数组的外显兄弟字段，
+     * 并移除外层已确认但当前在草稿中已卸载的动态折叠占位路径。
+     */
+    const buildMergedStore = useCallback(
+      (allData?: true): Record<string, unknown> => {
+        const outerBase = allData
+          ? parentProFormContext?.formRef?.current?.getFieldsValue?.(true)
+          : parentProFormContext?.formRef?.current?.getFieldsValue?.();
+        let merged = isPlainStoreObject(outerBase)
+          ? (cloneStoreValue(outerBase) as Record<string, unknown>)
+          : {};
+        const prunedCollapsePaths = getPrunedCollapsePaths();
+        dynamicNamesRef.current.forEach((placeholderPath) => {
+          const covered = prunedCollapsePaths.some(
+            (activePath) =>
+              isSameOrDescendantPath(placeholderPath, activePath) ||
+              isStrictDescendantPath(activePath, placeholderPath),
+          );
+          if (!covered) {
+            deletePathInClone(merged, placeholderPath);
+          }
+        });
+        prunedCollapsePaths.forEach((namePath) => {
+          merged = set(merged, namePath, collapseForm.getFieldValue(namePath));
+        });
+        return merged;
+      },
+      [collapseForm, getPrunedCollapsePaths, parentProFormContext],
+    );
+
+    const getCollapseFieldsFormatValue = useCallback(
+      (
+        allData?: true,
+        omitNilParam?: boolean,
+        transformNil?: boolean,
+      ): Record<string, unknown> =>
+        formatMergedValues(
+          buildMergedStore(allData),
+          omitNilParam !== undefined ? omitNilParam : omitNil,
+          transformNil,
+        ),
+      [buildMergedStore, formatMergedValues, omitNil],
     );
 
     const getCollapseFieldFormatValueObject = useCallback(
@@ -373,12 +442,28 @@ const CollapseFilterForm = React.forwardRef<
         transformNil?: boolean,
       ): Record<string, unknown> => {
         const namePath = toNamePath(paramsNameList);
+        const resolvedOmitNil =
+          omitNilParam !== undefined ? omitNilParam : omitNil;
+        if (!namePath.length) {
+          return getCollapseFieldsFormatValue(
+            undefined,
+            omitNilParam,
+            transformNil,
+          );
+        }
         if (isCollapsePath(namePath)) {
           const value = collapseForm.getFieldValue(namePath);
-          const obj = set({}, namePath, value);
-          return formatDraftValues(
-            obj,
-            omitNilParam !== undefined ? omitNilParam : omitNil,
+          return formatMergedValues(
+            set({}, namePath, value),
+            resolvedOmitNil,
+            transformNil,
+          );
+        }
+        if (hasCollapseDescendant(namePath)) {
+          const value = get(buildMergedStore(true), namePath);
+          return formatMergedValues(
+            set({}, namePath, value),
+            resolvedOmitNil,
             transformNil,
           );
         }
@@ -391,10 +476,49 @@ const CollapseFilterForm = React.forwardRef<
         );
       },
       [
+        buildMergedStore,
         collapseForm,
-        formatDraftValues,
+        formatMergedValues,
+        getCollapseFieldsFormatValue,
+        hasCollapseDescendant,
         isCollapsePath,
         omitNil,
+        parentProFormContext,
+      ],
+    );
+
+    const getCollapseFieldFormatValue = useCallback(
+      (paramsNameList?: FilterNamePath, omitNilParam?: boolean): unknown => {
+        const namePath = toNamePath(paramsNameList);
+        if (isCollapsePath(namePath) || hasCollapseDescendant(namePath)) {
+          const transformed = getCollapseFieldFormatValueObject(
+            namePath,
+            omitNilParam,
+          );
+          const result = get(transformed, namePath);
+          const parentValue =
+            namePath.length > 1
+              ? get(transformed, namePath.slice(0, -1))
+              : undefined;
+          if (
+            !Array.isArray(parentValue) &&
+            isPlainStoreObject(result) &&
+            !React.isValidElement(result)
+          ) {
+            return Object.values(result)[0];
+          }
+          return result;
+        }
+        return (
+          parentProFormContext?.getFieldFormatValue as
+            | ((nameList?: FilterNamePath, omitNil?: boolean) => unknown)
+            | undefined
+        )?.(paramsNameList, omitNilParam);
+      },
+      [
+        getCollapseFieldFormatValueObject,
+        hasCollapseDescendant,
+        isCollapsePath,
         parentProFormContext,
       ],
     );
@@ -409,16 +533,14 @@ const CollapseFilterForm = React.forwardRef<
           if (isCollapsePath(namePath)) {
             return collapseForm.getFieldValue(namePath);
           }
+          if (hasCollapseDescendant(namePath)) {
+            return get(buildMergedStore(true), namePath);
+          }
           return parentProFormContext?.formRef?.current?.getFieldValue?.(name);
         },
         getFieldsValue: ((nameList?: unknown, filterFunc?: unknown) =>
-          nameList === true && !filterFunc
-            ? {
-                ...(parentProFormContext?.formRef?.current?.getFieldsValue?.(
-                  true,
-                ) as Record<string, unknown>),
-                ...collapseForm.getFieldsValue(true),
-              }
+          (nameList === true || nameList === undefined) && !filterFunc
+            ? buildMergedStore(nameList as true | undefined)
             : (
                 collapseForm.getFieldsValue as (
                   ...restArgs: unknown[]
@@ -427,10 +549,10 @@ const CollapseFilterForm = React.forwardRef<
           Record<string, unknown>
         >['getFieldsValue'],
         getFieldFormatValueObject: getCollapseFieldFormatValueObject,
-        getFieldsFormatValue: parentProFormContext?.getFieldsFormatValue as
-          | ProFormRef<Record<string, unknown>>['getFieldsFormatValue']
-          | undefined,
-        getFieldFormatValue: parentProFormContext?.getFieldFormatValue,
+        getFieldsFormatValue: getCollapseFieldsFormatValue,
+        getFieldFormatValue: getCollapseFieldFormatValue as ProFormRef<
+          Record<string, unknown>
+        >['getFieldFormatValue'],
         validateFieldsReturnFormatValue:
           parentProFormContext?.validateFieldsReturnFormatValue as
             | ProFormRef<
@@ -439,8 +561,12 @@ const CollapseFilterForm = React.forwardRef<
             | undefined,
       }),
       [
+        buildMergedStore,
         collapseForm,
+        getCollapseFieldFormatValue,
         getCollapseFieldFormatValueObject,
+        getCollapseFieldsFormatValue,
+        hasCollapseDescendant,
         isCollapsePath,
         parentProFormContext,
       ],
@@ -448,69 +574,20 @@ const CollapseFilterForm = React.forwardRef<
     const collapseFormInstanceRef =
       useRef<ProFormRef<Record<string, unknown>>>(collapseFormProxy);
     collapseFormInstanceRef.current = collapseFormProxy;
+    getMergedRawValuesRef.current = () =>
+      collapseFormInstanceRef.current?.getFieldsValue?.(true);
+
+    useEffect(() => {
+      return () => {
+        getMergedRawValuesRef.current = () =>
+          outerFormRef.current?.getFieldsValue(true);
+      };
+    }, [getMergedRawValuesRef]);
 
     const collapseFieldContext = useMemo(
       () => ({
         ...parentFieldContext,
         formRef: collapseFormInstanceRef,
-        setFieldValueType: (
-          name: FilterNamePath,
-          meta: {
-            valueType?: ProFieldValueType;
-            dateFormat?: string;
-            convertValue?: (
-              value: unknown,
-              namePath: FilterNamePath,
-              allValues?: Record<string, unknown>,
-            ) => unknown;
-            transform?: SearchTransformKeyFn;
-          },
-        ) => {
-          const namePath = toNamePath(name);
-          if (namePath.length) {
-            const {
-              valueType = 'text',
-              dateFormat,
-              convertValue,
-              transform,
-            } = meta;
-            if (transform) {
-              collapseTransformKeyRef.current = set(
-                collapseTransformKeyRef.current,
-                namePath,
-                convertValue
-                  ? (
-                      value: unknown,
-                      path: string[],
-                      allValues: Record<string, unknown>,
-                    ) => {
-                      let convertedValue = value;
-                      try {
-                        convertedValue = convertValue(
-                          value,
-                          path,
-                          collapseFormInstanceRef.current?.getFieldsValue?.(
-                            true,
-                          ) ?? allValues,
-                        );
-                      } catch {
-                        // Form store may already hold converted component value.
-                      }
-                      return transform(convertedValue, path, allValues);
-                    }
-                  : transform,
-              );
-            }
-            if (valueType !== 'formList') {
-              collapseFieldsValueTypeRef.current = set(
-                collapseFieldsValueTypeRef.current,
-                namePath,
-                { valueType, dateFormat },
-              );
-            }
-          }
-          parentFieldContext?.setFieldValueType?.(name, meta);
-        },
       }),
       [parentFieldContext],
     );
@@ -522,10 +599,14 @@ const CollapseFilterForm = React.forwardRef<
         ...parentProFormContext,
         formRef: collapseFormInstanceRef,
         getFieldFormatValueObject: getCollapseFieldFormatValueObject,
+        getFieldsFormatValue: getCollapseFieldsFormatValue,
+        getFieldFormatValue: getCollapseFieldFormatValue,
       }),
       [
         parentProFormContext,
         getCollapseFieldFormatValueObject,
+        getCollapseFieldsFormatValue,
+        getCollapseFieldFormatValue,
         externalDepVersion,
       ],
     );
@@ -674,6 +755,7 @@ const CollapseFilterForm = React.forwardRef<
             layout={layout}
             variant={variant === 'borderless' ? undefined : variant}
             initialValues={initialCollapseValues}
+            onValuesChange={onDraftChange}
           >
             {collapseItems.map((child, index) => {
               const { key } = child;
@@ -760,8 +842,80 @@ const LightFilterContainer: React.FC<{
   } = props;
   const intl = useIntl();
   const outerForm = Form.useFormInstance();
+  const parentFieldContext = useContext(FieldContext);
   const lightFilterClassName = `${prefixCls}-light-filter`;
   const { wrapSSR, hashId } = useStyle(lightFilterClassName);
+
+  const mergedFieldsValueTypeRef = useRef<
+    Record<
+      string,
+      { valueType?: ProFieldValueType; dateFormat?: string } | unknown
+    >
+  >({});
+  const mergedTransformKeyRef = useRef<
+    Record<string, SearchTransformKeyFn | unknown>
+  >({});
+  const getMergedRawValuesRef = useRef<
+    () => Record<string, unknown> | undefined
+  >(() => outerForm?.getFieldsValue(true));
+
+  const recordFieldValueType = useCallback<
+    NonNullable<FieldContextProps['setFieldValueType']>
+  >(
+    (name, meta) => {
+      const namePath = toNamePath(name);
+      if (namePath.length) {
+        const {
+          valueType = 'text',
+          dateFormat,
+          convertValue,
+          transform,
+        } = meta;
+        if (transform) {
+          mergedTransformKeyRef.current = set(
+            mergedTransformKeyRef.current,
+            namePath,
+            convertValue
+              ? (
+                  value: unknown,
+                  path: string[],
+                  allValues: Record<string, unknown>,
+                ) => {
+                  let convertedValue = value;
+                  try {
+                    convertedValue = convertValue(
+                      value,
+                      path,
+                      getMergedRawValuesRef.current?.() ?? allValues,
+                    );
+                  } catch {
+                    // Form store may already hold converted component value.
+                  }
+                  return transform(convertedValue, path, allValues);
+                }
+              : transform,
+          );
+        }
+        if (valueType !== 'formList') {
+          mergedFieldsValueTypeRef.current = set(
+            mergedFieldsValueTypeRef.current,
+            namePath,
+            { valueType, dateFormat },
+          );
+        }
+      }
+      parentFieldContext?.setFieldValueType?.(name, meta);
+    },
+    [parentFieldContext],
+  );
+
+  const containerFieldContext = useMemo(
+    () => ({
+      ...parentFieldContext,
+      setFieldValueType: recordFieldValueType,
+    }),
+    [parentFieldContext, recordFieldValueType],
+  );
 
   const [open, setOpen] = useState<boolean>(false);
   const [openVersion, setOpenVersion] = useState<number>(0);
@@ -771,6 +925,7 @@ const LightFilterContainer: React.FC<{
   >([]);
   const dynamicCollapseKeysRef = useRef<string>('[]');
   const sessionIdRef = useRef<number>(0);
+  const draftVersionRef = useRef<number>(0);
   const collapseFormRef = useRef<CollapseFilterFormHandle>(null);
 
   const { collapseItems, outsideItems } = useMemo(() => {
@@ -803,6 +958,10 @@ const LightFilterContainer: React.FC<{
 
   const handleOuterStoreChange = useCallback(() => {
     setExternalDepVersion((prev) => prev + 1);
+  }, []);
+
+  const handleDraftChange = useCallback(() => {
+    draftVersionRef.current += 1;
   }, []);
 
   const directCollapseFields = useMemo<DirectCollapseField[]>(() => {
@@ -866,156 +1025,169 @@ const LightFilterContainer: React.FC<{
   ]);
 
   return wrapSSR(
-    <div
-      className={clsx(
-        lightFilterClassName,
-        hashId,
-        `${lightFilterClassName}-${size}`,
-        {
-          [`${lightFilterClassName}-effective`]: Object.keys(values).some(
-            (key) =>
-              Array.isArray(values[key]) ? values[key].length > 0 : values[key],
-          ),
-        },
-      )}
-    >
-      <div className={clsx(`${lightFilterClassName}-container`, hashId)}>
-        {outsideItems.map((child, index) => {
-          if (!child?.props) {
-            return child;
-          }
-          const { key } = child;
-          const { fieldProps } = child?.props || {};
-          const newPlacement = fieldProps?.placement
-            ? fieldProps?.placement
-            : placement;
+    <FieldContext.Provider value={containerFieldContext}>
+      <div
+        className={clsx(
+          lightFilterClassName,
+          hashId,
+          `${lightFilterClassName}-${size}`,
+          {
+            [`${lightFilterClassName}-effective`]: Object.keys(values).some(
+              (key) =>
+                Array.isArray(values[key])
+                  ? values[key].length > 0
+                  : values[key],
+            ),
+          },
+        )}
+      >
+        <div className={clsx(`${lightFilterClassName}-container`, hashId)}>
+          {outsideItems.map((child, index) => {
+            if (!child?.props) {
+              return child;
+            }
+            const { key } = child;
+            const { fieldProps } = child?.props || {};
+            const newPlacement = fieldProps?.placement
+              ? fieldProps?.placement
+              : placement;
 
-          return (
+            return (
+              <div
+                className={clsx(`${lightFilterClassName}-item`, hashId)}
+                key={key || index}
+              >
+                {React.cloneElement(child, {
+                  fieldProps: {
+                    ...child.props.fieldProps,
+                    placement: newPlacement,
+                    // 字段显式设置的 fieldProps.variant 优先，其次容器解析出的 variant
+                    variant: child.props.fieldProps?.variant ?? variant,
+                  },
+                  proFieldProps: {
+                    ...child.props.proFieldProps,
+                    label: child.props.label,
+                    variant,
+                  },
+                  variant: child.props.variant ?? variant,
+                })}
+              </div>
+            );
+          })}
+          {collapseItems.length ? (
             <div
               className={clsx(`${lightFilterClassName}-item`, hashId)}
-              key={key || index}
+              key="more"
             >
-              {React.cloneElement(child, {
-                fieldProps: {
-                  ...child.props.fieldProps,
-                  placement: newPlacement,
-                  // 字段显式设置的 fieldProps.variant 优先，其次容器解析出的 variant
-                  variant: child.props.fieldProps?.variant ?? variant,
-                },
-                proFieldProps: {
-                  ...child.props.proFieldProps,
-                  label: child.props.label,
-                  variant,
-                },
-                variant: child.props.variant ?? variant,
-              })}
-            </div>
-          );
-        })}
-        {collapseItems.length ? (
-          <div
-            className={clsx(`${lightFilterClassName}-item`, hashId)}
-            key="more"
-          >
-            {/* 在外层 BaseForm 中保留折叠字段的 store 注册，确保提交时包含已确认的折叠字段 */}
-            {directCollapseFields.map((field) => (
-              <Form.Item
-                key={field.key}
-                name={field.name}
-                initialValue={field.initialValue}
-                noStyle
-              />
-            ))}
-            {dynamicCollapseNames
-              .filter(
-                (namePath) =>
-                  !directCollapseKeySet.has(getNamePathKey(namePath)),
-              )
-              .map((namePath) => (
+              {/* 在外层 BaseForm 中保留折叠字段的 store 注册，确保提交时包含已确认的折叠字段 */}
+              {directCollapseFields.map((field) => (
                 <Form.Item
-                  key={getNamePathKey(namePath)}
-                  name={namePath}
-                  preserve={false}
+                  key={field.key}
+                  name={field.name}
+                  initialValue={field.initialValue}
                   noStyle
                 />
               ))}
-            {open ? (
-              <OuterStoreWatcher onChange={handleOuterStoreChange} />
-            ) : null}
-            <FilterDropdown
-              padding={24}
-              open={open}
-              onOpenChange={(nextOpen) => {
-                sessionIdRef.current += 1;
-                if (nextOpen) {
-                  setOpenVersion((prev) => prev + 1);
-                }
-                setOpen(nextOpen);
-              }}
-              placement={placement}
-              popoverProps={popoverProps}
-              label={collapseLabelNode}
-              footerRender={footerRender}
-              footer={{
-                clearText: intl.getMessage('tableForm.reset', '重置'),
-                onConfirm: async () => {
-                  const confirmSessionId = sessionIdRef.current;
-                  try {
-                    await collapseFormRef.current?.validateFields();
-                  } catch {
-                    return;
-                  }
-                  // 异步校验期间若弹层已关闭、重开或重置，放弃陈旧会话的写回与关闭动作。
-                  if (sessionIdRef.current !== confirmSessionId) {
-                    return;
-                  }
-                  const entries =
-                    collapseFormRef.current?.getFieldEntries() ?? [];
-                  const activeDynamicPaths = entries
-                    .map((entry) => entry.namePath)
-                    .filter(
-                      (namePath) =>
-                        !directCollapseKeySet.has(getNamePathKey(namePath)),
-                    );
-                  syncDynamicCollapseNames(activeDynamicPaths);
-                  onValuesChange(entries);
-                  setOpen(false);
-                },
-                onClear: () => {
+              {dynamicCollapseNames
+                .filter(
+                  (namePath) =>
+                    !directCollapseKeySet.has(getNamePathKey(namePath)),
+                )
+                .map((namePath) => (
+                  <Form.Item
+                    key={getNamePathKey(namePath)}
+                    name={namePath}
+                    preserve={false}
+                    noStyle
+                  />
+                ))}
+              {open ? (
+                <OuterStoreWatcher onChange={handleOuterStoreChange} />
+              ) : null}
+              <FilterDropdown
+                padding={24}
+                open={open}
+                onOpenChange={(nextOpen) => {
                   sessionIdRef.current += 1;
-                  const result = collapseFormRef.current?.resetToInitial(
-                    initialValues,
-                    directCollapseFields,
-                    dynamicCollapseNames,
-                  );
-                  syncDynamicCollapseNames(result?.activeDynamicPaths ?? []);
-                  onValuesChange(result?.entries ?? []);
-                },
-              }}
-            >
-              <CollapseFilterForm
-                ref={collapseFormRef}
-                collapseItems={collapseItems}
-                directCollapseFields={directCollapseFields}
-                dynamicCollapseNames={dynamicCollapseNames}
-                outsidePaths={outsidePaths}
-                openVersion={openVersion}
-                externalDepVersion={externalDepVersion}
-                lightFilterClassName={lightFilterClassName}
-                hashId={hashId}
-                variant={variant}
-                size={size}
-                layout={layout}
+                  if (nextOpen) {
+                    setOpenVersion((prev) => prev + 1);
+                  }
+                  setOpen(nextOpen);
+                }}
                 placement={placement}
-                dateFormatter={dateFormatter}
-                omitNil={omitNil}
-                outerForm={outerForm}
-              />
-            </FilterDropdown>
-          </div>
-        ) : null}
+                popoverProps={popoverProps}
+                label={collapseLabelNode}
+                footerRender={footerRender}
+                footer={{
+                  clearText: intl.getMessage('tableForm.reset', '重置'),
+                  onConfirm: async () => {
+                    const confirmSessionId = sessionIdRef.current;
+                    const confirmDraftVersion = draftVersionRef.current;
+                    try {
+                      await collapseFormRef.current?.validateFields();
+                    } catch {
+                      return;
+                    }
+                    // 异步校验期间若弹层已关闭、重开、重置或发生任何草稿编辑，
+                    // 放弃本次陈旧确认，避免把未经校验的新草稿值写回主表单。
+                    if (
+                      sessionIdRef.current !== confirmSessionId ||
+                      draftVersionRef.current !== confirmDraftVersion
+                    ) {
+                      return;
+                    }
+                    const entries =
+                      collapseFormRef.current?.getFieldEntries() ?? [];
+                    const activeDynamicPaths = entries
+                      .map((entry) => entry.namePath)
+                      .filter(
+                        (namePath) =>
+                          !directCollapseKeySet.has(getNamePathKey(namePath)),
+                      );
+                    syncDynamicCollapseNames(activeDynamicPaths);
+                    onValuesChange(entries);
+                    setOpen(false);
+                  },
+                  onClear: () => {
+                    sessionIdRef.current += 1;
+                    const result = collapseFormRef.current?.resetToInitial(
+                      initialValues,
+                      directCollapseFields,
+                      dynamicCollapseNames,
+                    );
+                    syncDynamicCollapseNames(result?.activeDynamicPaths ?? []);
+                    onValuesChange(result?.entries ?? []);
+                  },
+                }}
+              >
+                <CollapseFilterForm
+                  ref={collapseFormRef}
+                  collapseItems={collapseItems}
+                  directCollapseFields={directCollapseFields}
+                  dynamicCollapseNames={dynamicCollapseNames}
+                  outsidePaths={outsidePaths}
+                  openVersion={openVersion}
+                  externalDepVersion={externalDepVersion}
+                  lightFilterClassName={lightFilterClassName}
+                  hashId={hashId}
+                  variant={variant}
+                  size={size}
+                  layout={layout}
+                  placement={placement}
+                  dateFormatter={dateFormatter}
+                  omitNil={omitNil}
+                  outerForm={outerForm}
+                  mergedFieldsValueTypeRef={mergedFieldsValueTypeRef}
+                  mergedTransformKeyRef={mergedTransformKeyRef}
+                  getMergedRawValuesRef={getMergedRawValuesRef}
+                  onDraftChange={handleDraftChange}
+                />
+              </FilterDropdown>
+            </div>
+          ) : null}
+        </div>
       </div>
-    </div>,
+    </FieldContext.Provider>,
   );
 };
 

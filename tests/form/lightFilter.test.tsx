@@ -1885,4 +1885,191 @@ describe('LightFilter', () => {
     expect(onFinish).not.toHaveBeenCalled();
     expect(moreTrigger.className).toContain('ant-popover-open');
   });
+
+  it(' 🪕 parent-path dependency, convertValue entity, and format getters merge outer siblings with live drafts', async () => {
+    const SecondaryDependency =
+      ProFormDependency as unknown as React.ComponentType<{
+        name: string[];
+        secondary?: boolean;
+        children: (
+          values: Record<string, unknown>,
+          form: ProFormInstance,
+        ) => React.ReactNode;
+      }>;
+
+    const { container, baseElement } = render(
+      <LightFilter
+        initialValues={{
+          user: { primary: 'keep', secondary: 'old' },
+          outsideTag: 'extVal',
+          aliasSource: 'oldAlias',
+        }}
+      >
+        <LightFilter.input name={['user', 'primary']} label="主名" />
+        <LightFilter.input name="outsideTag" label="外部标签" />
+        <LightFilter.input
+          name={['user', 'secondary']}
+          label="次名"
+          secondary
+          convertValue={(val: string, _name: unknown, entity: unknown) => {
+            const user = (entity as { user?: { primary?: string } })?.user;
+            return `${user?.primary ?? 'missing'}:${val ?? ''}`;
+          }}
+        />
+        <LightFilter.input
+          name="aliasSource"
+          label="别名源"
+          secondary
+          transform={(val: string) => (val ? { renamedAlias: val } : {})}
+        />
+        <SecondaryDependency name={['user']} secondary>
+          {(values, form) => {
+            const user = values.user as
+              { primary?: string; secondary?: string } | undefined;
+            const allFormatted = form.getFieldsFormatValue?.() as {
+              user?: { primary?: string; secondary?: string };
+              outsideTag?: string;
+              renamedAlias?: string;
+            };
+            const secondaryFormatted = form.getFieldFormatValue?.([
+              'user',
+              'secondary',
+            ]);
+            const outsideFormatted = form.getFieldFormatValue?.(['outsideTag']);
+            return (
+              <div data-testid="merged-dep">
+                <span data-testid="dep-user">
+                  {`${user?.primary ?? ''}|${user?.secondary ?? ''}`}
+                </span>
+                <span data-testid="dep-all">
+                  {`${allFormatted?.user?.primary ?? ''}|${allFormatted?.user?.secondary ?? ''}|${allFormatted?.outsideTag ?? ''}|${allFormatted?.renamedAlias ?? ''}`}
+                </span>
+                <span data-testid="dep-single">
+                  {`${String(secondaryFormatted ?? '')}|${String(outsideFormatted ?? '')}`}
+                </span>
+              </div>
+            );
+          }}
+        </SecondaryDependency>
+      </LightFilter>,
+    );
+
+    const moreTrigger = await waitFor(() => {
+      const triggers = container.querySelectorAll(
+        '.ant-pro-core-field-dropdown-label',
+      );
+      const el = triggers[triggers.length - 1];
+      expect(el).toBeTruthy();
+      return el as HTMLElement;
+    });
+    fireEvent.click(moreTrigger);
+
+    const overlay = await waitFor(() => {
+      const el = baseElement.querySelector(
+        '.ant-pro-core-field-dropdown-content',
+      );
+      expect(el).toBeTruthy();
+      return el as HTMLElement;
+    });
+
+    // convertValue 收到的 entity 应同时包含外显 user.primary 和折叠 user.secondary
+    const inputs = overlay.querySelectorAll<HTMLInputElement>('input');
+    const secondaryInput = inputs[0];
+    const aliasInput = inputs[1];
+    expect(secondaryInput.value).toBe('keep:old');
+    expect(overlay.querySelector('[data-testid="dep-user"]')?.textContent).toBe(
+      'keep|old',
+    );
+    expect(overlay.querySelector('[data-testid="dep-all"]')?.textContent).toBe(
+      'keep|old|extVal|oldAlias',
+    );
+    expect(
+      overlay.querySelector('[data-testid="dep-single"]')?.textContent,
+    ).toBe('old|extVal');
+
+    // 编辑折叠子字段并清空重命名 transform 字段后，不应残留外层旧 renamedAlias
+    fireEvent.change(aliasInput, { target: { value: '' } });
+    fireEvent.change(secondaryInput, { target: { value: 'new' } });
+    await waitFor(() => {
+      expect(
+        overlay.querySelector('[data-testid="dep-user"]')?.textContent,
+      ).toBe('keep|new');
+      expect(
+        overlay.querySelector('[data-testid="dep-all"]')?.textContent,
+      ).toBe('keep|new|extVal|');
+      expect(
+        overlay.querySelector('[data-testid="dep-single"]')?.textContent,
+      ).toBe('new|extVal');
+    });
+  });
+
+  it(' 🪕 editing a validateTrigger=[] field during pending async validation cancels stale confirm', async () => {
+    let resolveGood: (() => void) | undefined;
+    const onFinish = vi.fn();
+    const { container, baseElement } = render(
+      <LightFilter collapse onFinish={onFinish}>
+        <LightFilter.input
+          name="a"
+          label="异步规则"
+          validateTrigger={[]}
+          rules={[
+            {
+              validator: (_rule: unknown, value: unknown) => {
+                if (value === 'bad') {
+                  return Promise.reject(new Error('非法值'));
+                }
+                return new Promise<void>((resolve) => {
+                  resolveGood = resolve;
+                });
+              },
+            },
+          ]}
+        />
+      </LightFilter>,
+    );
+
+    const moreTrigger = await waitFor(() => {
+      const el = container.querySelector('.ant-pro-core-field-dropdown-label');
+      expect(el).toBeTruthy();
+      return el as HTMLElement;
+    });
+    fireEvent.click(moreTrigger);
+
+    const overlay = await waitFor(() => {
+      const el = baseElement.querySelector(
+        '.ant-pro-core-field-dropdown-content',
+      );
+      expect(el).toBeTruthy();
+      return el as HTMLElement;
+    });
+    const input = overlay.querySelector<HTMLInputElement>('input')!;
+
+    // 输入 good 点击确认，异步校验等待期间把值改成 bad（validateTrigger=[] 不会重跑校验）
+    fireEvent.change(input, { target: { value: 'good' } });
+    fireEvent.click(
+      baseElement.querySelector('[data-type="confirm"]') as HTMLElement,
+    );
+    await waitFor(() => {
+      expect(resolveGood).toBeDefined();
+    });
+
+    fireEvent.change(input, { target: { value: 'bad' } });
+    await act(async () => {
+      resolveGood?.();
+      await Promise.resolve();
+    });
+
+    // 旧校验虽然通过，但草稿版本已变化：不能写回未校验的 bad，也不能关闭弹层
+    expect(onFinish).not.toHaveBeenCalled();
+    expect(moreTrigger.className).toContain('ant-popover-open');
+
+    // 再次点击确认，应触发新校验并拒绝 bad
+    fireEvent.click(
+      baseElement.querySelector('[data-type="confirm"]') as HTMLElement,
+    );
+    await waitFor(() => {
+      expect(overlay.textContent).toContain('非法值');
+    });
+    expect(onFinish).not.toHaveBeenCalled();
+  });
 });
