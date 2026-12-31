@@ -2204,4 +2204,118 @@ describe('LightFilter', () => {
     });
     expect(onFinish).not.toHaveBeenCalled();
   });
+
+  it(' 🪕 functional rules on collapsed fields read committed outer fields while keeping draft isolated', async () => {
+    const onFinish = vi.fn();
+    const onValuesChange = vi.fn();
+    const formRef = React.createRef<ProFormInstance>();
+
+    const { container, baseElement } = render(
+      <LightFilter
+        formRef={formRef}
+        initialValues={{ start: '10', end: '5', note: 'draftNote' }}
+        onFinish={onFinish}
+        onValuesChange={onValuesChange}
+      >
+        <LightFilter.input name="start" label="开始值" />
+        <LightFilter.input name="note" label="备注" secondary />
+        <LightFilter.input
+          name="end"
+          label="结束值"
+          secondary
+          rules={[
+            ({
+              getFieldValue,
+              getFieldsValue,
+            }: Pick<ProFormInstance, 'getFieldValue' | 'getFieldsValue'>) => ({
+              validator: (_rule: unknown, value: unknown) => {
+                const startVal = Number(getFieldValue('start'));
+                const picked = getFieldsValue(['start', 'note']) as {
+                  start?: string;
+                  note?: string;
+                };
+                if (picked.start !== getFieldValue('start') || !picked.note) {
+                  return Promise.reject(new Error('上下文取值异常'));
+                }
+                if (Number(value) < startVal) {
+                  return Promise.reject(new Error('结束值不能小于开始值'));
+                }
+                return Promise.resolve();
+              },
+            }),
+          ]}
+        />
+      </LightFilter>,
+    );
+
+    const moreTrigger = await waitFor(() => {
+      const triggers = container.querySelectorAll(
+        '.ant-pro-core-field-dropdown-label',
+      );
+      const el = triggers[triggers.length - 1];
+      expect(el).toBeTruthy();
+      return el as HTMLElement;
+    });
+    fireEvent.click(moreTrigger);
+
+    const overlay = await waitFor(() => {
+      const el = baseElement.querySelector(
+        '.ant-pro-core-field-dropdown-content',
+      );
+      expect(el).toBeTruthy();
+      return el as HTMLElement;
+    });
+    const inputs = overlay.querySelectorAll<HTMLInputElement>('input');
+    const noteInput = inputs[0];
+    const endInput = inputs[1];
+
+    // 初始 start=10、end=5：函数式规则应读到外显 start=10 并拒绝确认
+    fireEvent.click(
+      baseElement.querySelector('[data-type="confirm"]') as HTMLElement,
+    );
+    await waitFor(() => {
+      expect(overlay.textContent).toContain('结束值不能小于开始值');
+    });
+    expect(onFinish).not.toHaveBeenCalled();
+    expect(moreTrigger.className).toContain('ant-popover-open');
+
+    // 修改草稿 note 和 end=15：确认前草稿必须保持隔离
+    fireEvent.change(noteInput, { target: { value: 'updatedNote' } });
+    fireEvent.change(endInput, { target: { value: '15' } });
+    expect(onFinish).not.toHaveBeenCalled();
+
+    // 弹层打开期间外层 start 更新为 20：函数式规则应立即读到最新外显 start=20 并拒绝 end=15
+    act(() => {
+      formRef.current?.setFieldValue('start', '20');
+    });
+    fireEvent.click(
+      baseElement.querySelector('[data-type="confirm"]') as HTMLElement,
+    );
+    await waitFor(() => {
+      expect(overlay.textContent).toContain('结束值不能小于开始值');
+    });
+    expect(onFinish).not.toHaveBeenCalled();
+
+    // 修改 end=25 并确认：校验通过，且仅写回折叠字段，外显 start 不进入 onValuesChange 的 changedValues
+    fireEvent.change(endInput, { target: { value: '25' } });
+    fireEvent.click(
+      baseElement.querySelector('[data-type="confirm"]') as HTMLElement,
+    );
+    await waitFor(() => {
+      expect(onFinish).toHaveBeenCalledTimes(1);
+      expect(onFinish).toHaveBeenLastCalledWith({
+        start: '20',
+        note: 'updatedNote',
+        end: '25',
+      });
+    });
+    const lastChanged = onValuesChange.mock.calls.at(-1)?.[0] as Record<
+      string,
+      unknown
+    >;
+    expect(lastChanged).toEqual({ note: 'updatedNote', end: '25' });
+    expect(Object.prototype.hasOwnProperty.call(lastChanged, 'start')).toBe(
+      false,
+    );
+  });
 });

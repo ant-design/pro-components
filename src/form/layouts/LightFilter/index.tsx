@@ -231,6 +231,65 @@ const buildSeedStore = (
 };
 
 /**
+ * 将草稿表单中尚未完成 componentDidMount 注册的新建字段初值（由 rc-form constructor
+ * 的 initEntityValue 写入）补齐到合并 store 中，且绝不覆盖外显字段的已有值。
+ */
+const overlayUnregisteredDraftLeaves = (
+  merged: Record<string, unknown>,
+  outerBase: unknown,
+  draftSource: unknown,
+  outsidePaths: InternalNamePath[],
+  prunedCollapsePaths: InternalNamePath[],
+  prefix: InternalNamePath = [],
+): Record<string, unknown> => {
+  let result = merged;
+  const walk = (val: unknown, currentPath: InternalNamePath) => {
+    if (
+      currentPath.length > 0 &&
+      outsidePaths.some((outside) =>
+        isSameOrDescendantPath(currentPath, outside),
+      )
+    ) {
+      return;
+    }
+    if (isPlainStoreObject(val)) {
+      Object.keys(val).forEach((key) => {
+        walk(val[key], [...currentPath, key]);
+      });
+      return;
+    }
+    if (
+      Array.isArray(val) &&
+      outsidePaths.some((outside) =>
+        isStrictDescendantPath(outside, currentPath),
+      )
+    ) {
+      val.forEach((item, index) => {
+        if (Object.prototype.hasOwnProperty.call(val, index)) {
+          walk(item, [...currentPath, index]);
+        }
+      });
+      return;
+    }
+    if (!currentPath.length) return;
+    if (
+      prunedCollapsePaths.some(
+        (registered) =>
+          isSameOrDescendantPath(currentPath, registered) ||
+          isStrictDescendantPath(registered, currentPath),
+      )
+    ) {
+      return;
+    }
+    if (!hasOwnPath(outerBase, currentPath) && val !== undefined) {
+      result = set(result, currentPath, cloneStoreValue(val));
+    }
+  };
+  walk(draftSource, prefix);
+  return result;
+};
+
+/**
  * 弹层展开期间监听外层 Form 变更并通知草稿区重新评估外部依赖，
  * 不触碰草稿表单中未确认的输入值。
  */
@@ -406,6 +465,28 @@ const CollapseFilterForm = React.forwardRef<
       [getPrunedCollapsePaths],
     );
 
+    const getEffectiveOutsidePaths = useCallback((): InternalNamePath[] => {
+      const outerInstance =
+        outerFormRef.current ?? parentProFormContext?.formRef?.current;
+      if (!outerInstance) {
+        return outsidePathsRef.current;
+      }
+      const collapseOwnedPaths = mergeUniquePaths(
+        directFieldsRef.current.map((field) => field.namePath),
+        dynamicNamesRef.current,
+        getPrunedCollapsePaths(),
+      );
+      const dynamicOutsidePaths = getRegisteredPaths(outerInstance).filter(
+        (outerPath) =>
+          !collapseOwnedPaths.some(
+            (collapsePath) =>
+              isSameOrDescendantPath(outerPath, collapsePath) ||
+              isStrictDescendantPath(collapsePath, outerPath),
+          ),
+      );
+      return mergeUniquePaths(outsidePathsRef.current, dynamicOutsidePaths);
+    }, [getPrunedCollapsePaths, parentProFormContext]);
+
     /**
      * 按叶子路径将折叠表单草稿叠加到外层值之上，保留同对象/同数组的外显兄弟字段，
      * 并移除外层已确认但当前在草稿中已卸载的动态折叠占位路径。
@@ -429,12 +510,26 @@ const CollapseFilterForm = React.forwardRef<
             deletePathInClone(merged, placeholderPath);
           }
         });
+        if (allData) {
+          merged = overlayUnregisteredDraftLeaves(
+            merged,
+            outerBase,
+            collapseForm.getFieldsValue(true),
+            getEffectiveOutsidePaths(),
+            prunedCollapsePaths,
+          );
+        }
         prunedCollapsePaths.forEach((namePath) => {
           merged = set(merged, namePath, collapseForm.getFieldValue(namePath));
         });
         return merged;
       },
-      [collapseForm, getPrunedCollapsePaths, parentProFormContext],
+      [
+        collapseForm,
+        getEffectiveOutsidePaths,
+        getPrunedCollapsePaths,
+        parentProFormContext,
+      ],
     );
 
     const getCollapseFieldsFormatValue = useCallback(
@@ -552,6 +647,19 @@ const CollapseFilterForm = React.forwardRef<
           if (hasCollapseDescendant(namePath)) {
             return get(buildMergedStore(true), namePath);
           }
+          const outerStore =
+            parentProFormContext?.formRef?.current?.getFieldsValue?.(true);
+          if (hasOwnPath(outerStore, namePath)) {
+            return get(outerStore, namePath);
+          }
+          if (
+            namePath.length &&
+            !getEffectiveOutsidePaths().some((outside) =>
+              isSameOrDescendantPath(namePath, outside),
+            )
+          ) {
+            return collapseForm.getFieldValue(namePath);
+          }
           return parentProFormContext?.formRef?.current?.getFieldValue?.(name);
         },
         getFieldsValue: ((nameList?: unknown, filterFunc?: unknown) => {
@@ -621,6 +729,7 @@ const CollapseFilterForm = React.forwardRef<
         getCollapseFieldFormatValue,
         getCollapseFieldFormatValueObject,
         getCollapseFieldsFormatValue,
+        getEffectiveOutsidePaths,
         getPrunedCollapsePaths,
         hasCollapseDescendant,
         isCollapsePath,
@@ -632,6 +741,26 @@ const CollapseFilterForm = React.forwardRef<
     collapseFormInstanceRef.current = collapseFormProxy;
     getMergedRawValuesRef.current = () =>
       collapseFormInstanceRef.current?.getFieldsValue?.(true);
+
+    // 传入 <Form form={draftFormInstance}> 的稳定实例：保留原始 collapseForm 的内部 store
+    // 与写隔离，同时把 getFieldValue/getFieldsValue 路由到合并代理，使函数式 rules、
+    // Form.useFormInstance 与 Field 渲染回调都能读到外显字段的已提交值与折叠草稿。
+    const draftFormInstance = useMemo<FormInstance<Record<string, unknown>>>(
+      () => ({
+        ...collapseForm,
+        getFieldValue: (name: FilterNamePath) =>
+          collapseFormInstanceRef.current.getFieldValue(name),
+        getFieldsValue: ((...args: unknown[]) =>
+          (
+            collapseFormInstanceRef.current.getFieldsValue as (
+              ...restArgs: unknown[]
+            ) => Record<string, unknown>
+          )(...args)) as FormInstance<
+          Record<string, unknown>
+        >['getFieldsValue'],
+      }),
+      [collapseForm],
+    );
 
     useEffect(() => {
       return () => {
@@ -674,7 +803,7 @@ const CollapseFilterForm = React.forwardRef<
       () =>
         buildSeedStore(
           outerFormRef.current?.getFieldsValue(true),
-          outsidePathsRef.current,
+          getEffectiveOutsidePaths(),
         ),
       [],
     );
@@ -728,7 +857,7 @@ const CollapseFilterForm = React.forwardRef<
           });
           const initialSeed = buildSeedStore(
             formInitialValues,
-            outsidePathsRef.current,
+            getEffectiveOutsidePaths(),
           );
           // 同步提交草稿重置，让 ProFormDependency/ProFormList 完成条件卸载后再收集存活路径。
           flushSync(() => {
@@ -778,7 +907,7 @@ const CollapseFilterForm = React.forwardRef<
           );
         }
       });
-      const seedStore = buildSeedStore(outerStore, outsidePathsRef.current);
+      const seedStore = buildSeedStore(outerStore, getEffectiveOutsidePaths());
       collapseForm.setFieldsValue(seedStore);
       const syncPaths = pruneDescendantPaths(
         mergeUniquePaths(
@@ -813,7 +942,7 @@ const CollapseFilterForm = React.forwardRef<
         <ProFormContext.Provider value={collapseProFormContext}>
           <Form
             component={false}
-            form={collapseForm}
+            form={draftFormInstance}
             size={size}
             layout={layout}
             variant={variant === 'borderless' ? undefined : variant}
