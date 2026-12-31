@@ -62,7 +62,7 @@ export function FieldDatePickerLightEdit(
       label={label}
       onClick={handleLabelClick}
       style={
-        dayValue
+        dayValue || open || popoverOpen
           ? {
               paddingInlineEnd: 0,
             }
@@ -81,7 +81,7 @@ export function FieldDatePickerLightEdit(
               >
             }
             {...fieldProps}
-            variant={variant ?? fieldProps?.variant}
+            variant="borderless"
             value={dayValue}
             onOpenChange={(isOpen) => {
               setOpen(isOpen);
@@ -93,7 +93,7 @@ export function FieldDatePickerLightEdit(
       }
       allowClear={false}
       downIcon={dayValue || open || popoverOpen ? false : undefined}
-      variant={variant}
+      variant={variant ?? fieldProps?.variant}
       ref={lightLabel}
     />
   );

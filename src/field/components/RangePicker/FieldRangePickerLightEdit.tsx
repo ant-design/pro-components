@@ -72,7 +72,7 @@ export function FieldRangePickerLightEdit(
       label={label}
       onClick={handleLabelClick}
       style={
-        dayValue
+        dayValue || open || popoverOpen
           ? {
               paddingInlineEnd: 0,
             }
@@ -92,7 +92,7 @@ export function FieldRangePickerLightEdit(
                 intl.getMessage('tableForm.selectPlaceholder', '请选择'),
               ]
             }
-            variant={propsVariant ?? fieldProps?.variant}
+            variant="borderless"
             value={dayValue}
             onOpenChange={(isOpen) => {
               setOpen(isOpen);
@@ -103,7 +103,7 @@ export function FieldRangePickerLightEdit(
           />
         ) : null
       }
-      variant={propsVariant}
+      variant={propsVariant ?? fieldProps?.variant}
       allowClear={false}
       ref={lightLabel}
       downIcon={dayValue || open || popoverOpen ? false : undefined}
