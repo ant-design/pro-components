@@ -399,16 +399,16 @@ export const normalizeRangeOnConfirm = (
 
 export const notifyRangeFieldOnChange = (
   field: FieldMeta,
-  nextPair: [unknown, unknown] | undefined,
+  nextValue: unknown,
 ): void => {
   const fieldProps = getFieldProps(field.element);
   const userOnChange = fieldProps?.onChange;
   if (typeof userOnChange !== 'function') return;
   if (field.valueType === 'digitRange') {
-    (userOnChange as (value?: [unknown, unknown]) => void)(nextPair);
+    (userOnChange as (value: unknown) => void)(nextValue);
     return;
   }
-  if (!nextPair) {
+  if (!Array.isArray(nextValue) || isEmptyValue(nextValue)) {
     (userOnChange as (dates: null, dateStrings: [string, string]) => void)(
       null,
       ['', ''],
@@ -418,8 +418,8 @@ export const notifyRangeFieldOnChange = (
   const effectiveType = isBuiltinRangeType(field.valueType)
     ? resolveEffectiveRangeType(field.valueType, fieldProps)
     : field.valueType;
-  const start = (nextPair[0] as Dayjs | undefined) ?? null;
-  const end = (nextPair[1] as Dayjs | undefined) ?? null;
+  const start = (nextValue[0] as Dayjs | undefined) ?? null;
+  const end = (nextValue[1] as Dayjs | undefined) ?? null;
   const startStr =
     start && typeof start.format === 'function'
       ? formatDateLike(field.element, start, effectiveType)
@@ -518,6 +518,12 @@ type SingleDisabledTimeFn = React.ComponentProps<
   typeof DatePicker
 >['disabledTime'];
 
+type SingleOnPanelChange = NonNullable<
+  React.ComponentProps<typeof DatePicker>['onPanelChange']
+>;
+
+type DatePickerPanelMode = Parameters<SingleOnPanelChange>[1];
+
 const adaptDisabledTime = (
   userDisabledTime: unknown,
   partial: 'start' | 'end',
@@ -575,6 +581,32 @@ export const BuiltinRangeFields: React.FC<BuiltinRangeFieldsProps> = ({
   const fieldProps = getFieldProps(field.element) ?? {};
   const effectiveRangeType = resolveEffectiveRangeType(rangeType, fieldProps);
   const antdPickerLocale = antdLocale?.DatePicker?.lang?.locale;
+  const defaultPanelMode: DatePickerPanelMode =
+    effectiveRangeType === 'digitRange' || effectiveRangeType === 'timeRange'
+      ? 'date'
+      : (dateRangePickerMode[effectiveRangeType] ?? 'date');
+  const startControlledMode = resolveSideTuple<DatePickerPanelMode>(
+    fieldProps.mode,
+    0,
+  );
+  const endControlledMode = resolveSideTuple<DatePickerPanelMode>(
+    fieldProps.mode,
+    1,
+  );
+  const panelModesRef = React.useRef<
+    [DatePickerPanelMode, DatePickerPanelMode]
+  >([
+    startControlledMode ?? defaultPanelMode,
+    endControlledMode ?? defaultPanelMode,
+  ]);
+  const prevFieldKeyRef = React.useRef(field.key);
+  if (prevFieldKeyRef.current !== field.key) {
+    prevFieldKeyRef.current = field.key;
+    panelModesRef.current = [
+      startControlledMode ?? defaultPanelMode,
+      endControlledMode ?? defaultPanelMode,
+    ];
+  }
   const [startDisabled, endDisabled] = resolveRangeDisabled(
     fieldProps.disabled,
     interactiveDisabled,
@@ -691,6 +723,7 @@ export const BuiltinRangeFields: React.FC<BuiltinRangeFieldsProps> = ({
     'defaultOpen',
     'order',
     'picker',
+    'mode',
     'showTime',
     'defaultPickerValue',
     'pickerValue',
@@ -796,6 +829,42 @@ export const BuiltinRangeFields: React.FC<BuiltinRangeFieldsProps> = ({
     (!endDay && startDay ? startDay : undefined);
   const startPickerValue = resolveSideTuple<Dayjs>(fieldProps.pickerValue, 0);
   const endPickerValue = resolveSideTuple<Dayjs>(fieldProps.pickerValue, 1);
+  const currentStartMode = startControlledMode ?? panelModesRef.current[0];
+  const currentEndMode = endControlledMode ?? panelModesRef.current[1];
+  const userOnPanelChange = fieldProps.onPanelChange as
+    | ((
+        values: [Dayjs | null, Dayjs | null],
+        modes: [DatePickerPanelMode, DatePickerPanelMode],
+      ) => void)
+    | undefined;
+  const handleStartPanelChange: SingleOnPanelChange | undefined =
+    typeof userOnPanelChange === 'function'
+      ? (value, mode) => {
+          const nextModes: [DatePickerPanelMode, DatePickerPanelMode] = [
+            mode,
+            currentEndMode,
+          ];
+          panelModesRef.current = nextModes;
+          userOnPanelChange(
+            [value, endPickerValue ?? endDay ?? null],
+            nextModes,
+          );
+        }
+      : undefined;
+  const handleEndPanelChange: SingleOnPanelChange | undefined =
+    typeof userOnPanelChange === 'function'
+      ? (value, mode) => {
+          const nextModes: [DatePickerPanelMode, DatePickerPanelMode] = [
+            currentStartMode,
+            mode,
+          ];
+          panelModesRef.current = nextModes;
+          userOnPanelChange(
+            [startPickerValue ?? startDay ?? null, value],
+            nextModes,
+          );
+        }
+      : undefined;
 
   return (
     <div
@@ -809,6 +878,7 @@ export const BuiltinRangeFields: React.FC<BuiltinRangeFieldsProps> = ({
         <DatePicker
           {...(sharedPickerProps as React.ComponentProps<typeof DatePicker>)}
           picker={pickerMode}
+          mode={startControlledMode}
           showTime={resolveSideShowTime(rawShowTime, 0)}
           className={clsx(`${compactFilterClassName}-range-control`, hashId)}
           disabled={startDisabled}
@@ -817,6 +887,7 @@ export const BuiltinRangeFields: React.FC<BuiltinRangeFieldsProps> = ({
           value={startDay}
           defaultPickerValue={startDefaultPickerValue}
           pickerValue={startPickerValue}
+          onPanelChange={handleStartPanelChange}
           disabledTime={adaptDisabledTime(
             fieldProps.disabledTime,
             'start',
@@ -850,6 +921,7 @@ export const BuiltinRangeFields: React.FC<BuiltinRangeFieldsProps> = ({
         <DatePicker
           {...(sharedPickerProps as React.ComponentProps<typeof DatePicker>)}
           picker={pickerMode}
+          mode={endControlledMode}
           showTime={resolveSideShowTime(rawShowTime, 1)}
           className={clsx(`${compactFilterClassName}-range-control`, hashId)}
           disabled={endDisabled}
@@ -858,6 +930,7 @@ export const BuiltinRangeFields: React.FC<BuiltinRangeFieldsProps> = ({
           value={endDay}
           defaultPickerValue={endDefaultPickerValue}
           pickerValue={endPickerValue}
+          onPanelChange={handleEndPanelChange}
           disabledTime={adaptDisabledTime(
             fieldProps.disabledTime,
             'end',

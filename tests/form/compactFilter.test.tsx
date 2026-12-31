@@ -5394,7 +5394,7 @@ describe('CompactFilter', () => {
     ).toBe(true);
   });
 
-  it('🪕 does not reserve wrap suffix padding while typing without conditions when search button is hidden', async () => {
+  it('🪕 keeps wrap-has-suffix synchronized with rendered clear button when search button is hidden', async () => {
     const { container } = render(
       <CompactFilter overflow="wrap" submitter={{ submitButtonProps: false }}>
         <CompactFilter.input name="keyword" label="关键词" />
@@ -5406,22 +5406,252 @@ describe('CompactFilter', () => {
     ) as HTMLElement;
     const input = screen.getByTestId('compact-filter-add') as HTMLInputElement;
 
-    // 隐藏搜索按钮且尚无已选条件时，原生 allowClear 与补位清除按钮均未渲染，不应加 wrap-has-suffix
-    fireEvent.change(input, { target: { value: 'abc' } });
+    // 初始无条件且无草稿输入：未渲染清除按钮，也不应挂 wrap-has-suffix
+    expect(screen.queryByTestId('compact-filter-clear')).toBeNull();
     expect(
       searchEl.classList.contains(
         'ant-pro-form-compact-filter-search-wrap-has-suffix',
       ),
     ).toBe(false);
 
-    // 回车落为条件标签后，补位清除按钮出现，wrap-has-suffix 随之生效
-    fireEvent.keyDown(input, { key: 'Enter' });
-    await screen.findByTestId('compact-filter-tag-keyword');
+    // 隐藏搜索按钮时输入草稿关键词：补位清除按钮会渲染，必须同步挂上 wrap-has-suffix 预留留白
+    fireEvent.change(input, { target: { value: 'abc' } });
+    expect(screen.getByTestId('compact-filter-clear')).toBeTruthy();
     expect(
       searchEl.classList.contains(
         'ant-pro-form-compact-filter-search-wrap-has-suffix',
       ),
     ).toBe(true);
+
+    // 回车落为条件标签后，补位清除按钮与 wrap-has-suffix 均继续保持
+    fireEvent.keyDown(input, { key: 'Enter' });
+    await screen.findByTestId('compact-filter-tag-keyword');
     expect(screen.getByTestId('compact-filter-clear')).toBeTruthy();
+    expect(
+      searchEl.classList.contains(
+        'ant-pro-form-compact-filter-search-wrap-has-suffix',
+      ),
+    ).toBe(true);
+  });
+
+  it('🪕 builtin dateRange adapts onPanelChange for controlled pickerValue on both start and end pickers', async () => {
+    const onPanelChangeSpy = vi.fn();
+
+    const ControlledRangeDemo: React.FC = () => {
+      const [pickerValue, setPickerValue] = React.useState<
+        [dayjs.Dayjs, dayjs.Dayjs]
+      >([dayjs('2026-03-01'), dayjs('2026-04-01')]);
+      return (
+        <CompactFilter defaultActiveFields={['createdAt']}>
+          <CompactFilter.dateRange
+            name="createdAt"
+            label="创建时间"
+            fieldProps={{
+              pickerValue,
+              onPanelChange: (
+                values: [dayjs.Dayjs | null, dayjs.Dayjs | null],
+                modes: [string, string],
+              ) => {
+                onPanelChangeSpy(values, modes);
+                setPickerValue([
+                  values[0] ?? pickerValue[0],
+                  values[1] ?? pickerValue[1],
+                ]);
+              },
+            }}
+          />
+        </CompactFilter>
+      );
+    };
+
+    render(<ControlledRangeDemo />);
+
+    fireEvent.click(await screen.findByTestId('compact-filter-tag-createdAt'));
+    const rangeFields = await screen.findByTestId(
+      'compact-filter-range-fields',
+    );
+    const inputs = Array.from(
+      rangeFields.querySelectorAll<HTMLInputElement>('input'),
+    );
+    expect(inputs).toHaveLength(2);
+
+    // 打开开始日期面板并点下一月：onPanelChange 应收到 RangePicker 元组并更新受控 pickerValue
+    fireEvent.mouseDown(inputs[0]);
+    fireEvent.click(inputs[0]);
+    const startNextBtn = await waitFor(() => {
+      const btn = document.querySelector<HTMLButtonElement>(
+        '.ant-picker-dropdown:not(.ant-picker-dropdown-hidden) .ant-picker-header-next-btn',
+      );
+      expect(btn).toBeTruthy();
+      return btn!;
+    });
+    fireEvent.click(startNextBtn);
+    await waitFor(() => {
+      expect(onPanelChangeSpy).toHaveBeenCalledTimes(1);
+    });
+    const [firstVals, firstModes] = onPanelChangeSpy.mock.calls[0] as [
+      [dayjs.Dayjs | null, dayjs.Dayjs | null],
+      [string, string],
+    ];
+    expect(firstVals[0]?.format('YYYY-MM')).toBe('2026-04');
+    expect(firstVals[1]?.format('YYYY-MM')).toBe('2026-04');
+    expect(firstModes).toEqual(['date', 'date']);
+
+    // 切换到结束日期面板并点下一月：第二个元素更新为 2026-05，第一个元素保持 2026-04
+    fireEvent.mouseDown(inputs[1]);
+    fireEvent.click(inputs[1]);
+    await waitFor(() => {
+      const dropdowns = Array.from(
+        document.querySelectorAll<HTMLElement>(
+          '.ant-picker-dropdown:not(.ant-picker-dropdown-hidden)',
+        ),
+      );
+      expect(dropdowns.length).toBeGreaterThan(0);
+    });
+    const visibleDropdowns = Array.from(
+      document.querySelectorAll<HTMLElement>(
+        '.ant-picker-dropdown:not(.ant-picker-dropdown-hidden)',
+      ),
+    );
+    const endNextBtn = visibleDropdowns[
+      visibleDropdowns.length - 1
+    ].querySelector<HTMLButtonElement>('.ant-picker-header-next-btn')!;
+    fireEvent.click(endNextBtn);
+    await waitFor(() => {
+      expect(onPanelChangeSpy).toHaveBeenCalledTimes(2);
+    });
+    const [secondVals, secondModes] = onPanelChangeSpy.mock.calls[1] as [
+      [dayjs.Dayjs | null, dayjs.Dayjs | null],
+      [string, string],
+    ];
+    expect(secondVals[0]?.format('YYYY-MM')).toBe('2026-04');
+    expect(secondVals[1]?.format('YYYY-MM')).toBe('2026-05');
+    expect(secondModes).toEqual(['date', 'date']);
+  });
+
+  it('🪕 builtin range confirm invokes field normalize for both value and clear paths', async () => {
+    const formRef = React.createRef<ProFormInstance>();
+    const onChangeSpy = vi.fn();
+    const normalizeSpy = vi.fn((val: unknown) => {
+      if (Array.isArray(val)) {
+        const start =
+          typeof val[0] === 'number' ? Math.min(val[0], 100) : val[0];
+        return val[1] === undefined ? [start] : [start, val[1]];
+      }
+      return val;
+    });
+
+    render(
+      <CompactFilter formRef={formRef} defaultActiveFields={['amount']}>
+        <CompactFilter.digitRange
+          name="amount"
+          label="金额"
+          normalize={normalizeSpy}
+          fieldProps={{ onChange: onChangeSpy }}
+        />
+      </CompactFilter>,
+    );
+
+    fireEvent.click(await screen.findByTestId('compact-filter-tag-amount'));
+    const rangeFields = await screen.findByTestId(
+      'compact-filter-range-fields',
+    );
+    const inputs = Array.from(
+      rangeFields.querySelectorAll<HTMLInputElement>('input'),
+    );
+    fireEvent.change(inputs[0], { target: { value: '200' } });
+    fireEvent.click(screen.getByTestId('compact-filter-confirm'));
+    await expectPanelClosed('compact-filter-panel');
+
+    expect(normalizeSpy).toHaveBeenCalledTimes(1);
+    expect(formRef.current?.getFieldValue('amount')).toEqual([100]);
+    expect(onChangeSpy).toHaveBeenLastCalledWith([100]);
+    expect(
+      screen.getByTestId('compact-filter-tag-amount').textContent,
+    ).toContain('100');
+
+    // 清空后确认：同样经过 normalize 契约
+    fireEvent.click(screen.getByTestId('compact-filter-tag-amount'));
+    const rangeFields2 = await screen.findByTestId(
+      'compact-filter-range-fields',
+    );
+    const inputs2 = Array.from(
+      rangeFields2.querySelectorAll<HTMLInputElement>('input'),
+    );
+    fireEvent.change(inputs2[0], { target: { value: '' } });
+    fireEvent.click(screen.getByTestId('compact-filter-confirm'));
+    await expectPanelClosed('compact-filter-panel');
+
+    expect(normalizeSpy).toHaveBeenCalledTimes(2);
+    expect(normalizeSpy).toHaveBeenLastCalledWith(
+      undefined,
+      [100],
+      expect.any(Object),
+    );
+    expect(formRef.current?.getFieldValue('amount')).toBeUndefined();
+    expect(onChangeSpy).toHaveBeenLastCalledWith(undefined);
+  });
+
+  it('🪕 opening textarea generic panel preserves latest form value when preserve={false} for both helper and schema', async () => {
+    const formRef = React.createRef<ProFormInstance>();
+    const schemaFormRef = React.createRef<ProFormInstance>();
+    render(
+      <>
+        <CompactFilter
+          formRef={formRef}
+          preserve={false}
+          initialValues={{ remark: 'initial' }}
+        >
+          <CompactFilter.textArea name="remark" label="备注" />
+        </CompactFilter>
+        <BetaSchemaForm
+          layoutType="CompactFilter"
+          formRef={schemaFormRef}
+          preserve={false}
+          initialValues={{ schemaNote: 'schema-init' }}
+          columns={[
+            {
+              title: '说明',
+              dataIndex: 'schemaNote',
+              valueType: 'textarea',
+            },
+          ]}
+        />
+      </>,
+    );
+
+    await waitFor(() => {
+      expect(formRef.current).toBeTruthy();
+      expect(schemaFormRef.current).toBeTruthy();
+    });
+    act(() => {
+      formRef.current?.setFieldsValue({ remark: 'latest' });
+      schemaFormRef.current?.setFieldsValue({ schemaNote: 'schema-latest' });
+    });
+
+    // 1. CompactFilter.textArea helper
+    fireEvent.click(await screen.findByTestId('compact-filter-tag-remark'));
+    const panel1 = await screen.findByTestId('compact-filter-panel');
+    const ta1 = panel1.querySelector('textarea') as HTMLTextAreaElement;
+    expect(ta1.value).toBe('latest');
+    expect(formRef.current?.getFieldValue('remark')).toBe('latest');
+    fireEvent.change(ta1, { target: { value: 'updated-remark' } });
+    fireEvent.click(screen.getByTestId('compact-filter-confirm'));
+    await expectPanelClosed('compact-filter-panel');
+    expect(formRef.current?.getFieldValue('remark')).toBe('updated-remark');
+
+    // 2. BetaSchemaForm valueType="textarea"
+    fireEvent.click(await screen.findByTestId('compact-filter-tag-schemaNote'));
+    const panel2 = await screen.findByTestId('compact-filter-panel');
+    const ta2 = panel2.querySelector('textarea') as HTMLTextAreaElement;
+    expect(ta2.value).toBe('schema-latest');
+    expect(schemaFormRef.current?.getFieldValue('schemaNote')).toBe(
+      'schema-latest',
+    );
+    fireEvent.click(screen.getByTestId('compact-filter-cancel'));
+    await expectPanelClosed('compact-filter-panel');
+    expect(schemaFormRef.current?.getFieldValue('schemaNote')).toBe(
+      'schema-latest',
+    );
   });
 });

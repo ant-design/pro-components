@@ -368,7 +368,7 @@ const CompactFilterContainer: React.FC<{
   const snapshotRef = useRef<{
     key: string;
     value: unknown;
-    openingSelect?: boolean;
+    openingEditor?: boolean;
   } | null>(null);
 
   const boxRef = useRef<HTMLDivElement>(null);
@@ -407,16 +407,16 @@ const CompactFilterContainer: React.FC<{
   const editingKind = editingField ? kindMap.get(editingField.key) : undefined;
 
   // 同一次点击的捕获或冒泡阶段都可能更新表单。在隐藏字段卸载前读最新值，
-  // 若 preserve=false 导致卸载时丢值，仅在面板打开时恢复一次。
+  // 若 preserve=false 导致卸载时丢值或回退到初始值，仅在面板打开时恢复一次。
   const openingValue =
-    editingField && snapshotRef.current?.openingSelect
+    editingField && snapshotRef.current?.openingEditor
       ? form.getFieldValue(editingField.namePath)
       : undefined;
   useIsomorphicLayoutEffect(() => {
     const snapshot = snapshotRef.current;
     if (
       !editingField ||
-      !snapshot?.openingSelect ||
+      !snapshot?.openingEditor ||
       snapshot.key !== editingField.key
     )
       return;
@@ -910,8 +910,7 @@ const CompactFilterContainer: React.FC<{
       snapshotRef.current = {
         key: field.key,
         value: current,
-        openingSelect:
-          kind === 'generic' && getSelectBehavior(field.element).native,
+        openingEditor: true,
       };
     } else {
       snapshotRef.current = null;
@@ -1106,30 +1105,55 @@ const CompactFilterContainer: React.FC<{
 
   const confirmRange = (field: FieldMeta) => {
     if (interactiveDisabled) return;
-    const nextPair = normalizeRangeOnConfirm(
+    const rawNextPair = normalizeRangeOnConfirm(
       field,
       rangeDraftRef.current,
       interactiveDisabled,
       antdLocale?.DatePicker?.lang?.locale,
     );
-    if (!nextPair) {
+    const fieldNormalize = (field.element.props.formItemProps?.normalize ??
+      field.element.props.normalize) as
+      | ((
+          value: unknown,
+          prevValue: unknown,
+          allValues: Record<string, unknown>,
+        ) => unknown)
+      | undefined;
+    const nextValue =
+      typeof fieldNormalize === 'function'
+        ? fieldNormalize(
+            rawNextPair,
+            form.getFieldValue(field.namePath),
+            form.getFieldsValue(true) as Record<string, unknown>,
+          )
+        : rawNextPair;
+    if (isEmptyValue(nextValue)) {
       if (
         pendingNewKeyRef.current === field.key ||
         !(defaultActiveFields || []).includes(field.key)
       ) {
-        removeField(field, true);
-        notifyRangeFieldOnChange(field, undefined);
+        if (nextValue === undefined) {
+          removeField(field, true);
+        } else {
+          setActiveKeys((keys) => keys.filter((key) => key !== field.key));
+          if (pendingNewKeyRef.current === field.key) {
+            pendingNewKeyRef.current = null;
+          }
+          form.setFieldsValue(buildNestedValue(field.namePath, nextValue));
+          onFieldChange(field, nextValue, true);
+        }
+        notifyRangeFieldOnChange(field, nextValue);
         updatePanel(null);
         pendingNewKeyRef.current = null;
         return;
       }
-      writeValue(field, undefined);
-      notifyRangeFieldOnChange(field, undefined);
+      writeValue(field, nextValue);
+      notifyRangeFieldOnChange(field, nextValue);
       closePanel('confirm');
       return;
     }
-    writeValue(field, nextPair);
-    notifyRangeFieldOnChange(field, nextPair);
+    writeValue(field, nextValue);
+    notifyRangeFieldOnChange(field, nextValue);
     closePanel('confirm');
   };
 
@@ -1390,9 +1414,7 @@ const CompactFilterContainer: React.FC<{
               }`)
             : undefined;
           const hasWrapSuffix =
-            overflow === 'wrap' &&
-            showClear &&
-            (hasConditions || (showSearch && !!keyword));
+            overflow === 'wrap' && showClear && (hasConditions || !!keyword);
           const searchProps: React.ComponentProps<typeof Input.Search> = {
             ref: tailRef,
             className: clsx(

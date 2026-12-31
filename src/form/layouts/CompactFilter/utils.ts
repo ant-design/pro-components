@@ -23,6 +23,7 @@ export type FilterElement = React.ReactElement<{
   getFieldProps?: () => Record<string, unknown> | undefined;
   proFieldProps?: Record<string, unknown>;
   formItemProps?: Record<string, unknown>;
+  normalize?: unknown;
   secondary?: boolean;
   readonly?: boolean;
   dependencies?: unknown;
