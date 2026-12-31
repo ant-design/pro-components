@@ -1,4 +1,8 @@
-import { LightFilter, ProFormText } from '@ant-design/pro-components';
+import {
+  LightFilter,
+  ProFormDependency,
+  ProFormText,
+} from '@ant-design/pro-components';
 import { fireEvent, render, waitFor } from '@testing-library/react';
 import { ConfigProvider } from 'antd';
 import zhCN from 'antd/locale/zh_CN';
@@ -1143,6 +1147,373 @@ describe('LightFilter', () => {
     await waitFor(() => {
       expect(remarkInput.value).toBe('默认备注');
       expect(onFinish).toHaveBeenLastCalledWith({ remark: '默认备注' });
+    });
+  });
+
+  it(' 🪕 collapsed required rules block confirm until valid while ignoreRules allows confirm', async () => {
+    const onFinish = vi.fn();
+    const { container, baseElement, unmount } = render(
+      <LightFilter collapse onFinish={onFinish}>
+        <LightFilter.input
+          name="code"
+          label="编码"
+          rules={[{ required: true, message: '请输入编码' }]}
+        />
+      </LightFilter>,
+    );
+
+    const moreTrigger = await waitFor(() => {
+      const triggers = container.querySelectorAll(
+        '.ant-pro-core-field-dropdown-label',
+      );
+      const el = triggers[triggers.length - 1];
+      expect(el).toBeTruthy();
+      return el as HTMLElement;
+    });
+    fireEvent.click(moreTrigger);
+
+    const overlay = await waitFor(() => {
+      const el = baseElement.querySelector(
+        '.ant-pro-core-field-dropdown-content',
+      );
+      expect(el).toBeTruthy();
+      return el as HTMLElement;
+    });
+
+    // 空值点击确认应被必填校验拦截，弹层保持打开且不提交
+    fireEvent.click(
+      baseElement.querySelector('[data-type="confirm"]') as HTMLElement,
+    );
+    await waitFor(() => {
+      expect(overlay.textContent).toContain('请输入编码');
+    });
+    expect(onFinish).not.toHaveBeenCalled();
+    expect(moreTrigger.className).toContain('ant-popover-open');
+
+    // 填入合法值后确认，应关闭弹层并提交
+    const codeInput = overlay.querySelector<HTMLInputElement>('input')!;
+    fireEvent.change(codeInput, { target: { value: 'A-01' } });
+    fireEvent.click(
+      baseElement.querySelector('[data-type="confirm"]') as HTMLElement,
+    );
+    await waitFor(() => {
+      expect(onFinish).toHaveBeenCalledTimes(1);
+      expect(onFinish).toHaveBeenLastCalledWith({ code: 'A-01' });
+      expect(moreTrigger.className).not.toContain('ant-popover-open');
+    });
+
+    unmount();
+
+    // 开启 ignoreRules 时应忽略必填校验，允许空值确认
+    const onFinishIgnore = vi.fn();
+    const ignored = render(
+      <LightFilter collapse ignoreRules onFinish={onFinishIgnore}>
+        <LightFilter.input
+          name="code"
+          label="编码"
+          rules={[{ required: true, message: '请输入编码' }]}
+        />
+      </LightFilter>,
+    );
+    const ignoreTrigger = await waitFor(() => {
+      const el = ignored.container.querySelector(
+        '.ant-pro-core-field-dropdown-label',
+      );
+      expect(el).toBeTruthy();
+      return el as HTMLElement;
+    });
+    fireEvent.click(ignoreTrigger);
+    await waitFor(() => {
+      expect(
+        ignored.baseElement.querySelector('[data-type="confirm"]'),
+      ).toBeTruthy();
+    });
+    fireEvent.click(
+      ignored.baseElement.querySelector('[data-type="confirm"]') as HTMLElement,
+    );
+    await waitFor(() => {
+      expect(onFinishIgnore).toHaveBeenCalledTimes(1);
+      expect(onFinishIgnore).toHaveBeenLastCalledWith({});
+    });
+  });
+
+  it(' 🪕 collapsed ProFormDependency does not treat dependency list as nested path and syncs inner fields', async () => {
+    const SecondaryDependency =
+      ProFormDependency as unknown as React.ComponentType<{
+        name: string[];
+        secondary?: boolean;
+        children: (values: Record<string, unknown>) => React.ReactNode;
+      }>;
+    // 场景 A：外部字段 a 为字符串 + 折叠区 ProFormDependency name={['a', 'b']}
+    const onFinishOutside = vi.fn();
+    const outsideRender = render(
+      <LightFilter initialValues={{ a: 'x' }} onFinish={onFinishOutside}>
+        <LightFilter.input name="a" label="字段A" />
+        <SecondaryDependency name={['a', 'b']} secondary>
+          {({ a }) => <span data-testid="dep-outside">{String(a ?? '')}</span>}
+        </SecondaryDependency>
+      </LightFilter>,
+    );
+
+    const outsideMoreTrigger = await waitFor(() => {
+      const triggers = outsideRender.container.querySelectorAll(
+        '.ant-pro-core-field-dropdown-label',
+      );
+      const el = triggers[triggers.length - 1];
+      expect(el).toBeTruthy();
+      return el as HTMLElement;
+    });
+    fireEvent.click(outsideMoreTrigger);
+    await waitFor(() => {
+      expect(
+        outsideRender.baseElement.querySelector('[data-testid="dep-outside"]')
+          ?.textContent,
+      ).toBe('x');
+    });
+    fireEvent.click(
+      outsideRender.baseElement.querySelector(
+        '[data-type="confirm"]',
+      ) as HTMLElement,
+    );
+    await waitFor(() => {
+      expect(onFinishOutside).toHaveBeenCalledTimes(1);
+      expect(onFinishOutside).toHaveBeenLastCalledWith({ a: 'x' });
+    });
+    outsideRender.unmount();
+
+    // 场景 B：折叠区字段 a + ProFormDependency name={['a', 'b']} 渲染动态子字段 extra
+    const onFinishCollapse = vi.fn();
+    const { container, baseElement } = render(
+      <LightFilter collapse onFinish={onFinishCollapse}>
+        <LightFilter.input name="a" label="字段A" />
+        <ProFormDependency name={['a', 'b']}>
+          {({ a }) =>
+            a === 'x' ? <ProFormText name="extra" label="动态字段" /> : null
+          }
+        </ProFormDependency>
+      </LightFilter>,
+    );
+
+    const moreTrigger = await waitFor(() => {
+      const triggers = container.querySelectorAll(
+        '.ant-pro-core-field-dropdown-label',
+      );
+      const el = triggers[triggers.length - 1];
+      expect(el).toBeTruthy();
+      return el as HTMLElement;
+    });
+    fireEvent.click(moreTrigger);
+
+    const overlay = await waitFor(() => {
+      const el = baseElement.querySelector(
+        '.ant-pro-core-field-dropdown-content',
+      );
+      expect(el).toBeTruthy();
+      return el as HTMLElement;
+    });
+    const inputA = overlay.querySelector<HTMLInputElement>('input')!;
+
+    // 输入草稿并触发展示动态字段，然后直接关闭丢弃草稿
+    fireEvent.change(inputA, { target: { value: 'x' } });
+    const extraInputDraft = await waitFor(() => {
+      const inputs = overlay.querySelectorAll<HTMLInputElement>('input');
+      expect(inputs).toHaveLength(2);
+      return inputs[1];
+    });
+    fireEvent.change(extraInputDraft, { target: { value: 'draft-extra' } });
+    expect(onFinishCollapse).not.toHaveBeenCalled();
+
+    fireEvent.mouseDown(document.body);
+    await waitFor(() => {
+      expect(moreTrigger.className).not.toContain('ant-popover-open');
+    });
+    fireEvent.click(moreTrigger);
+    await waitFor(() => {
+      expect(inputA.value).toBe('');
+      expect(overlay.querySelectorAll('input')).toHaveLength(1);
+    });
+
+    // 重新输入并确认，应保留字符串 a 并提交动态字段 extra
+    fireEvent.change(inputA, { target: { value: 'x' } });
+    const extraInput = await waitFor(() => {
+      const inputs = overlay.querySelectorAll<HTMLInputElement>('input');
+      expect(inputs).toHaveLength(2);
+      return inputs[1];
+    });
+    expect(extraInput.value).toBe('');
+    fireEvent.change(extraInput, { target: { value: 'hello' } });
+    fireEvent.click(
+      baseElement.querySelector('[data-type="confirm"]') as HTMLElement,
+    );
+    await waitFor(() => {
+      expect(onFinishCollapse).toHaveBeenCalledTimes(1);
+      expect(onFinishCollapse).toHaveBeenLastCalledWith({
+        a: 'x',
+        extra: 'hello',
+      });
+    });
+
+    // 再次打开修改 a 让 extra 卸载并确认，onFinish 不应残留已卸载的 extra
+    fireEvent.click(moreTrigger);
+    await waitFor(() => {
+      expect(overlay.querySelectorAll('input')).toHaveLength(2);
+    });
+    fireEvent.change(inputA, { target: { value: 'y' } });
+    await waitFor(() => {
+      expect(overlay.querySelectorAll('input')).toHaveLength(1);
+    });
+    fireEvent.click(
+      baseElement.querySelector('[data-type="confirm"]') as HTMLElement,
+    );
+    await waitFor(() => {
+      expect(onFinishCollapse).toHaveBeenLastCalledWith({ a: 'y' });
+    });
+  });
+
+  it(' 🪕 unnamed wrapper fields inside collapse submit on confirm, discard on dismiss, and reset cleanly', async () => {
+    const UnnamedWrapper: React.FC = () => (
+      <ProFormText name="wrapped" label="包装字段" initialValue="初始包装" />
+    );
+    const onFinish = vi.fn();
+    const { container, baseElement } = render(
+      <LightFilter collapse onFinish={onFinish}>
+        <UnnamedWrapper />
+        <div>
+          <ProFormText name="divNested" label="容器字段" />
+        </div>
+      </LightFilter>,
+    );
+
+    const moreTrigger = await waitFor(() => {
+      const triggers = container.querySelectorAll(
+        '.ant-pro-core-field-dropdown-label',
+      );
+      const el = triggers[triggers.length - 1];
+      expect(el).toBeTruthy();
+      return el as HTMLElement;
+    });
+    fireEvent.click(moreTrigger);
+
+    const overlay = await waitFor(() => {
+      const el = baseElement.querySelector(
+        '.ant-pro-core-field-dropdown-content',
+      );
+      expect(el).toBeTruthy();
+      return el as HTMLElement;
+    });
+    const inputs = overlay.querySelectorAll<HTMLInputElement>('input');
+    expect(inputs).toHaveLength(2);
+    expect(inputs[0].value).toBe('初始包装');
+    expect(inputs[1].value).toBe('');
+
+    // 输入草稿并点外部关闭再重开：草稿应被丢弃
+    fireEvent.change(inputs[0], { target: { value: '未提交包装' } });
+    fireEvent.change(inputs[1], { target: { value: '未提交容器' } });
+    expect(onFinish).not.toHaveBeenCalled();
+
+    fireEvent.mouseDown(document.body);
+    await waitFor(() => {
+      expect(moreTrigger.className).not.toContain('ant-popover-open');
+    });
+    fireEvent.click(moreTrigger);
+    await waitFor(() => {
+      expect(inputs[0].value).toBe('初始包装');
+      expect(inputs[1].value).toBe('');
+    });
+
+    // 修改后确认：外层 onFinish 应收到未命名子组件内的所有字段
+    fireEvent.change(inputs[0], { target: { value: '已确认包装' } });
+    fireEvent.change(inputs[1], { target: { value: '已确认容器' } });
+    fireEvent.click(
+      baseElement.querySelector('[data-type="confirm"]') as HTMLElement,
+    );
+    await waitFor(() => {
+      expect(onFinish).toHaveBeenCalledTimes(1);
+      expect(onFinish).toHaveBeenLastCalledWith({
+        wrapped: '已确认包装',
+        divNested: '已确认容器',
+      });
+    });
+
+    // 重开后点重置：恢复包装字段自身 initialValue 并清空无初始值字段
+    fireEvent.click(moreTrigger);
+    const resetBtn = await waitFor(() => {
+      const btn = baseElement.querySelector(
+        '.ant-pro-core-dropdown-footer button:not([data-type="confirm"])',
+      );
+      expect(btn).toBeTruthy();
+      return btn as HTMLElement;
+    });
+    fireEvent.click(resetBtn);
+    await waitFor(() => {
+      expect(inputs[0].value).toBe('初始包装');
+      expect(inputs[1].value).toBe('');
+      expect(onFinish).toHaveBeenLastCalledWith({ wrapped: '初始包装' });
+    });
+  });
+
+  it(' 🪕 array-index collapsed path preserves sibling outside fields on confirm and reset', async () => {
+    const onFinish = vi.fn();
+    const { container, baseElement } = render(
+      <LightFilter
+        initialValues={{ rows: [{ primary: 'keep', secondary: 'old' }] }}
+        onFinish={onFinish}
+      >
+        <LightFilter.input name={['rows', 0, 'primary']} label="主列" />
+        <LightFilter.input
+          name={['rows', 0, 'secondary']}
+          label="次列"
+          secondary
+        />
+      </LightFilter>,
+    );
+
+    const moreTrigger = await waitFor(() => {
+      const triggers = container.querySelectorAll(
+        '.ant-pro-core-field-dropdown-label',
+      );
+      const el = triggers[triggers.length - 1];
+      expect(el).toBeTruthy();
+      return el as HTMLElement;
+    });
+    fireEvent.click(moreTrigger);
+
+    const overlay = await waitFor(() => {
+      const el = baseElement.querySelector(
+        '.ant-pro-core-field-dropdown-content',
+      );
+      expect(el).toBeTruthy();
+      return el as HTMLElement;
+    });
+    const secondaryInput = overlay.querySelector<HTMLInputElement>('input')!;
+    expect(secondaryInput.value).toBe('old');
+
+    // 确认更新数组叶子字段，不能覆盖同数组中的外部兄弟字段 primary
+    fireEvent.change(secondaryInput, { target: { value: 'updated' } });
+    fireEvent.click(
+      baseElement.querySelector('[data-type="confirm"]') as HTMLElement,
+    );
+    await waitFor(() => {
+      expect(onFinish).toHaveBeenLastCalledWith({
+        rows: [{ primary: 'keep', secondary: 'updated' }],
+      });
+    });
+
+    // 重置折叠数组叶子字段，同样必须保留外部兄弟字段 primary
+    fireEvent.click(moreTrigger);
+    const resetBtn = await waitFor(() => {
+      const btn = baseElement.querySelector(
+        '.ant-pro-core-dropdown-footer button:not([data-type="confirm"])',
+      );
+      expect(btn).toBeTruthy();
+      return btn as HTMLElement;
+    });
+    fireEvent.click(resetBtn);
+    await waitFor(() => {
+      expect(secondaryInput.value).toBe('old');
+      expect(onFinish).toHaveBeenLastCalledWith({
+        rows: [{ primary: 'keep', secondary: 'old' }],
+      });
     });
   });
 });

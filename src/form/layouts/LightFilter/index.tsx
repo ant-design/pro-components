@@ -1,6 +1,11 @@
 import { FilterOutlined } from '@ant-design/icons';
 import { get, omit, set } from '@rc-component/util';
-import type { FormItemProps, FormProps, PopoverProps } from 'antd';
+import type {
+  FormInstance,
+  FormItemProps,
+  FormProps,
+  PopoverProps,
+} from 'antd';
 import { ConfigProvider, Form } from 'antd';
 import { clsx } from 'clsx';
 import React, {
@@ -11,9 +16,11 @@ import React, {
   useRef,
   useState,
 } from 'react';
+import { flushSync } from 'react-dom';
 import { useIntl } from '../../../provider';
 import { FieldLabel, FilterDropdown } from '../../../utils';
 import type { SizeType, TooltipPlacement } from '../../../utils/antdTypes';
+import { ProFormContext } from '../../../utils/components/ProFormContext';
 import type { CommonFormProps, ProFormInstance } from '../../BaseForm';
 import { BaseForm } from '../../BaseForm';
 import type { LightFilterFooterRender } from '../../typing';
@@ -37,10 +44,75 @@ export type LightFilterLayoutProps<T, U = Record<string, unknown>> = {
   CommonFormProps<T, U>;
 
 type FilterNamePath = FormItemProps['name'];
+type InternalNamePath = (string | number)[];
 
-const toNamePath = (name: FilterNamePath): (string | number)[] => {
+type DirectCollapseField = {
+  name: NonNullable<FilterNamePath>;
+  namePath: InternalNamePath;
+  key: string;
+  initialValue: unknown;
+};
+
+type CollapseFieldEntry = {
+  namePath: InternalNamePath;
+  value: unknown;
+};
+
+const toNamePath = (name: FilterNamePath): InternalNamePath => {
   if (name === undefined || name === null || name === '') return [];
   return Array.isArray(name) ? name : [name];
+};
+
+const getNamePathKey = (namePath: InternalNamePath): string =>
+  JSON.stringify(namePath);
+
+const isDependencyElement = (child: React.ReactNode): boolean =>
+  React.isValidElement(child) &&
+  (child.type as { displayName?: string } | undefined)?.displayName ===
+    'ProFormDependency';
+
+const hasOwnPath = (source: unknown, namePath: InternalNamePath): boolean => {
+  let current: unknown = source;
+  for (let i = 0; i < namePath.length; i += 1) {
+    if (
+      current === null ||
+      current === undefined ||
+      typeof current !== 'object'
+    ) {
+      return false;
+    }
+    const key = namePath[i];
+    if (!Object.prototype.hasOwnProperty.call(current, key)) {
+      return false;
+    }
+    current = (current as Record<string | number, unknown>)[key];
+  }
+  return namePath.length > 0;
+};
+
+const getRegisteredPaths = (
+  form: FormInstance<Record<string, unknown>>,
+): InternalNamePath[] =>
+  form
+    .getFieldsError()
+    .map(({ name }) => name as InternalNamePath)
+    .filter((namePath) => namePath.length > 0);
+
+const mergeUniquePaths = (
+  ...lists: InternalNamePath[][]
+): InternalNamePath[] => {
+  const seen = new Set<string>();
+  const merged: InternalNamePath[] = [];
+  lists.forEach((list) => {
+    list.forEach((namePath) => {
+      const key = getNamePathKey(namePath);
+      if (!seen.has(key)) {
+        seen.add(key);
+        merged.push(namePath);
+      }
+    });
+  });
+  return merged;
 };
 
 type FilterElement = React.ReactElement<{
@@ -57,15 +129,24 @@ type FilterElement = React.ReactElement<{
 }>;
 
 type CollapseFilterFormHandle = {
-  getValues: () => Record<string, unknown>;
-  setValues: (nextValues: Record<string, unknown>) => void;
+  validateFields: () => Promise<Record<string, unknown>>;
+  getFieldEntries: () => CollapseFieldEntry[];
+  resetToInitial: (
+    formInitialValues: Record<string, unknown> | undefined,
+    directFields: DirectCollapseField[],
+    dynamicPaths: InternalNamePath[],
+  ) => {
+    entries: CollapseFieldEntry[];
+    activeDynamicPaths: InternalNamePath[];
+  };
 };
 
 const CollapseFilterForm = React.forwardRef<
   CollapseFilterFormHandle,
   {
     collapseItems: FilterElement[];
-    collapseNames: (string | number)[][];
+    directCollapseFields: DirectCollapseField[];
+    dynamicCollapseNames: InternalNamePath[];
     openVersion: number;
     lightFilterClassName: string;
     hashId: string;
@@ -73,13 +154,14 @@ const CollapseFilterForm = React.forwardRef<
     size?: SizeType;
     layout?: FormProps['layout'];
     placement?: TooltipPlacement;
-    getCommittedValues: () => Record<string, unknown>;
+    outerForm: FormInstance | undefined;
   }
 >(
   (
     {
       collapseItems,
-      collapseNames,
+      directCollapseFields,
+      dynamicCollapseNames,
       openVersion,
       lightFilterClassName,
       hashId,
@@ -87,82 +169,219 @@ const CollapseFilterForm = React.forwardRef<
       size,
       layout,
       placement,
-      getCommittedValues,
+      outerForm,
     },
     ref,
   ) => {
     // 折叠弹层使用独立草稿 Form 承载输入态，避免输入时直接写入外层 BaseForm 并触发即时提交；
     // 外层 FieldContext 仍继续向下透传，保留 valueType/transform 等提交元信息注册。
     const [collapseForm] = Form.useForm<Record<string, unknown>>();
-    const getCommittedValuesRef = useRef(getCommittedValues);
-    getCommittedValuesRef.current = getCommittedValues;
-    const initialCollapseValues = useMemo(
-      () => getCommittedValuesRef.current(),
-      [],
+    const parentProFormContext = useContext(ProFormContext);
+    const outerFormRef = useRef(outerForm);
+    outerFormRef.current = outerForm;
+    const directFieldsRef = useRef(directCollapseFields);
+    directFieldsRef.current = directCollapseFields;
+    const dynamicNamesRef = useRef(dynamicCollapseNames);
+    dynamicNamesRef.current = dynamicCollapseNames;
+    // 记录动态发现字段（未命名包装组件 / ProFormDependency 内字段）首次挂载时的初始值，
+    // 避免调用 resetFields() 触发 rc-field-form 递增 resetCount 重建 DOM 节点。
+    const dynamicInitialValuesRef = useRef<Map<string, unknown>>(new Map());
+
+    // 折叠区里的 ProFormDependency 依赖折叠字段时应读取草稿表单的实时值，
+    // 依赖外部字段时继续回退到外层 ProFormContext。
+    const collapseProFormContext = useMemo(
+      () => ({
+        ...parentProFormContext,
+        getFieldFormatValueObject: (
+          paramsNameList?: FilterNamePath,
+          omitNil?: boolean,
+          transformNil?: boolean,
+        ) => {
+          const namePath = toNamePath(paramsNameList);
+          const registeredKeys = new Set(
+            getRegisteredPaths(collapseForm).map(getNamePathKey),
+          );
+          if (
+            namePath.length > 0 &&
+            registeredKeys.has(getNamePathKey(namePath))
+          ) {
+            return {};
+          }
+          return (
+            parentProFormContext?.getFieldFormatValueObject?.(
+              paramsNameList,
+              omitNil,
+              transformNil,
+            ) ?? {}
+          );
+        },
+      }),
+      [parentProFormContext, collapseForm],
     );
+
+    const initialCollapseValues = useMemo(() => {
+      const outerStore = outerFormRef.current?.getFieldsValue(true);
+      let initial: Record<string, unknown> = {};
+      directFieldsRef.current.forEach(({ namePath }) => {
+        if (hasOwnPath(outerStore, namePath)) {
+          initial = set(
+            initial,
+            namePath,
+            outerFormRef.current?.getFieldValue(namePath),
+          );
+        }
+      });
+      return initial;
+    }, []);
 
     useImperativeHandle(
       ref,
       () => ({
-        getValues: () =>
-          collapseForm.getFieldsValue(collapseNames) as Record<string, unknown>,
-        setValues: (nextValues) => {
-          collapseForm.setFieldsValue(nextValues);
+        validateFields: () => collapseForm.validateFields(),
+        getFieldEntries: () =>
+          getRegisteredPaths(collapseForm).map((namePath) => ({
+            namePath,
+            value: collapseForm.getFieldValue(namePath),
+          })),
+        resetToInitial: (formInitialValues, directFields, dynamicPaths) => {
+          const directByKey = new Map(
+            directFields.map((field) => [field.key, field]),
+          );
+          const registeredPaths = getRegisteredPaths(collapseForm);
+          const allPaths = mergeUniquePaths(
+            directFields.map((field) => field.namePath),
+            registeredPaths,
+            dynamicPaths,
+          );
+          const entries: CollapseFieldEntry[] = allPaths.map((namePath) => {
+            const key = getNamePathKey(namePath);
+            let nextValue: unknown;
+            if (hasOwnPath(formInitialValues, namePath)) {
+              nextValue = get(formInitialValues, namePath);
+            } else if (directByKey.has(key)) {
+              nextValue = directByKey.get(key)?.initialValue;
+            } else {
+              nextValue = dynamicInitialValuesRef.current.get(key);
+            }
+            return { namePath, value: nextValue };
+          });
+          if (entries.length) {
+            collapseForm.setFields(
+              entries.map(({ namePath, value }) => ({
+                name: namePath,
+                value,
+                errors: [],
+                warnings: [],
+                touched: false,
+              })),
+            );
+          }
+          const activeDynamicPaths = getRegisteredPaths(collapseForm).filter(
+            (namePath) => !directByKey.has(getNamePathKey(namePath)),
+          );
+          return { entries, activeDynamicPaths };
         },
       }),
-      [collapseForm, collapseNames],
+      [collapseForm],
     );
 
     // Popover 关闭时 @rc-component/trigger 的 PopupContent 会冻结子树跳过渲染，
     // 用单调递增的 openVersion 确保每次重新打开都能同步主表单已提交值、丢弃未确认草稿。
     useEffect(() => {
-      collapseForm.setFieldsValue(getCommittedValuesRef.current());
+      const outerStore = outerFormRef.current?.getFieldsValue(true);
+      const directKeys = new Set(
+        directFieldsRef.current.map((field) => field.key),
+      );
+      const registeredPaths = getRegisteredPaths(collapseForm);
+      registeredPaths.forEach((namePath) => {
+        const key = getNamePathKey(namePath);
+        if (
+          !directKeys.has(key) &&
+          !dynamicInitialValuesRef.current.has(key) &&
+          !collapseForm.isFieldTouched(namePath)
+        ) {
+          dynamicInitialValuesRef.current.set(
+            key,
+            collapseForm.getFieldValue(namePath),
+          );
+        }
+      });
+      const syncPaths = mergeUniquePaths(
+        directFieldsRef.current.map((field) => field.namePath),
+        dynamicNamesRef.current,
+        registeredPaths,
+      );
+      if (syncPaths.length) {
+        collapseForm.setFields(
+          syncPaths.map((namePath) => {
+            const key = getNamePathKey(namePath);
+            const value = hasOwnPath(outerStore, namePath)
+              ? outerFormRef.current?.getFieldValue(namePath)
+              : directKeys.has(key)
+                ? undefined
+                : dynamicInitialValuesRef.current.get(key);
+            return {
+              name: namePath,
+              value,
+              errors: [],
+              warnings: [],
+              touched: false,
+            };
+          }),
+        );
+      }
     }, [openVersion, collapseForm]);
 
     return (
-      <Form
-        component={false}
-        form={collapseForm}
-        size={size}
-        layout={layout}
-        variant={variant === 'borderless' ? undefined : variant}
-        initialValues={initialCollapseValues}
-      >
-        {collapseItems.map((child, index) => {
-          const { key } = child;
-          const { name, fieldProps } = child.props;
-          const nameKey = toNamePath(name).join('.');
-          const newPlacement = fieldProps?.placement
-            ? fieldProps?.placement
-            : placement;
-          const collapseVariant =
-            fieldProps?.variant ??
-            (variant === 'borderless' ? undefined : variant);
-          return (
-            <div
-              className={clsx(`${lightFilterClassName}-line`, hashId)}
-              key={key ?? (nameKey || index)}
-            >
-              {React.cloneElement(child, {
-                // 折叠进「更多筛选」弹层的字段助手直接渲染常规表单项，
-                // 不再套第二层 LightWrapper 弹层，避免双层弹窗与值同步错位。
-                initialValue: undefined,
-                proFieldProps: {
-                  ...child.props.proFieldProps,
-                  light: false,
-                },
-                fieldProps: {
-                  ...fieldProps,
-                  placement: newPlacement,
-                  ...(collapseVariant !== undefined
-                    ? { variant: collapseVariant }
-                    : {}),
-                },
-              })}
-            </div>
-          );
-        })}
-      </Form>
+      <ProFormContext.Provider value={collapseProFormContext}>
+        <Form
+          component={false}
+          form={collapseForm}
+          size={size}
+          layout={layout}
+          variant={variant === 'borderless' ? undefined : variant}
+          initialValues={initialCollapseValues}
+        >
+          {collapseItems.map((child, index) => {
+            const { key } = child;
+            const skipClone =
+              isDependencyElement(child) || typeof child.type === 'string';
+            const { name, fieldProps } = child.props;
+            const nameKey = skipClone ? '' : getNamePathKey(toNamePath(name));
+            const newPlacement = fieldProps?.placement
+              ? fieldProps?.placement
+              : placement;
+            const collapseVariant =
+              fieldProps?.variant ??
+              (variant === 'borderless' ? undefined : variant);
+            return (
+              <div
+                className={clsx(`${lightFilterClassName}-line`, hashId)}
+                key={key ?? (nameKey || index)}
+              >
+                {skipClone
+                  ? child
+                  : React.cloneElement(child, {
+                      // 折叠进「更多筛选」弹层的字段助手直接渲染常规表单项，
+                      // 不再套第二层 LightWrapper 弹层，避免双层弹窗与值同步错位。
+                      initialValue: undefined,
+                      proFieldProps: {
+                        ...child.props.proFieldProps,
+                        light: false,
+                      },
+                      fieldProps: {
+                        ...fieldProps,
+                        placement: newPlacement,
+                        ...(collapseVariant !== undefined
+                          ? { variant: collapseVariant }
+                          : {}),
+                      },
+                    })}
+              </div>
+            );
+          })}
+        </Form>
+      </ProFormContext.Provider>
     );
   },
 );
@@ -174,7 +393,7 @@ const LightFilterContainer: React.FC<{
   layout?: FormProps['layout'];
   values: Record<string, unknown>;
   initialValues?: Record<string, unknown>;
-  onValuesChange: (values: Record<string, unknown>) => void;
+  onValuesChange: (entries: CollapseFieldEntry[]) => void;
   collapse?: boolean;
   collapseLabel?: React.ReactNode;
   variant?: 'outlined' | 'filled' | 'borderless';
@@ -207,6 +426,10 @@ const LightFilterContainer: React.FC<{
 
   const [open, setOpen] = useState<boolean>(false);
   const [openVersion, setOpenVersion] = useState<number>(0);
+  const [dynamicCollapseNames, setDynamicCollapseNames] = useState<
+    InternalNamePath[]
+  >([]);
+  const dynamicCollapseKeysRef = useRef<string>('[]');
   const collapseFormRef = useRef<CollapseFilterFormHandle>(null);
 
   const { collapseItems, outsideItems } = useMemo(() => {
@@ -226,16 +449,39 @@ const LightFilterContainer: React.FC<{
     };
   }, [props.items, collapse]);
 
-  const collapseNames = useMemo(
-    () =>
-      collapseItems
-        .map((child) => toNamePath(child?.props?.name))
-        .filter((namePath) => namePath.length > 0),
-    [collapseItems],
+  const directCollapseFields = useMemo<DirectCollapseField[]>(() => {
+    const fieldMap = new Map<string, DirectCollapseField>();
+    collapseItems.forEach((child) => {
+      if (isDependencyElement(child)) return;
+      const name = child?.props?.name;
+      const namePath = toNamePath(name);
+      if (!namePath.length) return;
+      const key = getNamePathKey(namePath);
+      fieldMap.set(key, {
+        name: name as NonNullable<FilterNamePath>,
+        namePath,
+        key,
+        initialValue: child.props.initialValue,
+      });
+    });
+    return Array.from(fieldMap.values());
+  }, [collapseItems]);
+
+  const directCollapseKeySet = useMemo(
+    () => new Set(directCollapseFields.map((field) => field.key)),
+    [directCollapseFields],
   );
 
-  const getCommittedCollapseValues = () =>
-    (outerForm?.getFieldsValue(collapseNames) ?? {}) as Record<string, unknown>;
+  const syncDynamicCollapseNames = (nextPaths: InternalNamePath[]) => {
+    const uniquePaths = mergeUniquePaths(nextPaths);
+    const nextSignature = JSON.stringify(uniquePaths.map(getNamePathKey));
+    if (nextSignature === dynamicCollapseKeysRef.current) return;
+    dynamicCollapseKeysRef.current = nextSignature;
+    // 在写回外层并提交前同步挂载动态发现字段的占位 Form.Item，确保 BaseForm.onFinish 收集到它们。
+    flushSync(() => {
+      setDynamicCollapseNames(uniquePaths);
+    });
+  };
 
   const collapseLabelNode = useMemo(() => {
     if (collapseLabel) return collapseLabel;
@@ -316,18 +562,26 @@ const LightFilterContainer: React.FC<{
             key="more"
           >
             {/* 在外层 BaseForm 中保留折叠字段的 store 注册，确保提交时包含已确认的折叠字段 */}
-            {collapseItems.map((child) => {
-              const namePath = toNamePath(child?.props?.name);
-              if (!namePath.length) return null;
-              return (
+            {directCollapseFields.map((field) => (
+              <Form.Item
+                key={field.key}
+                name={field.name}
+                initialValue={field.initialValue}
+                noStyle
+              />
+            ))}
+            {dynamicCollapseNames
+              .filter(
+                (namePath) =>
+                  !directCollapseKeySet.has(getNamePathKey(namePath)),
+              )
+              .map((namePath) => (
                 <Form.Item
-                  key={child.key ?? namePath.join('.')}
-                  name={child.props.name}
-                  initialValue={child.props.initialValue}
+                  key={getNamePathKey(namePath)}
+                  name={namePath}
                   noStyle
                 />
-              );
-            })}
+              ))}
             <FilterDropdown
               padding={24}
               open={open}
@@ -343,33 +597,40 @@ const LightFilterContainer: React.FC<{
               footerRender={footerRender}
               footer={{
                 clearText: intl.getMessage('tableForm.reset', '重置'),
-                onConfirm: () => {
-                  onValuesChange(collapseFormRef.current?.getValues() ?? {});
+                onConfirm: async () => {
+                  try {
+                    await collapseFormRef.current?.validateFields();
+                  } catch {
+                    return;
+                  }
+                  const entries =
+                    collapseFormRef.current?.getFieldEntries() ?? [];
+                  const activeDynamicPaths = entries
+                    .map((entry) => entry.namePath)
+                    .filter(
+                      (namePath) =>
+                        !directCollapseKeySet.has(getNamePathKey(namePath)),
+                    );
+                  syncDynamicCollapseNames(activeDynamicPaths);
+                  onValuesChange(entries);
                   setOpen(false);
                 },
                 onClear: () => {
-                  let resetValues: Record<string, unknown> = {};
-                  collapseItems.forEach((child) => {
-                    const { name, initialValue } = child.props || {};
-                    const namePath = toNamePath(name);
-                    if (namePath.length) {
-                      const nextInitial = get(initialValues, namePath);
-                      resetValues = set(
-                        resetValues,
-                        namePath,
-                        nextInitial !== undefined ? nextInitial : initialValue,
-                      );
-                    }
-                  });
-                  collapseFormRef.current?.setValues(resetValues);
-                  onValuesChange(resetValues);
+                  const result = collapseFormRef.current?.resetToInitial(
+                    initialValues,
+                    directCollapseFields,
+                    dynamicCollapseNames,
+                  );
+                  syncDynamicCollapseNames(result?.activeDynamicPaths ?? []);
+                  onValuesChange(result?.entries ?? []);
                 },
               }}
             >
               <CollapseFilterForm
                 ref={collapseFormRef}
                 collapseItems={collapseItems}
-                collapseNames={collapseNames}
+                directCollapseFields={directCollapseFields}
+                dynamicCollapseNames={dynamicCollapseNames}
                 openVersion={openVersion}
                 lightFilterClassName={lightFilterClassName}
                 hashId={hashId}
@@ -377,7 +638,7 @@ const LightFilterContainer: React.FC<{
                 size={size}
                 layout={layout}
                 placement={placement}
-                getCommittedValues={getCommittedCollapseValues}
+                outerForm={outerForm}
               />
             </FilterDropdown>
           </div>
@@ -475,24 +736,33 @@ function LightFilterComponent<T = Record<string, unknown>>(
               values={values || {}}
               initialValues={initialValues}
               footerRender={footerRender}
-              onValuesChange={(newValues: Record<string, unknown>) => {
-                formRef.current?.setFieldsValue(
-                  newValues as Parameters<
-                    ProFormInstance<T>['setFieldsValue']
-                  >[0],
-                );
+              onValuesChange={(entries: CollapseFieldEntry[]) => {
+                let changedValues: Record<string, unknown> = {};
+                // 按叶子路径逐项写回外层表单，避免数组路径的局部对象整体替换同数组外部兄弟字段。
+                entries.forEach(({ namePath, value }) => {
+                  formRef.current?.setFieldValue(
+                    namePath as Parameters<
+                      ProFormInstance<T>['setFieldValue']
+                    >[0],
+                    value,
+                  );
+                  changedValues = set(changedValues, namePath, value);
+                });
                 const newAllValues =
                   (formRef.current?.getFieldsValue?.() as Record<
                     string,
                     unknown
                   >) || {
                     ...values,
-                    ...newValues,
+                    ...changedValues,
                   };
                 setValues(newAllValues);
                 formRef.current?.submit();
                 if (onValuesChange) {
-                  onValuesChange(newValues as Partial<T>, newAllValues as T);
+                  onValuesChange(
+                    changedValues as Partial<T>,
+                    newAllValues as T,
+                  );
                 }
               }}
             />
