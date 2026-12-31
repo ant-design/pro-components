@@ -4,6 +4,7 @@ import {
   isProFieldEditOrUpdateMode,
   isProFieldReadMode,
 } from '../../internal/fieldMode';
+import type { TextAreaProps } from '../../../utils/antdTypes';
 import type { ProFieldFC } from '../../types';
 import { FieldTextAreaEdit } from './FieldTextAreaEdit';
 import { FieldTextAreaRead } from './FieldTextAreaRead';
@@ -15,7 +16,7 @@ const FieldTextArea: ProFieldFC<
   {
     text: string;
   },
-  import('antd/es/input').TextAreaProps
+  React.PropsWithoutRef<TextAreaProps>
 > = (props, ref) => {
   const { mode } = props;
   const intl = useIntl();

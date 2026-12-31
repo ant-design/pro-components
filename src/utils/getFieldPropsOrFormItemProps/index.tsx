@@ -1,4 +1,4 @@
-﻿import type { FormInstance } from 'antd';
+﻿import type { FormInstance, FormItemProps } from 'antd';
 import { runFunction } from '../runFunction';
 
 type ResolvedFieldProps = Record<string, unknown> & {
@@ -6,7 +6,7 @@ type ResolvedFieldProps = Record<string, unknown> & {
   colSize?: number;
   messageVariables?: Record<string, string>;
   getValueProps?: (value: unknown) => Record<string, unknown>;
-  rules?: import('antd').FormItemProps['rules'];
+  rules?: FormItemProps['rules'];
 };
 
 /**

@@ -20,7 +20,7 @@ export function FieldSwitchLightEdit(props: Props, ref: React.Ref<unknown>) {
 
   const editDom = (
     <Switch
-      ref={ref as React.Ref<React.ComponentRef<typeof import('antd').Switch>>}
+      ref={ref as React.Ref<React.ComponentRef<typeof Switch>>}
       size="small"
       {...omit(fieldProps || {}, ['value'])}
       checked={fieldProps?.checked ?? fieldProps?.value}

@@ -1,4 +1,5 @@
-﻿import React from 'react';
+﻿import type { SegmentedProps } from 'antd';
+import React from 'react';
 import {
   objectToMap,
   proFieldParsingText,
@@ -12,7 +13,7 @@ type Props = Parameters<
       text: string;
       emptyText?: React.ReactNode;
     } & FieldSelectProps,
-    Partial<import('antd').SegmentedProps>
+    Partial<SegmentedProps>
   >
 >[0] & {
   optionsValueEnum: Record<string, React.ReactNode> | undefined;

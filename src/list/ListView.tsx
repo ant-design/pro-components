@@ -1,15 +1,18 @@
 import { get } from '@rc-component/util';
 import type { TableColumnType, TableProps } from 'antd';
 import { ConfigProvider } from 'antd';
-import type { AnyObject } from 'antd/lib/_util/type';
-import type { PaginationConfig } from 'antd/lib/pagination';
-import type { GetRowKey, TableRowSelection } from 'antd/lib/table/interface';
 import { clsx } from 'clsx';
 import React, { useContext } from 'react';
 import type { CheckCardProps } from '../card';
 import { ProProvider } from '../provider';
 import type { ActionType } from '../table';
 import { useRefFunction } from '../utils';
+import type {
+  GetRowKey,
+  PaginationConfig,
+  TableRecord,
+  TableRowSelection,
+} from '../utils/antdTypes';
 import useLazyKVMap from '../utils/useLazyKVMap';
 import usePagination from '../utils/usePagination';
 import useSelection from '../utils/useSelection';
@@ -64,7 +67,7 @@ export type ListViewProps<RecordType> = Omit<
     hashId?: string;
   };
 
-function ListView<RecordType extends AnyObject>(
+function ListView<RecordType extends TableRecord>(
   props: ListViewProps<RecordType>,
 ) {
   const {

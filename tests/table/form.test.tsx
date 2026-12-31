@@ -272,9 +272,9 @@ describe('BasicTable Search', () => {
             dependencies: ['name'],
             fieldProps: (form) => {
               if (
-                (
-                  form as import('antd').FormInstance<{ name: string }>
-                ).getFieldValue?.('name') === 'closed'
+                (form as FormInstance<{ name: string }>).getFieldValue?.(
+                  'name',
+                ) === 'closed'
               ) {
                 return {
                   disabled: true,
@@ -287,9 +287,9 @@ describe('BasicTable Search', () => {
             },
             formItemProps: (form) => {
               if (
-                (
-                  form as import('antd').FormInstance<{ name: string }>
-                ).getFieldValue?.('name') === 'closed'
+                (form as FormInstance<{ name: string }>).getFieldValue?.(
+                  'name',
+                ) === 'closed'
               ) {
                 return {
                   noStyle: true,

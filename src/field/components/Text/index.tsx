@@ -1,4 +1,5 @@
-﻿import React, { useEffect, useImperativeHandle, useRef } from 'react';
+﻿import type { InputProps, InputRef } from 'antd';
+import React, { useEffect, useImperativeHandle, useRef } from 'react';
 import { useFieldIntl as useIntl } from '../../internal/useFieldIntl';
 import {
   isProFieldEditOrUpdateMode,
@@ -16,7 +17,7 @@ const FieldText: ProFieldFC<
     text: string;
     emptyText?: React.ReactNode;
   },
-  import('antd').InputProps
+  InputProps
 > = (
   { text, mode, render, formItemRender, fieldProps, emptyText = '-' },
   ref,
@@ -24,7 +25,7 @@ const FieldText: ProFieldFC<
   const { autoFocus } = fieldProps || {};
 
   const intl = useIntl();
-  const inputRef = useRef<import('antd').InputRef>(null);
+  const inputRef = useRef<InputRef>(null);
 
   useImperativeHandle(ref, () => inputRef.current, []);
 

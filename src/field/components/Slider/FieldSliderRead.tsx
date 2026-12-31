@@ -1,12 +1,9 @@
-﻿import type { ProFieldFC } from '../../types';
+﻿import type { SliderRangeProps, SliderSingleProps } from 'antd';
+import type { ProFieldFC } from '../../types';
 
 export function FieldSliderRead(
   props: Parameters<
-    ProFieldFC<
-      { text: string },
-      | import('antd/es/slider').SliderSingleProps
-      | import('antd/es/slider').SliderRangeProps
-    >
+    ProFieldFC<{ text: string }, SliderSingleProps | SliderRangeProps>
   >[0],
 ) {
   const { text, mode, render, fieldProps } = props;

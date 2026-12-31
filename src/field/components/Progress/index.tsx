@@ -1,4 +1,5 @@
-﻿import React, { useMemo } from 'react';
+﻿import type { InputNumberProps, ProgressProps } from 'antd';
+import React, { useMemo } from 'react';
 import { parsePercent } from '../../internal/parsePercent';
 import { useFieldIntl as useIntl } from '../../internal/useFieldIntl';
 import {
@@ -20,7 +21,7 @@ const FieldProgress: ProFieldFC<
     text: number | string;
     placeholder?: string;
   },
-  import('antd').ProgressProps | import('antd').InputNumberProps<number>
+  ProgressProps | InputNumberProps<number>
 > = (props, ref) => {
   const intl = useIntl();
   const { text, mode, placeholder } = props;

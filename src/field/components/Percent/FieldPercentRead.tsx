@@ -1,4 +1,5 @@
-﻿import type { ReactNode } from 'react';
+﻿import type { InputNumberProps } from 'antd';
+import type { ReactNode } from 'react';
 import React, { Fragment } from 'react';
 import type { ProFieldFC } from '../../types';
 import type { PercentPropInt } from './types';
@@ -9,7 +10,7 @@ import {
 } from './util';
 
 type Props = Parameters<
-  ProFieldFC<PercentPropInt, import('antd').InputNumberProps<string | number>>
+  ProFieldFC<PercentPropInt, InputNumberProps<string | number>>
 >[0] & {
   realValue: number;
   showSymbol: boolean | undefined;

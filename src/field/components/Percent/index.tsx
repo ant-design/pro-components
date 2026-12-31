@@ -1,4 +1,5 @@
-﻿import React, { useMemo } from 'react';
+﻿import type { InputNumberProps } from 'antd';
+import React, { useMemo } from 'react';
 import { parsePercent } from '../../internal/parsePercent';
 import { useFieldIntl as useIntl } from '../../internal/useFieldIntl';
 import {
@@ -17,7 +18,7 @@ export type { PercentPropInt };
  */
 const FieldPercent: ProFieldFC<
   PercentPropInt,
-  import('antd').InputNumberProps<string | number>
+  InputNumberProps<string | number>
 > = (props, ref) => {
   const {
     text,

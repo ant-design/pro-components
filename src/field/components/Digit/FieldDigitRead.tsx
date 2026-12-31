@@ -1,4 +1,5 @@
-﻿import React from 'react';
+﻿import type { InputNumberProps } from 'antd';
+import React from 'react';
 import type { ProFieldFC } from '../../types';
 import type { FieldDigitProps } from './types';
 
@@ -6,7 +7,7 @@ export function FieldDigitRead(
   props: Parameters<
     ProFieldFC<
       FieldDigitProps,
-      import('antd').InputNumberProps<string | number> & {
+      InputNumberProps<string | number> & {
         intlProps?: Intl.NumberFormatOptions;
       }
     >

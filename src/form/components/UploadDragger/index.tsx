@@ -1,12 +1,12 @@
 import { InboxOutlined } from '@ant-design/icons';
-import type { DraggerProps, GetRef, UploadProps } from 'antd';
+import type { DraggerProps, GetRef, UploadProps, UploadRef } from 'antd';
 import { ConfigProvider, Upload } from 'antd';
 import React, { useContext } from 'react';
 import { EditOrReadOnlyContext } from '../../BaseForm/EditOrReadOnlyContext';
 import type { ProFormFieldItemProps } from '../../typing';
 import { createProFormField } from '../FormItem/createProFormField';
 
-type UploadRef = GetRef<typeof Upload.Dragger>;
+type DraggerRef = GetRef<typeof Upload.Dragger>;
 
 export type ProFormUploadDraggerProps = ProFormFieldItemProps<DraggerProps> & {
   /**
@@ -56,7 +56,7 @@ export type ProFormUploadDraggerProps = ProFormFieldItemProps<DraggerProps> & {
  * @param
  */
 const BaseProFormUploadDragger: React.FC<ProFormUploadDraggerProps> =
-  React.forwardRef<UploadRef, ProFormUploadDraggerProps>(
+  React.forwardRef<DraggerRef, ProFormUploadDraggerProps>(
     (
       {
         fieldProps,
@@ -90,12 +90,12 @@ const BaseProFormUploadDragger: React.FC<ProFormUploadDraggerProps> =
       return (
         <span id={fieldId}>
           <Upload.Dragger
-            ref={ref as React.Ref<import('antd').UploadRef>}
+            ref={ref as React.Ref<UploadRef>}
             name="files"
             action={action}
             accept={accept}
             fileList={value}
-            {...(uploadFieldProps as import('antd').UploadProps)}
+            {...(uploadFieldProps as UploadProps)}
             onChange={(info) => {
               onChange?.(info);
               if (uploadFieldProps?.onChange) {

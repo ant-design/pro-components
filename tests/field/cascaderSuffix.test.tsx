@@ -1,4 +1,6 @@
 import { cleanup, render } from '@testing-library/react';
+import type * as Antd from 'antd';
+import type { Cascader, GetRef } from 'antd';
 import React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -7,7 +9,7 @@ const state = vi.hoisted(() => ({
 }));
 
 vi.mock('antd', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('antd')>();
+  const actual = await importOriginal<typeof Antd>();
   const ReactModule = await import('react');
   return {
     ...actual,
@@ -37,8 +39,7 @@ const createProps = (loading: boolean) => ({
   layoutClassName: 'pro-field-cascader',
   open: true,
   setOpen: vi.fn(),
-  cascaderRef:
-    React.createRef<import('antd').GetRef<typeof import('antd').Cascader>>(),
+  cascaderRef: React.createRef<GetRef<typeof Cascader>>(),
   intl: {
     getMessage: (_key: string, fallback: string) => fallback,
   } as import('../../src/provider').IntlType,

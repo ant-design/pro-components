@@ -1,4 +1,5 @@
-﻿import React from 'react';
+﻿import type { InputNumberProps } from 'antd';
+import React from 'react';
 import { useFieldIntl as useIntl } from '../../internal/useFieldIntl';
 import {
   isProFieldEditOrUpdateMode,
@@ -18,7 +19,7 @@ export type { FieldDigitProps, FieldSecondProps };
  */
 const Second: ProFieldFC<
   FieldSecondProps,
-  import('antd').InputNumberProps<string | number>
+  InputNumberProps<string | number>
 > = (props, ref) => {
   const intl = useIntl();
   const placeholderValue =

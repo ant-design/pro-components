@@ -8,7 +8,6 @@ import {
 } from '@rc-component/util';
 import type { FormInstance, FormItemProps, FormProps } from 'antd';
 import { ConfigProvider, Form, Spin } from 'antd';
-import type { NamePath } from 'antd/lib/form/interface';
 import { clsx } from 'clsx';
 import type dayjs from 'dayjs';
 import { isPlainObject } from 'es-toolkit/predicate';
@@ -27,6 +26,7 @@ import type {
   SearchConvertKeyFn,
   SearchTransformKeyFn,
 } from '../../utils';
+import type { NamePath } from '../../utils/antdTypes';
 import type { ProFieldValueType } from '../../utils/typing';
 import {
   autoFocusToFirstChild,

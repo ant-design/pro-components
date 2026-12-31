@@ -1,11 +1,12 @@
 ﻿import { Input } from 'antd';
 import React from 'react';
+import type { TextAreaProps } from '../../../utils/antdTypes';
 import type { ProFieldFC } from '../../types';
 
 type FieldCodeEditProps = Parameters<
   ProFieldFC<
     { text: string; language?: 'json' | 'text' },
-    import('antd/es/input').TextAreaProps
+    TextAreaProps
   >
 >[0] & {
   code: string;

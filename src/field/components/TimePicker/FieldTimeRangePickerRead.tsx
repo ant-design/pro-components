@@ -1,4 +1,5 @@
-﻿import React from 'react';
+﻿import type { TimeRangePickerProps } from 'antd';
+import React from 'react';
 import type { ProFieldFC, ProFieldLightProps } from '../../types';
 
 type Props = Parameters<
@@ -8,7 +9,7 @@ type Props = Parameters<
       format?: string;
       variant?: 'outlined' | 'borderless' | 'filled' | 'underlined';
     } & ProFieldLightProps,
-    import('antd').TimeRangePickerProps
+    TimeRangePickerProps
   >
 >[0] & {
   parsedStartText: string;

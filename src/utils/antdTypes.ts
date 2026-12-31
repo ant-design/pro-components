@@ -23,10 +23,12 @@ import type {
   TreeDataNode,
   theme,
 } from 'antd';
+import type { Key } from 'react';
 
 export type { InternalNamePath, NamePath };
 export type AnyObject = object;
-export type { GetRowKey } from 'antd/lib/table/interface';
+export type TableRecord = NonNullable<TableProps['dataSource']>[number];
+export type GetRowKey<T> = (record: T, index?: number) => Key;
 export type TableRowSelection<RecordType> = NonNullable<
   TableProps<RecordType>['rowSelection']
 >;

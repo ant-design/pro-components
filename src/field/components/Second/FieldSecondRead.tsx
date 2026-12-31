@@ -1,14 +1,12 @@
-﻿import React from 'react';
+﻿import type { InputNumberProps } from 'antd';
+import React from 'react';
 import type { ProFieldFC } from '../../types';
 import type { FieldSecondProps } from './types';
 import { formatSecond } from './utils';
 
 export function FieldSecondRead(
   props: Parameters<
-    ProFieldFC<
-      FieldSecondProps,
-      import('antd').InputNumberProps<string | number>
-    >
+    ProFieldFC<FieldSecondProps, InputNumberProps<string | number>>
   >[0],
   ref: React.Ref<unknown>,
 ) {

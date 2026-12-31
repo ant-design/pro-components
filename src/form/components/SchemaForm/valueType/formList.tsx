@@ -1,4 +1,4 @@
-import type { FormListFieldData } from 'antd/lib/form/FormList';
+import type { FormItemProps, FormListFieldData } from 'antd';
 import { ProFormList } from '../../List';
 import type { ChildrenItemFunction } from '../../List/ListItem';
 import type { ProSchemaRenderValueTypeFunction } from '../typing';
@@ -29,10 +29,7 @@ export const formList: ProSchemaRenderValueTypeFunction = (
 
     return (
       <ProFormList
-        {...(item.getFormItemProps?.() as Omit<
-          import('antd').FormItemProps,
-          'rules'
-        >)}
+        {...(item.getFormItemProps?.() as Omit<FormItemProps, 'rules'>)}
         key={item.key}
         name={item.dataIndex as string | (string | number)[]}
         label={item.label}

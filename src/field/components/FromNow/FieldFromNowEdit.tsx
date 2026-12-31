@@ -1,4 +1,5 @@
-﻿import { DatePicker } from 'antd';
+﻿import type { DatePickerProps } from 'antd';
+import { DatePicker } from 'antd';
 import dayjs from 'dayjs';
 import React from 'react';
 import type { IntlType } from '../../../provider';
@@ -12,7 +13,7 @@ type Props = Parameters<
       format?: string;
       variant?: 'outlined' | 'borderless' | 'filled' | 'underlined';
     },
-    import('antd').DatePickerProps
+    DatePickerProps
   >
 >[0] & {
   intl: IntlType;
@@ -32,9 +33,7 @@ export function FieldFromNowEdit(props: Props, ref: React.Ref<unknown>) {
   const momentValue = parseValueToDay(fieldProps?.value) as dayjs.Dayjs;
   const dom = (
     <DatePicker
-      ref={
-        ref as React.Ref<React.ComponentRef<typeof import('antd').DatePicker>>
-      }
+      ref={ref as React.Ref<React.ComponentRef<typeof DatePicker>>}
       placeholder={placeholder}
       showTime
       variant={variant ?? fieldProps?.variant ?? 'outlined'}

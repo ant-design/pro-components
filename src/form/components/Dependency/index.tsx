@@ -1,9 +1,9 @@
 import { get, set } from '@rc-component/util';
 import type { FormItemProps } from 'antd';
 import { Form } from 'antd';
-import type { NamePath } from 'antd/lib/form/interface';
 import { merge } from 'es-toolkit/object';
 import React, { useContext, useMemo } from 'react';
+import type { NamePath } from '../../../utils/antdTypes';
 import { ProFormContext } from '../../../utils/components/ProFormContext';
 import { isDeepEqualReact } from '../../../utils/isDeepEqualReact';
 import type { ProFormInstance } from '../../BaseForm/typing';

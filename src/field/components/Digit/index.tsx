@@ -1,4 +1,5 @@
-﻿import React from 'react';
+﻿import type { InputNumberProps } from 'antd';
+import React from 'react';
 import { useFieldIntl as useIntl } from '../../internal/useFieldIntl';
 import {
   isProFieldEditOrUpdateMode,
@@ -16,7 +17,7 @@ export type { FieldDigitProps };
  */
 const FieldDigit: ProFieldFC<
   FieldDigitProps,
-  import('antd').InputNumberProps<string | number> & {
+  InputNumberProps<string | number> & {
     intlProps?: Intl.NumberFormatOptions;
   }
 > = (

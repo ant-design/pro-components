@@ -1,5 +1,5 @@
 import type { TableProps } from 'antd';
-import type { GetRowKey } from 'antd/lib/table/interface';
+import type { GetRowKey } from '../utils/antdTypes';
 import React, { useEffect, useMemo, useState } from 'react';
 import type { ParamsType } from '../provider';
 import { editableRowByKey, recordKeyToString } from '../utils';

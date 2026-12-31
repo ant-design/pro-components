@@ -1,3 +1,4 @@
+import type { TableColumnType } from 'antd';
 import { describe, expect, it } from 'vitest';
 import {
   calcRowSpanMap,
@@ -149,7 +150,7 @@ describe('wrapColumnsWithRowSpan', () => {
   const spanMap = calcRowSpanMap(rows, [cityField]);
 
   it('命中合并字段的列注入计算出的 rowSpan', () => {
-    const columns: import('antd').TableColumnType<Row>[] = [
+    const columns: TableColumnType<Row>[] = [
       { title: '城市', dataIndex: 'city' },
     ];
     const [wrapped] = wrapColumnsWithRowSpan(columns, spanMap);
@@ -159,7 +160,7 @@ describe('wrapColumnsWithRowSpan', () => {
   });
 
   it('用户 onCell 显式返回 rowSpan 时优先于自动合并', () => {
-    const columns: import('antd').TableColumnType<Row>[] = [
+    const columns: TableColumnType<Row>[] = [
       {
         title: '城市',
         dataIndex: 'city',
@@ -176,7 +177,7 @@ describe('wrapColumnsWithRowSpan', () => {
   });
 
   it('用户 onCell 的其他单元格属性保留', () => {
-    const columns: import('antd').TableColumnType<Row>[] = [
+    const columns: TableColumnType<Row>[] = [
       {
         title: '城市',
         dataIndex: 'city',
@@ -191,7 +192,7 @@ describe('wrapColumnsWithRowSpan', () => {
   });
 
   it('未命中合并字段的列保持原引用', () => {
-    const columns: import('antd').TableColumnType<Row>[] = [
+    const columns: TableColumnType<Row>[] = [
       { title: '城市', dataIndex: 'city' },
       { title: '姓名', dataIndex: 'name' },
     ];
@@ -201,7 +202,7 @@ describe('wrapColumnsWithRowSpan', () => {
   });
 
   it('spanMap 之外的记录（如树形子行）默认 rowSpan 为 1', () => {
-    const columns: import('antd').TableColumnType<Row>[] = [
+    const columns: TableColumnType<Row>[] = [
       { title: '城市', dataIndex: 'city' },
     ];
     const [wrapped] = wrapColumnsWithRowSpan(columns, spanMap);

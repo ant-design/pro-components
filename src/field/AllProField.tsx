@@ -1,3 +1,4 @@
+import type { InputProps } from 'antd';
 import { Avatar } from 'antd';
 import React from 'react';
 import { pickProProps } from '../utils/pickProProps';
@@ -427,7 +428,7 @@ function renderDefaultValueTypeLeaf(
     <FieldText
       text={dataValue as string}
       {...props}
-      fieldProps={props.fieldProps as import('antd').InputProps | undefined}
+      fieldProps={props.fieldProps as InputProps | undefined}
     />
   );
 }

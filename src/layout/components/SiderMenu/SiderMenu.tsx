@@ -1,5 +1,5 @@
 import { StyleContext } from '@ant-design/cssinjs';
-import type { AvatarProps, SiderProps } from 'antd';
+import type { AvatarProps, MenuProps, SiderProps } from 'antd';
 import { Avatar, ConfigProvider, Layout, Menu, Space } from 'antd';
 import { clsx } from 'clsx';
 import type { CSSProperties, FC, ReactNode } from 'react';
@@ -279,7 +279,7 @@ const SiderMenu: React.FC<SiderMenuProps & PrivateSiderMenuProps> = (props) => {
     [baseClassName, hashId, menuContentRender, onOpenChange, props],
   );
 
-  const linksMenuItems: import('antd').MenuProps['items'] = (links || []).map(
+  const linksMenuItems: MenuProps['items'] = (links || []).map(
     (node, index) => ({
       className: `${baseClassName}-link`,
       label: node,

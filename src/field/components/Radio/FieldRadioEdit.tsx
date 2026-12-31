@@ -1,16 +1,15 @@
-﻿import { Radio } from 'antd';
+﻿import type { RadioGroupProps } from 'antd';
+import { Radio } from 'antd';
 import { clsx } from 'clsx';
 import React from 'react';
 import type { ProFieldFC } from '../../types';
 import type { GroupProps } from './types';
 
 type Props = Omit<
-  Parameters<
-    ProFieldFC<GroupProps, import('antd').RadioGroupProps & { layout?: string }>
-  >[0],
+  Parameters<ProFieldFC<GroupProps, RadioGroupProps & { layout?: string }>>[0],
   'options'
 > & {
-  options: import('antd').RadioGroupProps['options'];
+  options: RadioGroupProps['options'];
   loading: boolean;
   radioRef: React.RefObject<HTMLDivElement>;
   layoutClassName: string;

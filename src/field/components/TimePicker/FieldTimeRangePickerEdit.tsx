@@ -1,4 +1,5 @@
-﻿import { TimePicker } from 'antd';
+﻿import type { TimeRangePickerProps } from 'antd';
+import { TimePicker } from 'antd';
 import dayjs from 'dayjs';
 import React from 'react';
 import { parseValueToDay } from '../../../utils/parseValueToMoment';
@@ -11,7 +12,7 @@ type Props = Parameters<
       format?: string;
       variant?: 'outlined' | 'borderless' | 'filled' | 'underlined';
     },
-    import('antd').TimeRangePickerProps
+    TimeRangePickerProps
   >
 >[0] & {
   parseFormat: string | string[];
@@ -39,11 +40,7 @@ export function FieldTimeRangePickerEdit(
 
   const dom = (
     <TimePicker.RangePicker
-      ref={
-        ref as React.Ref<
-          React.ComponentRef<typeof import('antd').TimePicker.RangePicker>
-        >
-      }
+      ref={ref as React.Ref<React.ComponentRef<typeof TimePicker.RangePicker>>}
       format={format}
       {...fieldProps}
       variant={variant ?? fieldProps?.variant}

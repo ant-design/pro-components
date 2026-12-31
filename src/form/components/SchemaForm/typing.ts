@@ -1,5 +1,4 @@
-import type { FormInstance, FormProps } from 'antd';
-import type { NamePath } from 'antd/lib/form/interface';
+import type { FormInstance, FormItemProps, FormProps } from 'antd';
 import type {
   ProCoreActionType,
   ProSchema,
@@ -7,6 +6,7 @@ import type {
   SearchConvertKeyFn,
   SearchTransformKeyFn,
 } from '../../../utils';
+import type { NamePath } from '../../../utils/antdTypes';
 import type { CommonFormProps } from '../../BaseForm/BaseForm';
 import type {
   CompactFilterProps,
@@ -162,7 +162,7 @@ export type ProFormRenderValueTypeItem<
   T,
   ValueType,
   FieldProps = Record<string, unknown>,
-  ItemProps = import('antd').FormItemProps,
+  ItemProps = FormItemProps,
 > = {
   label: React.ReactNode;
   getFieldProps?: () => FieldProps;

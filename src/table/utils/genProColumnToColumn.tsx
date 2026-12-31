@@ -1,7 +1,5 @@
 import type { TableColumnType, TableProps } from 'antd';
 import { Table } from 'antd';
-import type { AnyObject } from 'antd/lib/_util/type';
-import type { SortOrder } from 'antd/lib/table/interface';
 import type { ProFieldEmptyText } from '../../field';
 import { proFieldParsingValueEnumToArray } from '../../field';
 import type { ProSchemaComponentTypes, UseEditableUtilType } from '../../utils';
@@ -10,6 +8,7 @@ import {
   omitUndefinedAndEmptyArr,
   runFunction,
 } from '../../utils';
+import type { SortOrder, TableRecord } from '../../utils/antdTypes';
 import type { ContainerType } from '../Store/Provide';
 import type { FilterValue, ProColumns } from '../typing';
 import {
@@ -131,7 +130,7 @@ function updateSubNameRecord<T>(
   return uniqueKey;
 }
 
-function createCellRender<T extends AnyObject>(
+function createCellRender<T extends TableRecord>(
   columnProps: ProColumns<T>,
   context: TableColumnContext<T>,
   subNameRecord: Map<unknown, unknown[]>,
@@ -165,7 +164,7 @@ function createCellRender<T extends AnyObject>(
  * - data-cell-editing: 该行激活的 cell 级复合键列表
  * 仅在表格开启编辑（editable 配置存在）时才包装，非编辑表格零开销
  */
-function createOnCell<T extends AnyObject>(
+function createOnCell<T extends TableRecord>(
   columnProps: ProColumns<T>,
   context: TableColumnContext<T>,
 ) {
@@ -194,7 +193,7 @@ function createOnCell<T extends AnyObject>(
  * @param params.context 列计算上下文（表级配置与状态）
  * @param params.parents 父列，递归子列时传入
  */
-export function genProColumnToColumn<T extends AnyObject>(params: {
+export function genProColumnToColumn<T extends TableRecord>(params: {
   columns: ProColumns<T>[];
   context: TableColumnContext<T>;
   parents?: ProColumns<T>;

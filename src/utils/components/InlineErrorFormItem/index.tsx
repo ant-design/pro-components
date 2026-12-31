@@ -1,11 +1,11 @@
 import { LoadingOutlined } from '@ant-design/icons';
 import { FieldContext } from '@rc-component/form';
-import type { NamePath } from '@rc-component/form/es/interface';
 import { get } from '@rc-component/util';
 import type { FormItemProps, PopoverProps } from 'antd';
 import { ConfigProvider, Form, Popover, theme } from 'antd';
 import { clsx } from 'clsx';
 import React, { useContext, useEffect, useState } from 'react';
+import type { NamePath } from '../../antdTypes';
 import { isDeepEqualReact } from '../../isDeepEqualReact';
 import { useStyle } from './style';
 

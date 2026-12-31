@@ -1,3 +1,4 @@
+import type { MenuProps } from 'antd';
 import type React from 'react';
 
 export interface StaticContext {
@@ -57,7 +58,7 @@ export type MenuDataItem<Extra extends object = Record<string, unknown>> = {
    * menuItem 的 tooltip 显示的路径
    */
   tooltip?: string;
-  onTitleClick?: import('antd').MenuProps['onClick'];
+  onTitleClick?: MenuProps['onClick'];
 } & Extra;
 
 export type Route<Extra extends object = Record<string, unknown>> = Omit<

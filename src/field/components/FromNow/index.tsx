@@ -1,4 +1,5 @@
-﻿import dayjs from 'dayjs';
+﻿import type { DatePickerProps } from 'antd';
+import dayjs from 'dayjs';
 import relativeTime from 'dayjs/plugin/relativeTime';
 import React from 'react';
 import { useFieldIntl as useIntl } from '../../internal/useFieldIntl';
@@ -21,7 +22,7 @@ const FieldFromNow: ProFieldFC<
     format?: string;
     variant?: 'outlined' | 'borderless' | 'filled' | 'underlined';
   },
-  import('antd').DatePickerProps
+  DatePickerProps
 > = (props, ref) => {
   const intl = useIntl();
   const { mode } = props;

@@ -1,10 +1,11 @@
 ﻿import { Input } from 'antd';
 import React from 'react';
 import type { IntlType } from '../../../provider';
+import type { TextAreaProps } from '../../../utils/antdTypes';
 import type { ProFieldFC } from '../../types';
 
 type Props = Parameters<
-  ProFieldFC<{ text: string }, import('antd/es/input').TextAreaProps>
+  ProFieldFC<{ text: string }, TextAreaProps>
 >[0] & {
   intl: IntlType;
 };

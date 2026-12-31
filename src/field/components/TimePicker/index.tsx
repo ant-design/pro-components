@@ -1,4 +1,5 @@
-﻿import React, { useState } from 'react';
+﻿import type { TimePickerProps, TimeRangePickerProps } from 'antd';
+import React, { useState } from 'react';
 import { useFieldIntl as useIntl } from '../../internal/useFieldIntl';
 import {
   isProFieldEditOrUpdateMode,
@@ -13,10 +14,7 @@ import { FieldTimeRangePickerLightEdit } from './FieldTimeRangePickerLightEdit';
 import { FieldTimeRangePickerRead } from './FieldTimeRangePickerRead';
 
 // Ant Design accepts multiple input formats but only one output format.
-function timeFormats(
-  input: import('antd').TimePickerProps['format'],
-  fallback: string,
-) {
+function timeFormats(input: TimePickerProps['format'], fallback: string) {
   const formats = (Array.isArray(input) ? input : [input]).filter(
     (item): item is string => typeof item === 'string' && item.length > 0,
   );
@@ -36,7 +34,7 @@ const FieldTimePicker: ProFieldFC<
     format?: string;
     variant?: 'outlined' | 'borderless' | 'filled' | 'underlined';
   } & ProFieldLightProps,
-  import('antd').TimePickerProps
+  TimePickerProps
 > = (
   {
     text,
@@ -118,7 +116,7 @@ const FieldTimeRangePickerComponents: ProFieldFC<
     format?: string;
     variant?: 'outlined' | 'borderless' | 'filled' | 'underlined';
   } & ProFieldLightProps,
-  import('antd').TimeRangePickerProps
+  TimeRangePickerProps
 > = (
   {
     text,

@@ -20,14 +20,14 @@ const TEXT_FALLBACK_VALUE_TYPE_MAP: Record<string, ValueTypeRenderFallback> = {
     render: (text, props) => (
       <FieldText
         {...props}
-        fieldProps={props.fieldProps as import('antd').InputProps | undefined}
+        fieldProps={props.fieldProps as InputProps | undefined}
         text={text as string}
       />
     ),
     formItemRender: (text, props) => (
       <FieldText
         {...props}
-        fieldProps={props.fieldProps as import('antd').InputProps | undefined}
+        fieldProps={props.fieldProps as InputProps | undefined}
         text={text as string}
       />
     ),

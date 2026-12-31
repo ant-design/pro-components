@@ -1,11 +1,12 @@
-﻿export type Value = string | number | undefined | null;
+﻿import type { InputNumberProps } from 'antd';
+export type Value = string | number | undefined | null;
 
 export type ValuePair = Value[];
 
 export type FieldDigitRangeProps = {
   text: ValuePair;
   fieldProps?: Omit<
-    import('antd').InputNumberProps,
+    InputNumberProps,
     'value' | 'defaultValue' | 'onChange' | 'placeholder' | 'formatter'
   > & {
     value?: ValuePair;

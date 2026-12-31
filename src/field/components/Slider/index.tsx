@@ -1,4 +1,5 @@
-﻿import React from 'react';
+﻿import type { SliderRangeProps, SliderSingleProps } from 'antd';
+import React from 'react';
 import {
   isProFieldEditOrUpdateMode,
   isProFieldReadMode,
@@ -14,8 +15,7 @@ const FieldSlider: ProFieldFC<
   {
     text: string;
   },
-  | import('antd/es/slider').SliderSingleProps
-  | import('antd/es/slider').SliderRangeProps
+  SliderSingleProps | SliderRangeProps
 > = (props, ref) => {
   const { mode } = props;
   if (isProFieldReadMode(mode)) {
