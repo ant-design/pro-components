@@ -727,6 +727,21 @@ describe('transformKeySubmitValue', () => {
     });
   });
 
+  it('keeps dates returned by transforms on their fields', () => {
+    const result = transformKeySubmitValue(
+      { start: 0, period: { end: 1 } },
+      {
+        start: (value: number) => new Date(value),
+        'period.end': (value: number) => dayjs(value),
+      },
+    );
+
+    expect(result).toStrictEqual({
+      start: new Date(0),
+      period: { end: dayjs(1) },
+    });
+  });
+
   it('keeps dates and class instances when another field has a transform', () => {
     class Money {
       constructor(public cents: number) {}
