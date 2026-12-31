@@ -48,6 +48,8 @@ export function useEditableForm<
         // 使用 Map 优化查找性能，将 O(n²) 降低到 O(n)
         const currentListMap = new Map<string, DataType>();
         currentList.forEach((item, idx) => {
+          // 删除行时会先清空该行的表单路径，此处可能是 undefined
+          if (item == null) return;
           const key = getRowKey(item, idx);
           currentListMap.set(String(key), item);
         });
