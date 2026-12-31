@@ -76,6 +76,7 @@ function setup(creator: Creator = {}, name?: string) {
       '.ant-table-tbody input',
     )[index];
   return {
+    container: wrapper.container,
     data: () => onChange.mock.lastCall?.[0],
     add: async () => {
       fireEvent.click(wrapper.getByText('新增一行'));
@@ -151,5 +152,20 @@ describe('EditableProTable: save a row while adding another', () => {
       { id: 'a', title: 'ONE' },
       { id: 'b', title: 'two' },
     ]);
+  });
+
+  it('adds the new row of a table bound to a form only once', async () => {
+    const { add, type, save, data, container } = setup({}, 'table');
+    await add();
+    type(1, 'three');
+
+    await save(1);
+    expect(data()).toHaveLength(3);
+    expect(data()[2]).toMatchObject({ id: 'new', title: 'three' });
+    // 只剩第一行仍在编辑，新增行的缓存已清除
+    expect(container.querySelectorAll('.ant-table-row')).toHaveLength(3);
+    expect(container.querySelectorAll('.ant-table-tbody input')).toHaveLength(
+      1,
+    );
   });
 });

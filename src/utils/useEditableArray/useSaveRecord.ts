@@ -146,8 +146,10 @@ export function useSaveRecord<RecordType>(
       }
 
       // 保存时解除编辑模式，统一在这里调用一次
-      await finishSave(recordKey);
-      const recordKeyStr = recordKeyToString(recordKey)?.toString();
+      // 新增行的缓存和快照都以业务 key 存储，不能用 name 模式的数组下标清理
+      const editingKey = options?.recordKey ?? recordKey;
+      await finishSave(editingKey);
+      const recordKeyStr = recordKeyToString(editingKey)?.toString();
       if (recordKeyStr != null) {
         preEditRowRefs.current.delete(recordKeyStr);
       }
