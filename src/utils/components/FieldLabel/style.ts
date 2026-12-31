@@ -23,13 +23,6 @@ const genProStyle: GenerateStyle<ProToken> = (token) => {
       '&:hover': {
         backgroundColor: token.colorBgTextHover,
       },
-      // 内嵌 picker / select 去掉了自身聚焦框以免双线，在外层 FieldLabel 保留可见的键盘聚焦环
-      [`&:not(${token.componentCls}-disabled)`]: {
-        '&:focus-visible, &:has(:focus-visible)': {
-          outline: `${addUnit(token.lineWidthFocus, token.calc)} solid ${token.colorPrimaryBorder}`,
-          outlineOffset: 1,
-        },
-      },
       '&-active': {
         paddingBlock: 0,
         paddingInline: 8,

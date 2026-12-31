@@ -86,63 +86,65 @@ export function FieldTreeSelectLightEdit({
 
   let dom: React.ReactNode = (
     <Spin spinning={loading}>
-      <TreeSelect<string | undefined>
-        {...fieldProps}
-        variant="borderless"
-        open={open}
-        onOpenChange={handleOpenChange}
-        ref={treeSelectRef}
-        popupMatchSelectWidth={false}
-        placeholder={intl.getMessage('tableForm.selectPlaceholder', '请选择')}
-        tagRender={(item) => {
-          if (valuesLength < 2) return <>{item.label}</>;
-          const itemIndex = fieldProps?.value?.findIndex(
-            (v: unknown) =>
-              v === item.value ||
-              (v as { value?: unknown }).value === item.value,
-          );
-          return (
-            <>
-              {item.label} {itemIndex < valuesLength - 1 ? ',' : ''}
-            </>
-          );
-        }}
-        treeData={options}
-        showSearch={
-          showSearch
-            ? {
-                ...showSearchConfig,
-                searchValue: searchValue,
-                autoClearSearchValue: autoClearSearchValue,
-                onSearch: (value) => {
-                  if (fetchDataOnSearch && hasRequest) {
-                    fetchData(value);
-                  }
-                  setSearchValue(value);
-                },
-              }
-            : showSearch
-        }
-        style={{
-          minWidth: 60,
-          ...fieldProps.style,
-        }}
-        allowClear={fieldProps.allowClear !== false}
-        onClear={() => {
-          onClear?.();
-          fetchData(undefined);
-          if (showSearch) {
-            setSearchValue(undefined);
+      {wrapEmbeddedLightControl(
+        <TreeSelect<string | undefined>
+          {...fieldProps}
+          variant="borderless"
+          open={open}
+          onOpenChange={handleOpenChange}
+          ref={treeSelectRef}
+          popupMatchSelectWidth={false}
+          placeholder={intl.getMessage('tableForm.selectPlaceholder', '请选择')}
+          tagRender={(item) => {
+            if (valuesLength < 2) return <>{item.label}</>;
+            const itemIndex = fieldProps?.value?.findIndex(
+              (v: unknown) =>
+                v === item.value ||
+                (v as { value?: unknown }).value === item.value,
+            );
+            return (
+              <>
+                {item.label} {itemIndex < valuesLength - 1 ? ',' : ''}
+              </>
+            );
+          }}
+          treeData={options}
+          showSearch={
+            showSearch
+              ? {
+                  ...showSearchConfig,
+                  searchValue: searchValue,
+                  autoClearSearchValue: autoClearSearchValue,
+                  onSearch: (value) => {
+                    if (fetchDataOnSearch && hasRequest) {
+                      fetchData(value);
+                    }
+                    setSearchValue(value);
+                  },
+                }
+              : showSearch
           }
-        }}
-        onChange={treeSelectOnChange}
-        onBlur={(event) => {
-          setSearchValue(undefined);
-          fetchData(undefined);
-          onBlur?.(event);
-        }}
-        className={clsx(fieldProps?.className, layoutClassName)}
-      />
+          style={{
+            minWidth: 60,
+            ...fieldProps.style,
+          }}
+          allowClear={fieldProps.allowClear !== false}
+          onClear={() => {
+            onClear?.();
+            fetchData(undefined);
+            if (showSearch) {
+              setSearchValue(undefined);
+            }
+          }}
+          onChange={treeSelectOnChange}
+          onBlur={(event) => {
+            setSearchValue(undefined);
+            fetchData(undefined);
+            onBlur?.(event);
+          }}
+          className={clsx(fieldProps?.className, layoutClassName)}
+        />,
+      )}
     </Spin>
   );
 
@@ -175,7 +177,7 @@ export function FieldTreeSelectLightEdit({
       placeholder={placeholder}
       onClick={handleLabelClick}
       variant={variant ?? fieldProps?.variant}
-      value={notEmpty || open ? wrapEmbeddedLightControl(dom) : null}
+      value={notEmpty || open ? dom : null}
       style={
         notEmpty || open
           ? {

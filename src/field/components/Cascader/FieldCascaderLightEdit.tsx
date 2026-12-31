@@ -42,7 +42,7 @@ export function FieldCascaderLightEdit(props: Props) {
   } = props;
 
   const fieldProps = rest.fieldProps || {};
-  let dom: React.ReactNode = (
+  let dom: React.ReactNode = wrapEmbeddedLightControl(
     <Cascader
       ref={cascaderRef}
       open={open}
@@ -62,7 +62,7 @@ export function FieldCascaderLightEdit(props: Props) {
       }}
       className={clsx(fieldProps?.className, layoutClassName)}
       options={options}
-    />
+    />,
   );
 
   if (formItemRender) {
@@ -88,7 +88,7 @@ export function FieldCascaderLightEdit(props: Props) {
       label={label}
       disabled={disabled}
       variant={variant ?? fieldProps?.variant}
-      value={notEmpty || open ? wrapEmbeddedLightControl(dom) : null}
+      value={notEmpty || open ? dom : null}
       style={
         notEmpty || open
           ? {

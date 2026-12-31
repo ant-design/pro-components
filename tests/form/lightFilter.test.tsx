@@ -801,7 +801,7 @@ describe('LightFilter', () => {
     });
   });
 
-  it(' 🪕 LightFilter embedded date/time pickers stay borderless inside FieldLabel across variants', async () => {
+  it(' 🪕 LightFilter embedded date/time pickers stay borderless inside FieldLabel without outer focus ring', async () => {
     const { container } = render(
       <LightFilter
         variant="outlined"
@@ -838,13 +838,19 @@ describe('LightFilter', () => {
       expect(picker.className).not.toContain('ant-picker-outlined');
     });
 
-    // 内嵌 picker 去除了内层焦点环，但外层 FieldLabel 必须保留可见的键盘聚焦指示器
+    // 外层 FieldLabel 不追加外扩蓝环，内嵌 picker 边框、阴影与焦点环被抑制
     const injectedCss = Array.from(document.head.querySelectorAll('style'))
       .map((node) => node.textContent || '')
       .join('\n');
-    expect(injectedCss).toMatch(
-      /\.ant-pro-core-field-label:not\(\.ant-pro-core-field-label-disabled\):has\(:focus-visible\)\{[^}]*outline:[^;]*solid/,
+    expect(injectedCss).not.toMatch(
+      /\.ant-pro-core-field-label:not\(\.ant-pro-core-field-label-disabled\):has\(:focus-visible\)/,
     );
+    const pickerFocusMatch = injectedCss.match(
+      /\.ant-pro-core-field-label\s+\.ant-picker\.ant-picker:not\(\.ant-picker-disabled\):has\(input:focus-visible\)[^{]*\{([^}]*)\}/,
+    );
+    expect(pickerFocusMatch?.[1]).toMatch(/border:\s*none/);
+    expect(pickerFocusMatch?.[1]).toMatch(/box-shadow:\s*none/);
+    expect(pickerFocusMatch?.[1]).toMatch(/outline:\s*none/);
   });
 
   it(' 🪕 secondary LightFilter.input renders directly in more-filters popover, clears cleanly, and does not clobber outside fields', async () => {
@@ -2499,21 +2505,27 @@ describe('LightFilter', () => {
       expect(innerSelect?.className).toContain('ant-select-borderless');
     });
 
-    // 保留 RangePicker 底部激活条以区分起止焦点，抑制内嵌 select/picker 焦点环，同时外层 FieldLabel 维持键盘聚焦环
+    // 保留 RangePicker 底部激活条以区分起止焦点，验证内嵌 select/picker 焦点规则实际抑制边框、阴影与焦点环，且外层 FieldLabel 不追加外扩蓝环
     const injectedCss = Array.from(document.head.querySelectorAll('style'))
       .map((node) => node.textContent || '')
       .join('\n');
-    expect(injectedCss).toMatch(
-      /\.ant-pro-core-field-label\s+\.ant-select\.ant-select:not\(\.ant-select-disabled\):has\(input:focus-visible\)/,
+    const selectFocusMatch = injectedCss.match(
+      /\.ant-pro-core-field-label\s+\.ant-select\.ant-select:not\(\.ant-select-disabled\):has\(input:focus-visible\)[^{]*\{([^}]*)\}/,
     );
-    expect(injectedCss).toMatch(
-      /\.ant-pro-core-field-label\s+\.ant-picker\.ant-picker:not\(\.ant-picker-disabled\):has\(input:focus-visible\)/,
+    expect(selectFocusMatch?.[1]).toMatch(/border:\s*none/);
+    expect(selectFocusMatch?.[1]).toMatch(/box-shadow:\s*none/);
+    expect(selectFocusMatch?.[1]).toMatch(/outline:\s*none/);
+    const pickerFocusMatch = injectedCss.match(
+      /\.ant-pro-core-field-label\s+\.ant-picker\.ant-picker:not\(\.ant-picker-disabled\):has\(input:focus-visible\)[^{]*\{([^}]*)\}/,
     );
+    expect(pickerFocusMatch?.[1]).toMatch(/border:\s*none/);
+    expect(pickerFocusMatch?.[1]).toMatch(/box-shadow:\s*none/);
+    expect(pickerFocusMatch?.[1]).toMatch(/outline:\s*none/);
     expect(injectedCss).not.toMatch(
       /\.ant-picker-active-bar\{[^}]*display:\s*none/,
     );
-    expect(injectedCss).toMatch(
-      /\.ant-pro-core-field-label:not\(\.ant-pro-core-field-label-disabled\):has\(:focus-visible\)\{[^}]*outline:[^;]*solid/,
+    expect(injectedCss).not.toMatch(
+      /\.ant-pro-core-field-label:not\(\.ant-pro-core-field-label-disabled\):has\(:focus-visible\)/,
     );
   });
 
@@ -2873,5 +2885,84 @@ describe('LightFilter', () => {
     fireEvent.mouseDown(treeClear);
     fireEvent.click(treeClear);
     expect(treeOpenChange).not.toHaveBeenCalledWith(true);
+  });
+
+  it(' 🪕 embedded Cascader and TreeSelect light edit keep custom formItemRender click opening popup', async () => {
+    const cascaderOpenChange = vi.fn();
+    const treeOpenChange = vi.fn();
+
+    const { container } = render(
+      <>
+        <ProField
+          mode="edit"
+          light
+          valueType="cascader"
+          label="区域"
+          text={['zhejiang']}
+          formItemRender={(
+            _text: unknown,
+            _props: unknown,
+            dom: React.ReactNode,
+          ) => (
+            <span className="custom-cascader-wrap">
+              <span data-testid="custom-cascader-badge">前缀</span>
+              {dom}
+            </span>
+          )}
+          fieldProps={{
+            value: ['zhejiang'],
+            onOpenChange: cascaderOpenChange,
+            options: [{ label: '浙江', value: 'zhejiang' }],
+          }}
+        />
+        <ProField
+          mode="edit"
+          light
+          valueType="treeSelect"
+          label="团队"
+          text="frontend"
+          formItemRender={(
+            _text: unknown,
+            _props: unknown,
+            dom: React.ReactNode,
+          ) => (
+            <span className="custom-tree-wrap">
+              <span data-testid="custom-tree-badge">前缀</span>
+              {dom}
+            </span>
+          )}
+          fieldProps={{
+            value: 'frontend',
+            onOpenChange: treeOpenChange,
+            treeData: [{ title: '前端组', value: 'frontend' }],
+          }}
+        />
+      </>,
+    );
+
+    const cascaderBadge = await waitFor(() => {
+      const el = container.querySelector<HTMLElement>(
+        '[data-testid="custom-cascader-badge"]',
+      );
+      expect(el).toBeTruthy();
+      return el!;
+    });
+    const treeBadge = container.querySelector<HTMLElement>(
+      '[data-testid="custom-tree-badge"]',
+    )!;
+
+    // 确认自定义前缀位于 FieldLabel 内部，且点击它能正常打开弹层
+    expect(cascaderBadge.closest('.ant-pro-core-field-label')).toBeTruthy();
+    expect(treeBadge.closest('.ant-pro-core-field-label')).toBeTruthy();
+
+    fireEvent.click(cascaderBadge);
+    await waitFor(() => {
+      expect(cascaderOpenChange).toHaveBeenLastCalledWith(true);
+    });
+
+    fireEvent.click(treeBadge);
+    await waitFor(() => {
+      expect(treeOpenChange).toHaveBeenLastCalledWith(true);
+    });
   });
 });
