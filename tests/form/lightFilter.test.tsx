@@ -1,9 +1,10 @@
 import {
   LightFilter,
   ProFormDependency,
+  ProFormList,
   ProFormText,
 } from '@ant-design/pro-components';
-import { fireEvent, render, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, waitFor } from '@testing-library/react';
 import { ConfigProvider } from 'antd';
 import zhCN from 'antd/locale/zh_CN';
 import dayjs from 'dayjs';
@@ -1515,5 +1516,373 @@ describe('LightFilter', () => {
         rows: [{ primary: 'keep', secondary: 'old' }],
       });
     });
+  });
+
+  it(' 🪕 collapsed ProFormList copies live draft values and does not recreate rows on reopen or reset', async () => {
+    // 1. 行复制应读取草稿表单的实时值（而非外层旧值）
+    const onFinishCopy = vi.fn();
+    const copyRender = render(
+      <LightFilter
+        collapse
+        initialValues={{ users: [{ name: 'old' }] }}
+        onFinish={onFinishCopy}
+      >
+        <ProFormList name="users">
+          <ProFormText name="name" />
+        </ProFormList>
+      </LightFilter>,
+    );
+
+    const copyTrigger = await waitFor(() => {
+      const el = copyRender.container.querySelector(
+        '.ant-pro-core-field-dropdown-label',
+      );
+      expect(el).toBeTruthy();
+      return el as HTMLElement;
+    });
+    fireEvent.click(copyTrigger);
+
+    const copyOverlay = await waitFor(() => {
+      const el = copyRender.baseElement.querySelector(
+        '.ant-pro-core-field-dropdown-content',
+      );
+      expect(el).toBeTruthy();
+      return el as HTMLElement;
+    });
+    const firstInput = copyOverlay.querySelector<HTMLInputElement>('input')!;
+    expect(firstInput.value).toBe('old');
+    fireEvent.change(firstInput, { target: { value: 'new' } });
+
+    const copyBtn = copyOverlay.querySelector('.action-copy') as HTMLElement;
+    expect(copyBtn).toBeTruthy();
+    fireEvent.click(copyBtn);
+
+    await waitFor(() => {
+      const inputs = Array.from(
+        copyOverlay.querySelectorAll<HTMLInputElement>('input'),
+      );
+      expect(inputs).toHaveLength(2);
+      expect(inputs.map((i) => i.value)).toEqual(['new', 'new']);
+    });
+
+    fireEvent.click(
+      copyRender.baseElement.querySelector(
+        '[data-type="confirm"]',
+      ) as HTMLElement,
+    );
+    await waitFor(() => {
+      expect(onFinishCopy).toHaveBeenLastCalledWith({
+        users: [{ name: 'new' }, { name: 'new' }],
+      });
+    });
+    copyRender.unmount();
+
+    // 2. 新增行后直接关闭重开或重置，均不能用后代路径把空行复活
+    const onFinishReset = vi.fn();
+    const { container, baseElement } = render(
+      <LightFilter collapse onFinish={onFinishReset}>
+        <ProFormList name="users">
+          <ProFormText name="name" />
+        </ProFormList>
+      </LightFilter>,
+    );
+
+    const moreTrigger = await waitFor(() => {
+      const el = container.querySelector('.ant-pro-core-field-dropdown-label');
+      expect(el).toBeTruthy();
+      return el as HTMLElement;
+    });
+    fireEvent.click(moreTrigger);
+
+    const overlay = await waitFor(() => {
+      const el = baseElement.querySelector(
+        '.ant-pro-core-field-dropdown-content',
+      );
+      expect(el).toBeTruthy();
+      return el as HTMLElement;
+    });
+
+    const addBtn = overlay.querySelector(
+      '.ant-pro-form-list-creator-button-bottom',
+    ) as HTMLElement;
+    fireEvent.click(addBtn);
+    await waitFor(() => {
+      expect(overlay.querySelectorAll('input')).toHaveLength(1);
+    });
+
+    // 关闭不确认再重开：未确认的新行应被移除
+    fireEvent.mouseDown(document.body);
+    await waitFor(() => {
+      expect(moreTrigger.className).not.toContain('ant-popover-open');
+    });
+    fireEvent.click(moreTrigger);
+    await waitFor(() => {
+      expect(overlay.querySelectorAll('input')).toHaveLength(0);
+    });
+
+    // 再次新增行后点击重置：不能残留空行，提交也不应包含 { users: [{}] }
+    fireEvent.click(addBtn);
+    await waitFor(() => {
+      expect(overlay.querySelectorAll('input')).toHaveLength(1);
+    });
+    const resetBtn = baseElement.querySelector(
+      '.ant-pro-core-dropdown-footer button:not([data-type="confirm"])',
+    ) as HTMLElement;
+    fireEvent.click(resetBtn);
+    await waitFor(() => {
+      expect(overlay.querySelectorAll('input')).toHaveLength(0);
+      expect(onFinishReset).toHaveBeenLastCalledWith({});
+    });
+  });
+
+  it(' 🪕 collapsed ProFormDependency preserves transform, late-mounted initialValues, post-reset unmount, and live outer updates', async () => {
+    const SecondaryDependency =
+      ProFormDependency as unknown as React.ComponentType<{
+        name: string[];
+        secondary?: boolean;
+        children: (values: Record<string, unknown>) => React.ReactNode;
+      }>;
+
+    // 1. 折叠字段配置 transform 时，依赖回调应收到转换后的值；晚挂载动态字段保留外层 initialValues
+    const onFinishLate = vi.fn();
+    const lateRender = render(
+      <LightFilter
+        collapse
+        initialValues={{ a: '', extra: 'server' }}
+        onFinish={onFinishLate}
+      >
+        <LightFilter.input
+          name="a"
+          label="字段A"
+          convertValue={(value: string) =>
+            typeof value === 'string' ? value.trim() : value
+          }
+          transform={(value: string) => ({ a: `T${value}` })}
+        />
+        <ProFormDependency name={['a']}>
+          {({ a }) => (
+            <>
+              <span data-testid="dep-transformed">{String(a ?? '')}</span>
+              {a === 'Tx' ? <ProFormText name="extra" label="额外" /> : null}
+            </>
+          )}
+        </ProFormDependency>
+      </LightFilter>,
+    );
+
+    const lateTrigger = await waitFor(() => {
+      const el = lateRender.container.querySelector(
+        '.ant-pro-core-field-dropdown-label',
+      );
+      expect(el).toBeTruthy();
+      return el as HTMLElement;
+    });
+    fireEvent.click(lateTrigger);
+
+    const lateOverlay = await waitFor(() => {
+      const el = lateRender.baseElement.querySelector(
+        '.ant-pro-core-field-dropdown-content',
+      );
+      expect(el).toBeTruthy();
+      return el as HTMLElement;
+    });
+    const inputA = lateOverlay.querySelector<HTMLInputElement>('input')!;
+    fireEvent.change(inputA, { target: { value: 'x' } });
+
+    await waitFor(() => {
+      expect(
+        lateOverlay.querySelector('[data-testid="dep-transformed"]')
+          ?.textContent,
+      ).toBe('Tx');
+      const inputs = lateOverlay.querySelectorAll<HTMLInputElement>('input');
+      expect(inputs).toHaveLength(2);
+      expect(inputs[1].value).toBe('server');
+    });
+
+    fireEvent.click(
+      lateRender.baseElement.querySelector(
+        '[data-type="confirm"]',
+      ) as HTMLElement,
+    );
+    await waitFor(() => {
+      expect(onFinishLate).toHaveBeenLastCalledWith({
+        a: 'Tx',
+        extra: 'server',
+      });
+    });
+    lateRender.unmount();
+
+    // 2. 重置导致条件字段卸载时，必须等卸载完成后再收集活动路径，避免提交已卸载字段
+    const onFinishReset = vi.fn();
+    const resetRender = render(
+      <LightFilter collapse initialValues={{ t: '' }} onFinish={onFinishReset}>
+        <LightFilter.input name="t" label="触发" />
+        <ProFormDependency name={['t']}>
+          {({ t }) =>
+            t === 'a' ? (
+              <ProFormText name="d" label="条件字段" initialValue="dv" />
+            ) : null
+          }
+        </ProFormDependency>
+      </LightFilter>,
+    );
+
+    const resetTrigger = await waitFor(() => {
+      const el = resetRender.container.querySelector(
+        '.ant-pro-core-field-dropdown-label',
+      );
+      expect(el).toBeTruthy();
+      return el as HTMLElement;
+    });
+    fireEvent.click(resetTrigger);
+    const resetOverlay = await waitFor(() => {
+      const el = resetRender.baseElement.querySelector(
+        '.ant-pro-core-field-dropdown-content',
+      );
+      expect(el).toBeTruthy();
+      return el as HTMLElement;
+    });
+    const tInput = resetOverlay.querySelector<HTMLInputElement>('input')!;
+    fireEvent.change(tInput, { target: { value: 'a' } });
+    await waitFor(() => {
+      expect(resetOverlay.querySelectorAll('input')).toHaveLength(2);
+    });
+    fireEvent.click(
+      resetRender.baseElement.querySelector(
+        '[data-type="confirm"]',
+      ) as HTMLElement,
+    );
+    await waitFor(() => {
+      expect(onFinishReset).toHaveBeenLastCalledWith({ t: 'a', d: 'dv' });
+    });
+
+    fireEvent.click(resetTrigger);
+    await waitFor(() => {
+      expect(resetOverlay.querySelectorAll('input')).toHaveLength(2);
+    });
+    const resetBtn = resetRender.baseElement.querySelector(
+      '.ant-pro-core-dropdown-footer button:not([data-type="confirm"])',
+    ) as HTMLElement;
+    fireEvent.click(resetBtn);
+    await waitFor(() => {
+      expect(resetOverlay.querySelectorAll('input')).toHaveLength(1);
+      expect(onFinishReset).toHaveBeenLastCalledWith({});
+    });
+    resetRender.unmount();
+
+    // 3. 弹层展开期间外层通过 formRef 更新外部依赖字段时，依赖内容立即更新且不覆盖未确认草稿
+    const formRef = React.createRef<ProFormInstance>();
+    const liveRender = render(
+      <LightFilter
+        formRef={formRef}
+        initialValues={{ ext: 'one', draft: 'init' }}
+      >
+        <LightFilter.input name="ext" label="外部" />
+        <LightFilter.input name="draft" label="草稿" secondary />
+        <SecondaryDependency name={['ext']} secondary>
+          {({ ext }) => (
+            <span data-testid="dep-ext-live">{String(ext ?? '')}</span>
+          )}
+        </SecondaryDependency>
+      </LightFilter>,
+    );
+
+    const liveTrigger = await waitFor(() => {
+      const triggers = liveRender.container.querySelectorAll(
+        '.ant-pro-core-field-dropdown-label',
+      );
+      const el = triggers[triggers.length - 1];
+      expect(el).toBeTruthy();
+      return el as HTMLElement;
+    });
+    fireEvent.click(liveTrigger);
+
+    const liveOverlay = await waitFor(() => {
+      const el = liveRender.baseElement.querySelector(
+        '.ant-pro-core-field-dropdown-content',
+      );
+      expect(el).toBeTruthy();
+      return el as HTMLElement;
+    });
+    const draftInput = liveOverlay.querySelector<HTMLInputElement>('input')!;
+    fireEvent.change(draftInput, { target: { value: 'editing' } });
+    expect(
+      liveOverlay.querySelector('[data-testid="dep-ext-live"]')?.textContent,
+    ).toBe('one');
+
+    act(() => {
+      formRef.current?.setFieldValue('ext', 'two');
+    });
+    await waitFor(() => {
+      expect(
+        liveOverlay.querySelector('[data-testid="dep-ext-live"]')?.textContent,
+      ).toBe('two');
+    });
+    expect(draftInput.value).toBe('editing');
+  });
+
+  it(' 🪕 stale async confirm validation does not commit or close a reopened popover session', async () => {
+    let resolveValidator: (() => void) | undefined;
+    const onFinish = vi.fn();
+    const { container, baseElement } = render(
+      <LightFilter collapse onFinish={onFinish}>
+        <LightFilter.input
+          name="a"
+          label="异步字段"
+          validateTrigger={[]}
+          rules={[
+            {
+              validator: () =>
+                new Promise<void>((resolve) => {
+                  resolveValidator = resolve;
+                }),
+            },
+          ]}
+        />
+      </LightFilter>,
+    );
+
+    const moreTrigger = await waitFor(() => {
+      const el = container.querySelector('.ant-pro-core-field-dropdown-label');
+      expect(el).toBeTruthy();
+      return el as HTMLElement;
+    });
+    fireEvent.click(moreTrigger);
+
+    const overlay = await waitFor(() => {
+      const el = baseElement.querySelector(
+        '.ant-pro-core-field-dropdown-content',
+      );
+      expect(el).toBeTruthy();
+      return el as HTMLElement;
+    });
+    const input = overlay.querySelector<HTMLInputElement>('input')!;
+    fireEvent.change(input, { target: { value: 'first' } });
+    fireEvent.click(
+      baseElement.querySelector('[data-type="confirm"]') as HTMLElement,
+    );
+    await waitFor(() => {
+      expect(resolveValidator).toBeDefined();
+    });
+
+    // 校验尚未完成前关闭并重新打开弹层，输入新草稿但不确认
+    fireEvent.mouseDown(document.body);
+    await waitFor(() => {
+      expect(moreTrigger.className).not.toContain('ant-popover-open');
+    });
+    fireEvent.click(moreTrigger);
+    await waitFor(() => {
+      expect(moreTrigger.className).toContain('ant-popover-open');
+    });
+    fireEvent.change(input, { target: { value: 'unconfirmed' } });
+
+    // 旧校验此时完成：不得提交新会话的草稿，也不得关闭当前弹层
+    await act(async () => {
+      resolveValidator?.();
+      await Promise.resolve();
+    });
+
+    expect(onFinish).not.toHaveBeenCalled();
+    expect(moreTrigger.className).toContain('ant-popover-open');
   });
 });
