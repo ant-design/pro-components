@@ -4,6 +4,10 @@ import React from 'react';
 import type { IntlType } from '../../../provider';
 import { FieldLabel } from '../../../utils/components/FieldLabel';
 import { parseValueToDay } from '../../../utils/parseValueToMoment';
+import {
+  isEmbeddedLightControlClick,
+  wrapEmbeddedLightControl,
+} from '../../internal/lightControlClick';
 import type { ProFieldFC, ProFieldLightProps } from '../../types';
 
 type Props = Parameters<
@@ -61,8 +65,8 @@ export function FieldRangePickerLightEdit(
   const disabled = Array.isArray(fieldProps?.disabled)
     ? fieldProps.disabled.every(Boolean)
     : fieldProps?.disabled;
-  const handleLabelClick = () => {
-    if (disabled) return;
+  const handleLabelClick = (e?: React.MouseEvent<HTMLSpanElement>) => {
+    if (disabled || open || isEmbeddedLightControlClick(e)) return;
     fieldProps?.onOpenChange?.(true);
     setOpen(true);
   };
@@ -80,28 +84,30 @@ export function FieldRangePickerLightEdit(
       }
       disabled={disabled}
       value={
-        dayValue || open || popoverOpen ? (
-          <DatePicker.RangePicker
-            picker={picker}
-            showTime={showTime}
-            format={format}
-            {...fieldProps}
-            placeholder={
-              fieldProps?.placeholder ?? [
-                intl.getMessage('tableForm.selectPlaceholder', '请选择'),
-                intl.getMessage('tableForm.selectPlaceholder', '请选择'),
-              ]
-            }
-            variant="borderless"
-            value={dayValue}
-            onOpenChange={(isOpen) => {
-              setOpen(isOpen);
-              fieldProps?.onOpenChange?.(isOpen);
-            }}
-            onChange={handleRangeChange}
-            open={open}
-          />
-        ) : null
+        dayValue || open || popoverOpen
+          ? wrapEmbeddedLightControl(
+              <DatePicker.RangePicker
+                picker={picker}
+                showTime={showTime}
+                format={format}
+                {...fieldProps}
+                placeholder={
+                  fieldProps?.placeholder ?? [
+                    intl.getMessage('tableForm.selectPlaceholder', '请选择'),
+                    intl.getMessage('tableForm.selectPlaceholder', '请选择'),
+                  ]
+                }
+                variant="borderless"
+                value={dayValue}
+                onOpenChange={(isOpen) => {
+                  setOpen(isOpen);
+                  fieldProps?.onOpenChange?.(isOpen);
+                }}
+                onChange={handleRangeChange}
+                open={open}
+              />,
+            )
+          : null
       }
       variant={propsVariant ?? fieldProps?.variant}
       allowClear={false}

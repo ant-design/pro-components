@@ -23,11 +23,11 @@ const genProStyle: GenerateStyle<ProToken> = (token) => {
       '&:hover': {
         backgroundColor: token.colorBgTextHover,
       },
-      // 内嵌 picker 去掉了自身聚焦框以免双线，在外层 FieldLabel 保留可见的键盘聚焦环
+      // 内嵌控件去掉自身焦点环后，由外层 FieldLabel 提供内缩焦点指示。
       [`&:not(${token.componentCls}-disabled)`]: {
         '&:focus-visible, &:has(:focus-visible)': {
           outline: `${addUnit(token.lineWidthFocus, token.calc)} solid ${token.colorPrimaryBorder}`,
-          outlineOffset: 1,
+          outlineOffset: -2,
         },
       },
       '&-active': {
@@ -43,13 +43,47 @@ const genProStyle: GenerateStyle<ProToken> = (token) => {
             },
           },
       },
-      [`${token.antCls}-select`]: {
+      // 内嵌在 FieldLabel 胶囊内的选择器（Cascader / TreeSelect / Select）：
+      // 由外层 FieldLabel 统一承载边框、底色与间距，抑制 antd 6 内嵌控件自身的边框、
+      // 底色、阴影与 :has(input:focus-visible) 蓝框。
+      [`${token.antCls}-select${token.antCls}-select`]: {
+        paddingBlock: 0,
+        paddingInlineStart: token.paddingXXS,
+        paddingInlineEnd: token.paddingXS,
+        background: 'transparent',
+        border: 'none',
+        boxShadow: 'none',
+        outline: 'none',
+        [`&:hover, &:focus, &:focus-within, &:focus-visible, &${token.antCls}-select-focused, &${token.antCls}-select-disabled`]:
+          {
+            background: 'transparent',
+            border: 'none',
+            boxShadow: 'none',
+            outline: 'none',
+          },
+        [`&:not(${token.antCls}-select-disabled)`]: {
+          [`&:hover, &${token.antCls}-select-focused, &:has(input:focus-visible), &:has(textarea:focus-visible), &${token.antCls}-select-borderless:has(input:focus-visible), &${token.antCls}-select-borderless:has(textarea:focus-visible)`]:
+            {
+              background: 'transparent',
+              border: 'none',
+              boxShadow: 'none',
+              outline: 'none',
+            },
+        },
+        [`${token.antCls}-select-selector`]: {
+          paddingBlock: 0,
+          background: 'transparent',
+          border: 'none',
+          boxShadow: 'none',
+          outline: 'none',
+        },
         [`${token.antCls}-select-clear`]: {
+          insetInlineEnd: token.paddingXS,
           borderRadius: '50%',
         },
       },
       // 内嵌在 FieldLabel 胶囊内的日期/时间选择器：由外层 FieldLabel 承载边框、底色与间距，
-      // 抑制 antd 6 borderless picker 的 :has(input:focus-visible) 蓝框与 RangePicker 底部激活条。
+      // 抑制 antd 6 borderless picker 的 :has(input:focus-visible) 蓝框，保留 RangePicker 底部激活条以区分起止焦点。
       [`${token.antCls}-picker${token.antCls}-picker`]: {
         paddingBlock: 0,
         paddingInlineStart: token.paddingXXS,
@@ -58,7 +92,14 @@ const genProStyle: GenerateStyle<ProToken> = (token) => {
         border: 'none',
         boxShadow: 'none',
         outline: 'none',
-        '&:hover, &:focus, &:focus-within, &:focus-visible, &:has(input:focus-visible)':
+        [`&:hover, &:focus, &:focus-within, &:focus-visible, &${token.antCls}-picker-focused, &${token.antCls}-picker-disabled, &:has(input:focus-visible)`]:
+          {
+            background: 'transparent',
+            border: 'none',
+            boxShadow: 'none',
+            outline: 'none',
+          },
+        [`&:not(${token.antCls}-picker-disabled):has(input:focus-visible), &${token.antCls}-picker-borderless:not(${token.antCls}-picker-disabled):has(input:focus-visible)`]:
           {
             background: 'transparent',
             border: 'none',
@@ -66,9 +107,6 @@ const genProStyle: GenerateStyle<ProToken> = (token) => {
             outline: 'none',
           },
         [`&${token.antCls}-picker-range`]: {
-          [`${token.antCls}-picker-active-bar`]: {
-            display: 'none',
-          },
           [`${token.antCls}-picker-clear`]: {
             insetInlineEnd: token.paddingXS,
           },

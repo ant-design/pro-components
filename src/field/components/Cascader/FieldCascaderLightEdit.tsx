@@ -4,6 +4,10 @@ import { clsx } from 'clsx';
 import React from 'react';
 import type { IntlType } from '../../../provider';
 import { FieldLabel } from '../../../utils/components/FieldLabel';
+import {
+  isEmbeddedLightControlClick,
+  wrapEmbeddedLightControl,
+} from '../../internal/lightControlClick';
 import type { ProFieldFC } from '../../types';
 import type { GroupProps } from './types';
 
@@ -38,7 +42,7 @@ export function FieldCascaderLightEdit(props: Props) {
   } = props;
 
   const fieldProps = rest.fieldProps || {};
-  let dom: React.ReactNode = (
+  let dom: React.ReactNode = wrapEmbeddedLightControl(
     <Cascader
       ref={cascaderRef}
       open={open}
@@ -51,13 +55,14 @@ export function FieldCascaderLightEdit(props: Props) {
         import('antd').CascaderProps,
         'multiple' | 'value' | 'defaultValue' | 'onChange'
       >)}
+      variant="borderless"
       onOpenChange={(isOpen) => {
         fieldProps?.onOpenChange?.(isOpen);
         setOpen(isOpen);
       }}
       className={clsx(fieldProps?.className, layoutClassName)}
       options={options}
-    />
+    />,
   );
 
   if (formItemRender) {
@@ -72,8 +77,8 @@ export function FieldCascaderLightEdit(props: Props) {
   const { disabled, value } = fieldProps ?? {};
   const notEmpty = !!value && value?.length !== 0;
 
-  const handleLabelClick = () => {
-    if (disabled) return;
+  const handleLabelClick = (e?: React.MouseEvent<HTMLSpanElement>) => {
+    if (disabled || open || isEmbeddedLightControlClick(e)) return;
     setOpen(true);
     fieldProps?.onOpenChange?.(true);
   };
@@ -82,10 +87,10 @@ export function FieldCascaderLightEdit(props: Props) {
     <FieldLabel
       label={label}
       disabled={disabled}
-      variant={variant}
+      variant={variant ?? fieldProps?.variant}
       value={notEmpty || open ? dom : null}
       style={
-        notEmpty
+        notEmpty || open
           ? {
               paddingInlineEnd: 0,
             }
