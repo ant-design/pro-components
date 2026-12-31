@@ -187,15 +187,30 @@ const deletePathInClone = (
   target: Record<string, unknown>,
   namePath: InternalNamePath,
 ): void => {
+  const parents: {
+    obj: Record<string | number, unknown>;
+    key: string | number;
+  }[] = [];
   let current: unknown = target;
   for (let i = 0; i < namePath.length - 1; i += 1) {
     if (!current || typeof current !== 'object') return;
-    current = (current as Record<string | number, unknown>)[namePath[i]];
+    const key = namePath[i];
+    parents.push({ obj: current as Record<string | number, unknown>, key });
+    current = (current as Record<string | number, unknown>)[key];
   }
   if (current && typeof current === 'object') {
     delete (current as Record<string | number, unknown>)[
       namePath[namePath.length - 1]
     ];
+    for (let i = parents.length - 1; i >= 0; i -= 1) {
+      const { obj, key } = parents[i];
+      const child = obj[key];
+      if (isPlainStoreObject(child) && Object.keys(child).length === 0) {
+        delete obj[key];
+      } else {
+        break;
+      }
+    }
   }
 };
 
@@ -253,6 +268,7 @@ type FilterElement = React.ReactElement<{
 
 type CollapseFilterFormHandle = {
   validateFields: () => Promise<Record<string, unknown>>;
+  getRegisteredPathsSignature: () => string;
   getFieldEntries: () => CollapseFieldEntry[];
   resetToInitial: (
     formInitialValues: Record<string, unknown> | undefined,
@@ -538,16 +554,55 @@ const CollapseFilterForm = React.forwardRef<
           }
           return parentProFormContext?.formRef?.current?.getFieldValue?.(name);
         },
-        getFieldsValue: ((nameList?: unknown, filterFunc?: unknown) =>
-          (nameList === true || nameList === undefined) && !filterFunc
-            ? buildMergedStore(nameList as true | undefined)
-            : (
-                collapseForm.getFieldsValue as (
-                  ...restArgs: unknown[]
-                ) => Record<string, unknown>
-              )(nameList, filterFunc)) as FormInstance<
-          Record<string, unknown>
-        >['getFieldsValue'],
+        getFieldsValue: ((nameList?: unknown, filterFunc?: unknown) => {
+          const hasFilter =
+            typeof filterFunc === 'function' ||
+            (nameList !== null &&
+              typeof nameList === 'object' &&
+              !Array.isArray(nameList));
+          if (!hasFilter) {
+            if (nameList === true || nameList === undefined) {
+              return buildMergedStore(nameList as true | undefined);
+            }
+            if (Array.isArray(nameList)) {
+              const merged = buildMergedStore(true);
+              let picked: Record<string, unknown> = {};
+              nameList.forEach((item) => {
+                const path = toNamePath(item as FilterNamePath);
+                if (path.length) {
+                  picked = set(picked, path, get(merged, path));
+                }
+              });
+              return picked;
+            }
+          }
+          const outerFiltered = (
+            parentProFormContext?.formRef?.current?.getFieldsValue as
+              ((...restArgs: unknown[]) => Record<string, unknown>) | undefined
+          )?.(nameList, filterFunc);
+          const collapseFiltered = (
+            collapseForm.getFieldsValue as (
+              ...restArgs: unknown[]
+            ) => Record<string, unknown>
+          )(nameList, filterFunc);
+          let merged = isPlainStoreObject(outerFiltered)
+            ? (cloneStoreValue(outerFiltered) as Record<string, unknown>)
+            : {};
+          const prunedCollapsePaths = getPrunedCollapsePaths();
+          mergeUniquePaths(
+            prunedCollapsePaths,
+            directFieldsRef.current.map((field) => field.namePath),
+            dynamicNamesRef.current,
+          ).forEach((path) => {
+            deletePathInClone(merged, path);
+          });
+          prunedCollapsePaths.forEach((path) => {
+            if (hasOwnPath(collapseFiltered, path)) {
+              merged = set(merged, path, get(collapseFiltered, path));
+            }
+          });
+          return merged;
+        }) as FormInstance<Record<string, unknown>>['getFieldsValue'],
         getFieldFormatValueObject: getCollapseFieldFormatValueObject,
         getFieldsFormatValue: getCollapseFieldsFormatValue,
         getFieldFormatValue: getCollapseFieldFormatValue as ProFormRef<
@@ -566,6 +621,7 @@ const CollapseFilterForm = React.forwardRef<
         getCollapseFieldFormatValue,
         getCollapseFieldFormatValueObject,
         getCollapseFieldsFormatValue,
+        getPrunedCollapsePaths,
         hasCollapseDescendant,
         isCollapsePath,
         parentProFormContext,
@@ -598,12 +654,15 @@ const CollapseFilterForm = React.forwardRef<
       () => ({
         ...parentProFormContext,
         formRef: collapseFormInstanceRef,
+        getFieldValue: collapseFormProxy.getFieldValue,
+        getFieldsValue: collapseFormProxy.getFieldsValue,
         getFieldFormatValueObject: getCollapseFieldFormatValueObject,
         getFieldsFormatValue: getCollapseFieldsFormatValue,
         getFieldFormatValue: getCollapseFieldFormatValue,
       }),
       [
         parentProFormContext,
+        collapseFormProxy,
         getCollapseFieldFormatValueObject,
         getCollapseFieldsFormatValue,
         getCollapseFieldFormatValue,
@@ -624,6 +683,10 @@ const CollapseFilterForm = React.forwardRef<
       ref,
       () => ({
         validateFields: () => collapseForm.validateFields(),
+        getRegisteredPathsSignature: () =>
+          JSON.stringify(
+            getRegisteredPaths(collapseForm).map(getNamePathKey).sort(),
+          ),
         getFieldEntries: () =>
           pruneDescendantPaths(getRegisteredPaths(collapseForm)).map(
             (namePath) => ({
@@ -926,6 +989,7 @@ const LightFilterContainer: React.FC<{
   const dynamicCollapseKeysRef = useRef<string>('[]');
   const sessionIdRef = useRef<number>(0);
   const draftVersionRef = useRef<number>(0);
+  const externalDepVersionRef = useRef<number>(0);
   const collapseFormRef = useRef<CollapseFilterFormHandle>(null);
 
   const { collapseItems, outsideItems } = useMemo(() => {
@@ -957,6 +1021,7 @@ const LightFilterContainer: React.FC<{
   );
 
   const handleOuterStoreChange = useCallback(() => {
+    externalDepVersionRef.current += 1;
     setExternalDepVersion((prev) => prev + 1);
   }, []);
 
@@ -1123,19 +1188,29 @@ const LightFilterContainer: React.FC<{
                   onConfirm: async () => {
                     const confirmSessionId = sessionIdRef.current;
                     const confirmDraftVersion = draftVersionRef.current;
+                    const confirmExternalDepVersion =
+                      externalDepVersionRef.current;
+                    const confirmPathsSignature =
+                      collapseFormRef.current?.getRegisteredPathsSignature() ??
+                      '[]';
                     try {
                       await collapseFormRef.current?.validateFields();
                     } catch {
                       return;
                     }
-                    // 异步校验期间若弹层已关闭、重开、重置或发生任何草稿编辑，
-                    // 放弃本次陈旧确认，避免把未经校验的新草稿值写回主表单。
+                    // 异步校验期间若弹层已关闭、重开、重置、发生草稿编辑、外层依赖更新，
+                    // 或折叠区注册字段集合发生变化，放弃本次陈旧确认，避免写回未经校验的字段。
                     if (
                       sessionIdRef.current !== confirmSessionId ||
-                      draftVersionRef.current !== confirmDraftVersion
+                      draftVersionRef.current !== confirmDraftVersion ||
+                      externalDepVersionRef.current !==
+                        confirmExternalDepVersion ||
+                      (collapseFormRef.current?.getRegisteredPathsSignature() ??
+                        '[]') !== confirmPathsSignature
                     ) {
                       return;
                     }
+                    sessionIdRef.current += 1;
                     const entries =
                       collapseFormRef.current?.getFieldEntries() ?? [];
                     const activeDynamicPaths = entries

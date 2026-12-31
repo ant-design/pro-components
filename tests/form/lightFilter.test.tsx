@@ -1936,6 +1936,21 @@ describe('LightFilter', () => {
               'secondary',
             ]);
             const outsideFormatted = form.getFieldFormatValue?.(['outsideTag']);
+            const rawOutside = form.getFieldValue?.('outsideTag');
+            const rawPicked = form.getFieldsValue?.([
+              'outsideTag',
+              ['user', 'secondary'],
+            ]) as {
+              outsideTag?: string;
+              user?: { secondary?: string };
+            };
+            const touchedOnly = form.getFieldsValue?.(
+              ['outsideTag', ['user', 'secondary']],
+              (meta) => Boolean(meta?.touched),
+            ) as {
+              outsideTag?: string;
+              user?: { secondary?: string };
+            };
             return (
               <div data-testid="merged-dep">
                 <span data-testid="dep-user">
@@ -1946,6 +1961,12 @@ describe('LightFilter', () => {
                 </span>
                 <span data-testid="dep-single">
                   {`${String(secondaryFormatted ?? '')}|${String(outsideFormatted ?? '')}`}
+                </span>
+                <span data-testid="dep-raw">
+                  {`${String(rawOutside ?? '')}|${rawPicked?.outsideTag ?? ''}|${rawPicked?.user?.secondary ?? ''}`}
+                </span>
+                <span data-testid="dep-touched">
+                  {`${touchedOnly?.outsideTag ?? ''}|${touchedOnly?.user?.secondary ?? ''}`}
                 </span>
               </div>
             );
@@ -1986,8 +2007,15 @@ describe('LightFilter', () => {
     expect(
       overlay.querySelector('[data-testid="dep-single"]')?.textContent,
     ).toBe('old|extVal');
+    expect(overlay.querySelector('[data-testid="dep-raw"]')?.textContent).toBe(
+      'extVal|extVal|old',
+    );
+    expect(
+      overlay.querySelector('[data-testid="dep-touched"]')?.textContent,
+    ).toBe('|');
 
-    // 编辑折叠子字段并清空重命名 transform 字段后，不应残留外层旧 renamedAlias
+    // 编辑折叠子字段并清空重命名 transform 字段后，不应残留外层旧 renamedAlias，
+    // 且 ProFormDependency 回调中的 raw getFieldValue / getFieldsValue(nameList) 同步反映外显+草稿值
     fireEvent.change(aliasInput, { target: { value: '' } });
     fireEvent.change(secondaryInput, { target: { value: 'new' } });
     await waitFor(() => {
@@ -2000,6 +2028,12 @@ describe('LightFilter', () => {
       expect(
         overlay.querySelector('[data-testid="dep-single"]')?.textContent,
       ).toBe('new|extVal');
+      expect(
+        overlay.querySelector('[data-testid="dep-raw"]')?.textContent,
+      ).toBe('extVal|extVal|new');
+      expect(
+        overlay.querySelector('[data-testid="dep-touched"]')?.textContent,
+      ).toBe('|new');
     });
   });
 
@@ -2069,6 +2103,104 @@ describe('LightFilter', () => {
     );
     await waitFor(() => {
       expect(overlay.textContent).toContain('非法值');
+    });
+    expect(onFinish).not.toHaveBeenCalled();
+  });
+
+  it(' 🪕 outer dependency mounting a new required field during pending async validation aborts stale confirm', async () => {
+    let resolveAsync: (() => void) | undefined;
+    const onFinish = vi.fn();
+    const formRef = React.createRef<ProFormInstance>();
+    const SecondaryDependency =
+      ProFormDependency as unknown as React.ComponentType<{
+        name: string[];
+        secondary?: boolean;
+        children: (values: Record<string, unknown>) => React.ReactNode;
+      }>;
+
+    const { container, baseElement } = render(
+      <LightFilter
+        formRef={formRef}
+        initialValues={{ mode: 'basic' }}
+        onFinish={onFinish}
+      >
+        <LightFilter.input name="mode" label="模式" />
+        <LightFilter.input
+          name="asyncField"
+          label="异步项"
+          secondary
+          rules={[
+            {
+              validator: () =>
+                new Promise<void>((resolve) => {
+                  resolveAsync = resolve;
+                }),
+            },
+          ]}
+        />
+        <SecondaryDependency name={['mode']} secondary>
+          {({ mode }) =>
+            mode === 'strict' ? (
+              <ProFormText
+                name="requiredExtra"
+                label="新增必填"
+                rules={[{ required: true, message: '新增项必填' }]}
+              />
+            ) : null
+          }
+        </SecondaryDependency>
+      </LightFilter>,
+    );
+
+    const moreTrigger = await waitFor(() => {
+      const triggers = container.querySelectorAll(
+        '.ant-pro-core-field-dropdown-label',
+      );
+      const el = triggers[triggers.length - 1];
+      expect(el).toBeTruthy();
+      return el as HTMLElement;
+    });
+    fireEvent.click(moreTrigger);
+
+    const overlay = await waitFor(() => {
+      const el = baseElement.querySelector(
+        '.ant-pro-core-field-dropdown-content',
+      );
+      expect(el).toBeTruthy();
+      return el as HTMLElement;
+    });
+
+    // 点击确认启动 asyncField 的异步校验
+    fireEvent.click(
+      baseElement.querySelector('[data-type="confirm"]') as HTMLElement,
+    );
+    await waitFor(() => {
+      expect(resolveAsync).toBeDefined();
+    });
+
+    // 校验等待期间外层依赖变更，在折叠区新挂载一个空的必填字段 requiredExtra
+    act(() => {
+      formRef.current?.setFieldValue('mode', 'strict');
+    });
+    await waitFor(() => {
+      expect(overlay.querySelectorAll('input').length).toBe(2);
+    });
+
+    // 旧异步校验通过时，因外层依赖和已注册字段集合均已变化，必须放弃本次确认
+    await act(async () => {
+      resolveAsync?.();
+      await Promise.resolve();
+    });
+
+    expect(onFinish).not.toHaveBeenCalled();
+    expect(moreTrigger.className).toContain('ant-popover-open');
+
+    // 再次点击确认，会校验新挂载的 requiredExtra 并展示必填错误
+    fireEvent.click(
+      baseElement.querySelector('[data-type="confirm"]') as HTMLElement,
+    );
+    await waitFor(() => {
+      expect(overlay.textContent).toContain('新增项必填');
     });
     expect(onFinish).not.toHaveBeenCalled();
   });
