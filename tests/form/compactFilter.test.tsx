@@ -4,6 +4,7 @@ import {
   ProConfigProvider,
   ProForm,
   ProFormGroup,
+  ProFormSelect,
   ProFormText,
   ProTable,
 } from '@ant-design/pro-components';
@@ -1221,6 +1222,134 @@ describe('CompactFilter', () => {
       expect(text).not.toContain('门店');
     });
   });
+
+  it.each([
+    { kind: 'select', multiple: false },
+    { kind: 'select', multiple: true },
+    { kind: 'searchSelect', multiple: true },
+  ] as const)(
+    '🪕 $kind preserves labeled values with static options (multiple=$multiple)',
+    async ({ kind, multiple }) => {
+      const onFinish = vi.fn();
+      const Field = CompactFilter[kind];
+      const city = { label: '杭州', value: 'hz' };
+      render(
+        <CompactFilter onFinish={onFinish}>
+          <Field
+            name="city"
+            label="城市"
+            options={[city]}
+            fieldProps={
+              kind === 'select'
+                ? {
+                    labelInValue: true,
+                    mode: multiple ? 'multiple' : undefined,
+                  }
+                : undefined
+            }
+          />
+        </CompactFilter>,
+      );
+
+      fireEvent.click(await screen.findByTestId('compact-filter-add'));
+      fireEvent.click(await screen.findByTestId('compact-filter-add-city'));
+      const panel = await screen.findByTestId('compact-filter-panel');
+      const select = panel.querySelector('.ant-select');
+      if (select) fireEvent.mouseDown(select);
+      fireEvent.click(await screen.findByText('杭州'));
+      const confirm = screen.queryByTestId('compact-filter-confirm');
+      if (confirm) fireEvent.click(confirm);
+      await expectPanelClosed('compact-filter-panel');
+      expect(
+        screen.getByTestId('compact-filter-tag-city').textContent,
+      ).toContain('杭州');
+
+      fireEvent.click(document.querySelector('.ant-input-search-btn')!);
+      await waitFor(() => expect(onFinish).toHaveBeenCalled());
+      const labeled = expect.objectContaining(city);
+      expect(onFinish.mock.calls[0][0].city).toEqual(
+        multiple ? [labeled] : labeled,
+      );
+    },
+  );
+
+  it.each(['select', 'searchSelect', 'direct', 'directSearch'] as const)(
+    '🪕 clearing an existing labeled multiple %s removes the chip on confirm',
+    async (kind) => {
+      const Field = {
+        select: CompactFilter.select,
+        searchSelect: CompactFilter.searchSelect,
+        direct: ProFormSelect,
+        directSearch: ProFormSelect.SearchSelect,
+      }[kind];
+      const city = { label: '杭州', value: 'hz' };
+      render(
+        <CompactFilter initialValues={{ city: [city] }}>
+          <Field
+            name="city"
+            label="城市"
+            options={[city]}
+            fieldProps={{
+              allowClear: true,
+              ...((kind === 'select' || kind === 'direct') && {
+                mode: 'multiple',
+                labelInValue: true,
+              }),
+            }}
+          />
+        </CompactFilter>,
+      );
+
+      fireEvent.click(await screen.findByTestId('compact-filter-tag-city'));
+      const panel = await screen.findByTestId('compact-filter-panel');
+      expect(await screen.findByTestId('compact-filter-clear')).toBeTruthy();
+      fireEvent.click(panel.querySelector('.ant-select-clear')!);
+      await waitFor(() => {
+        expect(screen.queryByTestId('compact-filter-clear')).toBeFalsy();
+      });
+      fireEvent.click(screen.getByTestId('compact-filter-confirm'));
+      await expectPanelClosed('compact-filter-panel');
+      expect(screen.queryByTestId('compact-filter-tag-city')).toBeFalsy();
+    },
+  );
+
+  it.each([
+    [false, 'onClickCapture'],
+    [true, 'onClickCapture'],
+    [false, 'onClick'],
+    [true, 'onClick'],
+  ] as const)(
+    '🪕 reopening a labeled select keeps the latest value (preserve=%s, %s)',
+    async (preserve, phase) => {
+      const formRef = React.createRef<ProFormInstance>();
+      const city = { label: '杭州', value: 'hz' };
+      const updated = { label: '上海', value: 'sh' };
+      const updateCity = vi.fn().mockImplementationOnce(() => {
+        formRef.current?.setFieldsValue({ city: [updated] });
+      });
+      render(
+        <div {...{ [phase]: updateCity }}>
+          <CompactFilter formRef={formRef} preserve={preserve}>
+            <CompactFilter.select
+              name="city"
+              label="城市"
+              options={[city, updated]}
+              fieldProps={{ mode: 'multiple', labelInValue: true }}
+            />
+          </CompactFilter>
+        </div>,
+      );
+
+      await waitFor(() => expect(formRef.current).toBeTruthy());
+      act(() => formRef.current?.setFieldsValue({ city: [city] }));
+      fireEvent.click(await screen.findByTestId('compact-filter-tag-city'));
+      const panel = await screen.findByTestId('compact-filter-panel');
+      expect(panel.textContent).toContain('上海');
+      fireEvent.click(screen.getByTestId('compact-filter-confirm'));
+      await expectPanelClosed('compact-filter-panel');
+      expect(formRef.current?.getFieldValue('city')).toEqual([updated]);
+    },
+  );
 
   it('🪕 grouped options fall back to generic editor panel', async () => {
     render(
