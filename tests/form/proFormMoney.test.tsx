@@ -188,6 +188,44 @@ describe('💵 ProFormMoney', () => {
     expect(getMoneyInput(container).value).toBe('¥ -55.33');
   });
 
+  it.each([
+    [3, '¥ 1,234,567.891'],
+    [4, '¥ 1,234,567.8912'],
+    [6, '¥ 1,234,567.891234'],
+  ])(
+    '💵 groups thousands by three digits when precision is %s',
+    (precision, expected) => {
+      const { container } = render(
+        <ProForm initialValues={{ amount: 1234567.891234 }}>
+          <ProFormMoney
+            name="amount"
+            locale="zh-CN"
+            fieldProps={{ precision }}
+          />
+        </ProForm>,
+      );
+      expect(getMoneyInput(container).value).toBe(expected);
+    },
+  );
+
+  it('💵 keeps the grouping while typing when precision is 4', async () => {
+    const { container } = render(
+      <ProForm>
+        <ProFormMoney
+          name="amount"
+          locale="zh-CN"
+          fieldProps={{ precision: 4 }}
+        />
+      </ProForm>,
+    );
+    const input = getMoneyInput(container);
+    fireEvent.change(input, { target: { value: '9876543.1234' } });
+    fireEvent.blur(input);
+    await waitFor(() => {
+      expect(input.value).toBe('¥ 9,876,543.1234');
+    });
+  });
+
   it('💵 update money precision when init', async () => {
     const fn = vi.fn();
     const { container } = render(

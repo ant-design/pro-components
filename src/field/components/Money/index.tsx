@@ -64,15 +64,9 @@ const FieldMoney: ProFieldFC<
 
   const getFormateValue = useCallback(
     (value?: string | number) => {
-      const reg = new RegExp(
-        `\\B(?=(\\d{${
-          3 + Math.max(precision - DefaultPrecisionCont, 0)
-        }})+(?!\\d))`,
-        'g',
-      );
       const [intStr, floatStr] = String(value).split('.');
 
-      const resultInt = intStr.replace(reg, ',');
+      const resultInt = intStr.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
 
       let resultFloat = '';
 
