@@ -1127,6 +1127,21 @@ const CompactFilterContainer: React.FC<{
             form.getFieldsValue(true) as Record<string, unknown>,
           )
         : rawNextPair;
+    const isDateLikeItem = (item: unknown): boolean =>
+      item !== null &&
+      typeof item === 'object' &&
+      typeof (item as { format?: unknown }).format === 'function';
+    // 日期范围的 fieldProps.onChange 契约始终接收 Dayjs 元组（清空时为 null）；
+    // 若 normalize 把日期转为字符串等存储值，表单与标签使用 nextValue，回调仍传 Dayjs 元组。
+    const rangeOnChangeValue =
+      field.valueType === 'digitRange'
+        ? nextValue
+        : isEmptyValue(nextValue)
+          ? undefined
+          : Array.isArray(nextValue) &&
+              nextValue.every((item) => item == null || isDateLikeItem(item))
+            ? nextValue
+            : rawNextPair;
     if (isEmptyValue(nextValue)) {
       if (
         pendingNewKeyRef.current === field.key ||
@@ -1142,18 +1157,18 @@ const CompactFilterContainer: React.FC<{
           form.setFieldsValue(buildNestedValue(field.namePath, nextValue));
           onFieldChange(field, nextValue, true);
         }
-        notifyRangeFieldOnChange(field, nextValue);
+        notifyRangeFieldOnChange(field, rangeOnChangeValue);
         updatePanel(null);
         pendingNewKeyRef.current = null;
         return;
       }
       writeValue(field, nextValue);
-      notifyRangeFieldOnChange(field, nextValue);
+      notifyRangeFieldOnChange(field, rangeOnChangeValue);
       closePanel('confirm');
       return;
     }
     writeValue(field, nextValue);
-    notifyRangeFieldOnChange(field, nextValue);
+    notifyRangeFieldOnChange(field, rangeOnChangeValue);
     closePanel('confirm');
   };
 
@@ -1650,6 +1665,8 @@ const CompactFilterContainer: React.FC<{
               }
               if (event.key === 'Backspace' && !interactiveDisabled) {
                 if (!keyword) {
+                  // 长按 Backspace 清空尾部输入后触发的重复 keydown 不继续误删前缀或已有标签
+                  if (event.nativeEvent.repeat) return;
                   if (pendingTextKeyRef.current) {
                     event.preventDefault();
                     updatePendingTextKey(null);

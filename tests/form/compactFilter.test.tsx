@@ -1746,7 +1746,7 @@ describe('CompactFilter', () => {
   });
 
   it('🪕 field helper edit shapes render representative editors', async () => {
-    const { container } = render(
+    render(
       <CompactFilter
         defaultActiveFields={[
           'tags',
@@ -2082,7 +2082,7 @@ describe('CompactFilter', () => {
   });
 
   it('🪕 keyboard editing, aria attributes and hidden fields inert', async () => {
-    const { container } = render(
+    render(
       <CompactFilter initialValues={{ name: 'a' }}>
         <CompactFilter.input name="name" label="名称" />
         <CompactFilter.input name="code" label="编码" />
@@ -3826,9 +3826,7 @@ describe('CompactFilter', () => {
       const digitFields = await screen.findByTestId(
         'compact-filter-range-fields',
       );
-      const [minInput, maxInput] = Array.from(
-        digitFields.querySelectorAll('input'),
-      );
+      const [, maxInput] = Array.from(digitFields.querySelectorAll('input'));
       fireEvent.change(maxInput, { target: { value: '50' } });
       fireEvent.click(screen.getByTestId('compact-filter-confirm'));
       await expectPanelClosed('compact-filter-panel');
@@ -5653,5 +5651,137 @@ describe('CompactFilter', () => {
     expect(schemaFormRef.current?.getFieldValue('schemaNote')).toBe(
       'schema-latest',
     );
+  });
+
+  it('🪕 adapts onPickerValueChange tuples, falls back to English range labels for non-zh locales, keeps Dayjs in dateRange onChange under string normalize, and ignores repeated Backspace', async () => {
+    const onPickerValueChangeSpy = vi.fn();
+    const dateOnChangeSpy = vi.fn();
+    const formRef = React.createRef<ProFormInstance>();
+
+    const { container } = render(
+      <ProConfigProvider intl={{ ...enUSIntl, locale: 'ja-JP' }}>
+        <CompactFilter
+          formRef={formRef}
+          defaultActiveFields={['amount', 'createdAt', 'period']}
+          initialValues={{
+            createdAt: [dayjs('2026-03-01'), dayjs('2026-03-05')],
+          }}
+        >
+          <CompactFilter.digitRange name="amount" label="Amount" />
+          <CompactFilter.dateTimeRange name="period" label="Period" />
+          <CompactFilter.dateRange
+            name="createdAt"
+            label="Created"
+            normalize={(val: unknown) =>
+              Array.isArray(val)
+                ? val.map((item) =>
+                    item && typeof (item as dayjs.Dayjs).format === 'function'
+                      ? (item as dayjs.Dayjs).format('YYYY-MM-DD')
+                      : item,
+                  )
+                : val
+            }
+            fieldProps={{
+              onPickerValueChange: onPickerValueChangeSpy,
+              onChange: (
+                dates: [dayjs.Dayjs | null, dayjs.Dayjs | null] | null,
+                dateStrings: [string, string],
+              ) => {
+                // 日期范围回调契约保证 dates 为 Dayjs 对象而非字符串，避免 dates[0].format 抛错
+                const formatted = dates?.map((d) =>
+                  d ? d.format('YYYY-MM-DD') : '',
+                );
+                dateOnChangeSpy(formatted, dateStrings);
+              },
+            }}
+          />
+          <CompactFilter.input name="keyword" label="Keyword" />
+        </CompactFilter>
+      </ProConfigProvider>,
+    );
+
+    // 1. 非中文（如 ja-JP）下 digitRange 与 dateTimeRange 回退到英文标签，而非中文
+    fireEvent.click(await screen.findByTestId('compact-filter-tag-amount'));
+    const amountFields = await screen.findByTestId(
+      'compact-filter-range-fields',
+    );
+    expect(amountFields.textContent).toContain('Min');
+    expect(amountFields.textContent).toContain('Max');
+    expect(amountFields.textContent).not.toContain('最小值');
+    fireEvent.click(screen.getByTestId('compact-filter-cancel'));
+    await expectPanelClosed('compact-filter-panel');
+
+    fireEvent.click(await screen.findByTestId('compact-filter-tag-period'));
+    const periodFields = await screen.findByTestId(
+      'compact-filter-range-fields',
+    );
+    expect(periodFields.textContent).toContain('Start time');
+    expect(periodFields.textContent).toContain('End time');
+    expect(periodFields.textContent).not.toContain('开始时间');
+    fireEvent.click(screen.getByTestId('compact-filter-cancel'));
+    await expectPanelClosed('compact-filter-panel');
+
+    // 2. onPickerValueChange 适配 RangePicker 元组与 range/mode 参数
+    fireEvent.click(await screen.findByTestId('compact-filter-tag-createdAt'));
+    const dateFields = await screen.findByTestId('compact-filter-range-fields');
+    const dateInputs = Array.from(
+      dateFields.querySelectorAll<HTMLInputElement>('input'),
+    );
+    fireEvent.mouseDown(dateInputs[0]);
+    fireEvent.click(dateInputs[0]);
+    const nextBtn = await waitFor(() => {
+      const btn = document.querySelector<HTMLButtonElement>(
+        '.ant-picker-dropdown:not(.ant-picker-dropdown-hidden) .ant-picker-header-next-btn',
+      );
+      expect(btn).toBeTruthy();
+      return btn!;
+    });
+    onPickerValueChangeSpy.mockClear();
+    fireEvent.click(nextBtn);
+    await waitFor(() => {
+      expect(onPickerValueChangeSpy).toHaveBeenCalled();
+    });
+    const [pvDates, pvInfo] = onPickerValueChangeSpy.mock.calls.at(-1) as [
+      [dayjs.Dayjs, dayjs.Dayjs],
+      { source: string; range: string; mode: [string, string] },
+    ];
+    expect(Array.isArray(pvDates)).toBe(true);
+    expect(pvDates).toHaveLength(2);
+    expect(pvDates[0].format('YYYY-MM')).toBe('2026-04');
+    expect(pvInfo.range).toBe('start');
+    expect(pvInfo.mode).toEqual(['date', 'date']);
+
+    // 3. dateRange normalize 返回字符串数组时，表单存字符串，fieldProps.onChange 仍收到 Dayjs 元组
+    fireEvent.click(screen.getByTestId('compact-filter-confirm'));
+    await expectPanelClosed('compact-filter-panel');
+    expect(formRef.current?.getFieldValue('createdAt')).toEqual([
+      '2026-03-01',
+      '2026-03-05',
+    ]);
+    expect(dateOnChangeSpy).toHaveBeenLastCalledWith(
+      ['2026-03-01', '2026-03-05'],
+      ['2026-03-01', '2026-03-05'],
+    );
+
+    // 4. 长按 Backspace（repeat=true）在空输入下不删前缀与已有标签；重新按下（repeat=false）才删除
+    const tailInput = container.querySelector<HTMLInputElement>(
+      '.ant-pro-form-compact-filter-search input',
+    )!;
+    fireEvent.click(tailInput);
+    fireEvent.click(await screen.findByTestId('compact-filter-add-keyword'));
+    expect(screen.getByTestId('compact-filter-pending-keyword')).toBeTruthy();
+
+    fireEvent.keyDown(tailInput, { key: 'Backspace', repeat: true });
+    expect(screen.getByTestId('compact-filter-pending-keyword')).toBeTruthy();
+    expect(screen.getByTestId('compact-filter-tag-period')).toBeTruthy();
+
+    fireEvent.keyDown(tailInput, { key: 'Backspace', repeat: false });
+    expect(screen.queryByTestId('compact-filter-pending-keyword')).toBeNull();
+
+    fireEvent.keyDown(tailInput, { key: 'Backspace', repeat: true });
+    expect(screen.getByTestId('compact-filter-tag-period')).toBeTruthy();
+
+    fireEvent.keyDown(tailInput, { key: 'Backspace', repeat: false });
+    expect(screen.queryByTestId('compact-filter-tag-period')).toBeNull();
   });
 });

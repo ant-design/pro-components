@@ -441,46 +441,46 @@ export const resolveRangeLabels = (
   intl: IntlType,
   antdLocale?: ConfigProviderProps['locale'],
 ): [string, string] => {
-  const isEn = intl.locale.toLowerCase().startsWith('en');
+  const isZh = intl.locale.toLowerCase().startsWith('zh');
   const dpLang = antdLocale?.DatePicker?.lang;
   const tpLocale = antdLocale?.TimePicker;
   switch (valueType) {
     case 'digitRange':
-      return isEn ? ['Min', 'Max'] : ['最小值', '最大值'];
+      return isZh ? ['最小值', '最大值'] : ['Min', 'Max'];
     case 'dateRange':
       return (
         (dpLang?.rangePlaceholder as [string, string] | undefined) ??
-        (isEn ? ['Start date', 'End date'] : ['开始日期', '结束日期'])
+        (isZh ? ['开始日期', '结束日期'] : ['Start date', 'End date'])
       );
     case 'dateTimeRange':
-      return isEn ? ['Start time', 'End time'] : ['开始时间', '结束时间'];
+      return isZh ? ['开始时间', '结束时间'] : ['Start time', 'End time'];
     case 'timeRange':
       return (
         (tpLocale?.rangePlaceholder as [string, string] | undefined) ??
-        (isEn ? ['Start time', 'End time'] : ['开始时间', '结束时间'])
+        (isZh ? ['开始时间', '结束时间'] : ['Start time', 'End time'])
       );
     case 'dateWeekRange':
       return (
         (dpLang?.rangeWeekPlaceholder as [string, string] | undefined) ??
-        (isEn ? ['Start week', 'End week'] : ['开始周', '结束周'])
+        (isZh ? ['开始周', '结束周'] : ['Start week', 'End week'])
       );
     case 'dateMonthRange':
       return (
         (dpLang?.rangeMonthPlaceholder as [string, string] | undefined) ??
-        (isEn ? ['Start month', 'End month'] : ['开始月份', '结束月份'])
+        (isZh ? ['开始月份', '结束月份'] : ['Start month', 'End month'])
       );
     case 'dateQuarterRange':
       return (
         (dpLang?.rangeQuarterPlaceholder as [string, string] | undefined) ??
-        (isEn ? ['Start quarter', 'End quarter'] : ['开始季度', '结束季度'])
+        (isZh ? ['开始季度', '结束季度'] : ['Start quarter', 'End quarter'])
       );
     case 'dateYearRange':
       return (
         (dpLang?.rangeYearPlaceholder as [string, string] | undefined) ??
-        (isEn ? ['Start year', 'End year'] : ['开始年份', '结束年份'])
+        (isZh ? ['开始年份', '结束年份'] : ['Start year', 'End year'])
       );
     default:
-      return isEn ? ['Start', 'End'] : ['开始', '结束'];
+      return isZh ? ['开始', '结束'] : ['Start', 'End'];
   }
 };
 
@@ -520,6 +520,10 @@ type SingleDisabledTimeFn = React.ComponentProps<
 
 type SingleOnPanelChange = NonNullable<
   React.ComponentProps<typeof DatePicker>['onPanelChange']
+>;
+
+type SingleOnPickerValueChange = NonNullable<
+  React.ComponentProps<typeof DatePicker>['onPickerValueChange']
 >;
 
 type DatePickerPanelMode = Parameters<SingleOnPanelChange>[1];
@@ -599,6 +603,10 @@ export const BuiltinRangeFields: React.FC<BuiltinRangeFieldsProps> = ({
     startControlledMode ?? defaultPanelMode,
     endControlledMode ?? defaultPanelMode,
   ]);
+  const pickerValuesRef = React.useRef<[Dayjs | undefined, Dayjs | undefined]>([
+    undefined,
+    undefined,
+  ]);
   const prevFieldKeyRef = React.useRef(field.key);
   if (prevFieldKeyRef.current !== field.key) {
     prevFieldKeyRef.current = field.key;
@@ -606,6 +614,7 @@ export const BuiltinRangeFields: React.FC<BuiltinRangeFieldsProps> = ({
       startControlledMode ?? defaultPanelMode,
       endControlledMode ?? defaultPanelMode,
     ];
+    pickerValuesRef.current = [undefined, undefined];
   }
   const [startDisabled, endDisabled] = resolveRangeDisabled(
     fieldProps.disabled,
@@ -727,6 +736,7 @@ export const BuiltinRangeFields: React.FC<BuiltinRangeFieldsProps> = ({
     'showTime',
     'defaultPickerValue',
     'pickerValue',
+    'onPickerValueChange',
     'defaultOpenValue',
     'cellRender',
   ]);
@@ -865,6 +875,62 @@ export const BuiltinRangeFields: React.FC<BuiltinRangeFieldsProps> = ({
           );
         }
       : undefined;
+  const userOnPickerValueChange = fieldProps.onPickerValueChange as
+    | ((
+        dates: [Dayjs, Dayjs],
+        info: {
+          source: 'reset' | 'panel';
+          range?: 'start' | 'end';
+          mode: [DatePickerPanelMode, DatePickerPanelMode];
+        },
+      ) => void)
+    | undefined;
+  const handleStartPickerValueChange: SingleOnPickerValueChange | undefined =
+    typeof userOnPickerValueChange === 'function'
+      ? (value, info) => {
+          const nextModes: [DatePickerPanelMode, DatePickerPanelMode] = [
+            info.mode,
+            currentEndMode,
+          ];
+          const otherDate =
+            endPickerValue ??
+            pickerValuesRef.current[1] ??
+            endDefaultPickerValue ??
+            endDay ??
+            value;
+          const nextValues: [Dayjs, Dayjs] = [value, otherDate];
+          panelModesRef.current = nextModes;
+          pickerValuesRef.current = nextValues;
+          userOnPickerValueChange(nextValues, {
+            source: info.source,
+            range: 'start',
+            mode: nextModes,
+          });
+        }
+      : undefined;
+  const handleEndPickerValueChange: SingleOnPickerValueChange | undefined =
+    typeof userOnPickerValueChange === 'function'
+      ? (value, info) => {
+          const nextModes: [DatePickerPanelMode, DatePickerPanelMode] = [
+            currentStartMode,
+            info.mode,
+          ];
+          const otherDate =
+            startPickerValue ??
+            pickerValuesRef.current[0] ??
+            startDefaultPickerValue ??
+            startDay ??
+            value;
+          const nextValues: [Dayjs, Dayjs] = [otherDate, value];
+          panelModesRef.current = nextModes;
+          pickerValuesRef.current = nextValues;
+          userOnPickerValueChange(nextValues, {
+            source: info.source,
+            range: 'end',
+            mode: nextModes,
+          });
+        }
+      : undefined;
 
   return (
     <div
@@ -888,6 +954,7 @@ export const BuiltinRangeFields: React.FC<BuiltinRangeFieldsProps> = ({
           defaultPickerValue={startDefaultPickerValue}
           pickerValue={startPickerValue}
           onPanelChange={handleStartPanelChange}
+          onPickerValueChange={handleStartPickerValueChange}
           disabledTime={adaptDisabledTime(
             fieldProps.disabledTime,
             'start',
@@ -931,6 +998,7 @@ export const BuiltinRangeFields: React.FC<BuiltinRangeFieldsProps> = ({
           defaultPickerValue={endDefaultPickerValue}
           pickerValue={endPickerValue}
           onPanelChange={handleEndPanelChange}
+          onPickerValueChange={handleEndPickerValueChange}
           disabledTime={adaptDisabledTime(
             fieldProps.disabledTime,
             'end',
