@@ -277,6 +277,27 @@ export const resolveRangeDisabled = (
   return [flag, flag];
 };
 
+export const resolveRangeControlValue = (
+  field: FieldMeta,
+  rawValue: unknown,
+): unknown => {
+  const elementProps = field.element.props as Record<string, unknown>;
+  const formItemProps = field.element.props.formItemProps;
+  const getValueProps = (formItemProps?.getValueProps ??
+    elementProps.getValueProps) as
+    ((value: unknown) => Record<string, unknown> | undefined) | undefined;
+  if (typeof getValueProps !== 'function') return rawValue;
+  const mapped = getValueProps(rawValue);
+  if (!mapped || typeof mapped !== 'object') return rawValue;
+  const valuePropName =
+    (typeof formItemProps?.valuePropName === 'string' &&
+      formItemProps.valuePropName) ||
+    (typeof elementProps.valuePropName === 'string' &&
+      elementProps.valuePropName) ||
+    'value';
+  return valuePropName in mapped ? mapped[valuePropName] : rawValue;
+};
+
 export const toRangeDraft = (
   field: FieldMeta,
   raw: unknown,
@@ -434,6 +455,23 @@ export const notifyRangeFieldOnChange = (
       dateStrings: [string, string],
     ) => void
   )([start, end], [startStr, endStr]);
+};
+
+export const notifyRangeFieldOnOk = (
+  field: FieldMeta,
+  nextValue: unknown,
+): void => {
+  if (field.valueType === 'digitRange') return;
+  const fieldProps = getFieldProps(field.element);
+  const userOnOk = fieldProps?.onOk;
+  if (typeof userOnOk !== 'function') return;
+  if (!Array.isArray(nextValue) || isEmptyValue(nextValue)) {
+    (userOnOk as (dates: [Dayjs | null, Dayjs | null]) => void)([null, null]);
+    return;
+  }
+  const start = (nextValue[0] as Dayjs | undefined) ?? null;
+  const end = (nextValue[1] as Dayjs | undefined) ?? null;
+  (userOnOk as (dates: [Dayjs | null, Dayjs | null]) => void)([start, end]);
 };
 
 export const resolveRangeLabels = (
@@ -868,6 +906,117 @@ export const BuiltinRangeFields: React.FC<BuiltinRangeFieldsProps> = ({
           });
         }
       : undefined;
+  const userOnCalendarChange = fieldProps.onCalendarChange as
+    | ((
+        dates: [Dayjs | null, Dayjs | null],
+        dateStrings: [string, string],
+        info: { range: 'start' | 'end' },
+      ) => void)
+    | undefined;
+  const formatRangeEndpoint = (day: Dayjs | null): string =>
+    day && typeof day.format === 'function'
+      ? formatDateLike(field.element, day, effectiveRangeType)
+      : '';
+  const notifyCalendarChange = (
+    nextPair: [Dayjs | null, Dayjs | null],
+    range: 'start' | 'end',
+    overrideText?: string,
+  ) => {
+    if (typeof userOnCalendarChange !== 'function') return;
+    const startText =
+      range === 'start' && overrideText !== undefined
+        ? overrideText
+        : formatRangeEndpoint(nextPair[0]);
+    const endText =
+      range === 'end' && overrideText !== undefined
+        ? overrideText
+        : formatRangeEndpoint(nextPair[1]);
+    userOnCalendarChange(nextPair, [startText, endText], { range });
+  };
+  const handleStartChange = (
+    value: Dayjs | null,
+    dateString?: string | null,
+  ) => {
+    const nextStart = value ?? null;
+    const currentEnd =
+      (rangeDraftRef.current[1] as Dayjs | null | undefined) ?? null;
+    const nextPair: [Dayjs | null, Dayjs | null] = [nextStart, currentEnd];
+    updateRangeDraft(nextPair);
+    notifyCalendarChange(
+      nextPair,
+      'start',
+      typeof dateString === 'string' ? dateString : undefined,
+    );
+  };
+  const handleEndChange = (value: Dayjs | null, dateString?: string | null) => {
+    const currentStart =
+      (rangeDraftRef.current[0] as Dayjs | null | undefined) ?? null;
+    const nextEnd = value ?? null;
+    const nextPair: [Dayjs | null, Dayjs | null] = [currentStart, nextEnd];
+    updateRangeDraft(nextPair);
+    notifyCalendarChange(
+      nextPair,
+      'end',
+      typeof dateString === 'string' ? dateString : undefined,
+    );
+  };
+  const rawPresets = fieldProps.presets;
+  const presets = Array.isArray(rawPresets)
+    ? rawPresets.filter(
+        (item): item is { label: React.ReactNode; value: unknown } =>
+          Boolean(item) &&
+          typeof item === 'object' &&
+          'label' in item &&
+          'value' in item,
+      )
+    : [];
+  const presetsDisabled = interactiveDisabled || (startDisabled && endDisabled);
+  const presetStrip = presets.length ? (
+    <div
+      className={clsx(`${compactFilterClassName}-range-presets`, hashId)}
+      data-testid="compact-filter-range-presets"
+    >
+      {presets.map((preset, index) => (
+        <button
+          key={
+            typeof preset.label === 'string' || typeof preset.label === 'number'
+              ? `${preset.label}-${index}`
+              : index
+          }
+          type="button"
+          className={clsx(`${compactFilterClassName}-range-preset`, hashId)}
+          disabled={presetsDisabled}
+          onClick={() => {
+            if (presetsDisabled) return;
+            const resolved =
+              typeof preset.value === 'function'
+                ? (preset.value as () => unknown)()
+                : preset.value;
+            const [parsedStart, parsedEnd] = toRangeDraft(
+              field,
+              resolved,
+              antdPickerLocale,
+            ) as [Dayjs | null, Dayjs | null];
+            const currentStart =
+              (rangeDraftRef.current[0] as Dayjs | null | undefined) ?? null;
+            const currentEnd =
+              (rangeDraftRef.current[1] as Dayjs | null | undefined) ?? null;
+            const nextPair: [Dayjs | null, Dayjs | null] = [
+              startDisabled ? currentStart : parsedStart,
+              endDisabled ? currentEnd : parsedEnd,
+            ];
+            updateRangeDraft(nextPair);
+            notifyCalendarChange(
+              nextPair,
+              startDisabled && !endDisabled ? 'end' : 'start',
+            );
+          }}
+        >
+          {preset.label}
+        </button>
+      ))}
+    </div>
+  ) : null;
 
   if (effectiveRangeType === 'timeRange') {
     return (
@@ -875,6 +1024,7 @@ export const BuiltinRangeFields: React.FC<BuiltinRangeFieldsProps> = ({
         className={clsx(`${compactFilterClassName}-range-fields`, hashId)}
         data-testid="compact-filter-range-fields"
       >
+        {presetStrip}
         <div className={clsx(`${compactFilterClassName}-range-field`, hashId)}>
           <div
             className={clsx(`${compactFilterClassName}-range-label`, hashId)}
@@ -908,8 +1058,11 @@ export const BuiltinRangeFields: React.FC<BuiltinRangeFieldsProps> = ({
                 typeof TimePicker
               >['cellRender']
             }
-            onChange={(value) =>
-              updateRangeDraft([value ?? null, rangeDraftRef.current[1]])
+            onChange={(value, dateString) =>
+              handleStartChange(
+                value,
+                typeof dateString === 'string' ? dateString : null,
+              )
             }
           />
         </div>
@@ -946,8 +1099,11 @@ export const BuiltinRangeFields: React.FC<BuiltinRangeFieldsProps> = ({
                 typeof TimePicker
               >['cellRender']
             }
-            onChange={(value) =>
-              updateRangeDraft([rangeDraftRef.current[0], value ?? null])
+            onChange={(value, dateString) =>
+              handleEndChange(
+                value,
+                typeof dateString === 'string' ? dateString : null,
+              )
             }
           />
         </div>
@@ -971,6 +1127,7 @@ export const BuiltinRangeFields: React.FC<BuiltinRangeFieldsProps> = ({
       className={clsx(`${compactFilterClassName}-range-fields`, hashId)}
       data-testid="compact-filter-range-fields"
     >
+      {presetStrip}
       <div className={clsx(`${compactFilterClassName}-range-field`, hashId)}>
         <div className={clsx(`${compactFilterClassName}-range-label`, hashId)}>
           {startLabel}
@@ -1010,8 +1167,11 @@ export const BuiltinRangeFields: React.FC<BuiltinRangeFieldsProps> = ({
               ? compareDateByUnit(current, endDay, unit, antdPickerLocale) > 0
               : false)
           }
-          onChange={(value) =>
-            updateRangeDraft([value ?? null, rangeDraftRef.current[1]])
+          onChange={(value, dateString) =>
+            handleStartChange(
+              (value as Dayjs | null) ?? null,
+              typeof dateString === 'string' ? dateString : null,
+            )
           }
         />
       </div>
@@ -1054,8 +1214,11 @@ export const BuiltinRangeFields: React.FC<BuiltinRangeFieldsProps> = ({
               ? compareDateByUnit(current, startDay, unit, antdPickerLocale) < 0
               : false)
           }
-          onChange={(value) =>
-            updateRangeDraft([rangeDraftRef.current[0], value ?? null])
+          onChange={(value, dateString) =>
+            handleEndChange(
+              (value as Dayjs | null) ?? null,
+              typeof dateString === 'string' ? dateString : null,
+            )
           }
         />
       </div>

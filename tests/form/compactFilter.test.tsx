@@ -17,6 +17,7 @@ import {
   waitFor,
 } from '@testing-library/react';
 import { ConfigProvider, DatePicker, Drawer, Form, Modal } from 'antd';
+import enUS from 'antd/locale/en_US';
 import zhCN from 'antd/locale/zh_CN';
 import dayjs from 'dayjs';
 import zhCNDayjs from 'dayjs/locale/zh-cn';
@@ -6181,5 +6182,389 @@ describe('CompactFilter', () => {
     expect(
       compareDateByUnit(dayjs('2026-12-31'), dayjs('2026-01-01'), 'year'),
     ).toBe(0);
+  });
+
+  it('🪕 builtin ranges render presets, forward onCalendarChange tuples, and notify onOk on confirm', async () => {
+    const formRef = React.createRef<ProFormInstance>();
+    const dateCalendarSpy = vi.fn();
+    const dateOkSpy = vi.fn();
+    const lockedCalendarSpy = vi.fn();
+    const timeCalendarSpy = vi.fn();
+    const timeOkSpy = vi.fn();
+
+    render(
+      <CompactFilter
+        formRef={formRef}
+        defaultActiveFields={['dateSpan', 'lockedSpan', 'timeSpan']}
+        initialValues={{
+          lockedSpan: [dayjs('2026-01-01'), dayjs('2026-01-05')],
+        }}
+      >
+        <CompactFilter.dateRange
+          name="dateSpan"
+          label="日期范围"
+          fieldProps={{
+            presets: [
+              {
+                label: '固定7天',
+                value: [dayjs('2026-04-01'), dayjs('2026-04-07')],
+              },
+              {
+                label: <span>函数预设</span>,
+                value: () => [dayjs('2026-05-01'), dayjs('2026-05-10')],
+              },
+            ],
+            onCalendarChange: dateCalendarSpy,
+            onOk: dateOkSpy,
+          }}
+        />
+        <CompactFilter.dateRange
+          name="lockedSpan"
+          label="锁起日期"
+          fieldProps={{
+            disabled: [true, false],
+            presets: [
+              {
+                label: '改结束',
+                value: [dayjs('2026-02-01'), dayjs('2026-02-15')],
+              },
+            ],
+            onCalendarChange: lockedCalendarSpy,
+          }}
+        />
+        <CompactFilter.timeRange
+          name="timeSpan"
+          label="时间段"
+          fieldProps={{
+            presets: [
+              {
+                label: '上午',
+                value: [
+                  dayjs('2026-04-01 09:00:00'),
+                  dayjs('2026-04-01 12:00:00'),
+                ],
+              },
+            ],
+            onCalendarChange: timeCalendarSpy,
+            onOk: timeOkSpy,
+          }}
+        />
+      </CompactFilter>,
+    );
+
+    // 1. dateRange：预设渲染、点击预设更新草稿并触发 onCalendarChange、确认触发 onOk 元组
+    fireEvent.click(screen.getByTestId('compact-filter-tag-dateSpan'));
+    const presetsEl = await screen.findByTestId('compact-filter-range-presets');
+    expect(presetsEl.querySelectorAll('button')).toHaveLength(2);
+    fireEvent.click(screen.getByRole('button', { name: '固定7天' }));
+
+    const dateInputs = Array.from(
+      screen
+        .getByTestId('compact-filter-range-fields')
+        .querySelectorAll<HTMLInputElement>('input'),
+    );
+    expect(dateInputs[0].value).toBe('2026-04-01');
+    expect(dateInputs[1].value).toBe('2026-04-07');
+    expect(dateCalendarSpy).toHaveBeenCalledTimes(1);
+    const [presetDates, presetStrs, presetInfo] = dateCalendarSpy.mock
+      .calls[0] as [
+      [dayjs.Dayjs | null, dayjs.Dayjs | null],
+      [string, string],
+      { range: string },
+    ];
+    expect(presetDates[0]?.format('YYYY-MM-DD')).toBe('2026-04-01');
+    expect(presetDates[1]?.format('YYYY-MM-DD')).toBe('2026-04-07');
+    expect(presetStrs).toEqual(['2026-04-01', '2026-04-07']);
+    expect(presetInfo).toEqual({ range: 'start' });
+
+    // 函数预设同样生效
+    fireEvent.click(screen.getByRole('button', { name: '函数预设' }));
+    expect(dateInputs[0].value).toBe('2026-05-01');
+    expect(dateInputs[1].value).toBe('2026-05-10');
+
+    // 手动选结束日期触发 onCalendarChange（range: 'end'）
+    dateCalendarSpy.mockClear();
+    fireEvent.mouseDown(dateInputs[1]);
+    fireEvent.click(dateInputs[1]);
+    const endCell = await waitFor(() => {
+      const cell = document.querySelector<HTMLElement>(
+        '.ant-picker-dropdown:not(.ant-picker-dropdown-hidden) td[title="2026-05-12"]',
+      );
+      expect(cell).toBeTruthy();
+      return cell!;
+    });
+    fireEvent.click(endCell);
+    await waitFor(() => {
+      expect(dateCalendarSpy).toHaveBeenCalledTimes(1);
+    });
+    const [, endCalStrs, endCalInfo] = dateCalendarSpy.mock.calls[0] as [
+      [dayjs.Dayjs | null, dayjs.Dayjs | null],
+      [string, string],
+      { range: string },
+    ];
+    expect(endCalStrs).toEqual(['2026-05-01', '2026-05-12']);
+    expect(endCalInfo).toEqual({ range: 'end' });
+
+    // 点确定：通知 onOk 范围元组（非单端点）
+    fireEvent.click(screen.getByTestId('compact-filter-confirm'));
+    await expectPanelClosed('compact-filter-panel');
+    expect(dateOkSpy).toHaveBeenCalledTimes(1);
+    const [okTuple] = dateOkSpy.mock.calls[0] as [
+      [dayjs.Dayjs | null, dayjs.Dayjs | null],
+    ];
+    expect(Array.isArray(okTuple)).toBe(true);
+    expect(okTuple[0]?.format('YYYY-MM-DD')).toBe('2026-05-01');
+    expect(okTuple[1]?.format('YYYY-MM-DD')).toBe('2026-05-12');
+
+    // 2. disabled=[true, false]：点预设保留锁定起点，仅更新终点并报告 range='end'
+    fireEvent.click(screen.getByTestId('compact-filter-tag-lockedSpan'));
+    await screen.findByTestId('compact-filter-range-presets');
+    fireEvent.click(screen.getByRole('button', { name: '改结束' }));
+    const lockedInputs = Array.from(
+      screen
+        .getByTestId('compact-filter-range-fields')
+        .querySelectorAll<HTMLInputElement>('input'),
+    );
+    expect(lockedInputs[0].value).toBe('2026-01-01');
+    expect(lockedInputs[1].value).toBe('2026-02-15');
+    expect(lockedCalendarSpy).toHaveBeenLastCalledWith(
+      expect.any(Array),
+      ['2026-01-01', '2026-02-15'],
+      { range: 'end' },
+    );
+    fireEvent.click(screen.getByTestId('compact-filter-cancel'));
+    await expectPanelClosed('compact-filter-panel');
+
+    // 3. timeRange：预设、单端选择 onCalendarChange、确认及清空确认的 onOk 元组
+    fireEvent.click(screen.getByTestId('compact-filter-tag-timeSpan'));
+    await screen.findByTestId('compact-filter-range-presets');
+    fireEvent.click(screen.getByRole('button', { name: '上午' }));
+    const timeInputs = Array.from(
+      screen
+        .getByTestId('compact-filter-range-fields')
+        .querySelectorAll<HTMLInputElement>('input'),
+    );
+    expect(timeInputs[0].value).toBe('09:00:00');
+    expect(timeInputs[1].value).toBe('12:00:00');
+    expect(timeCalendarSpy).toHaveBeenCalledTimes(1);
+    expect(timeCalendarSpy.mock.calls[0]?.[1]).toEqual([
+      '09:00:00',
+      '12:00:00',
+    ]);
+
+    fireEvent.click(screen.getByTestId('compact-filter-confirm'));
+    await expectPanelClosed('compact-filter-panel');
+    expect(timeOkSpy).toHaveBeenCalledTimes(1);
+    const [timeOkTuple] = timeOkSpy.mock.calls[0] as [
+      [dayjs.Dayjs | null, dayjs.Dayjs | null],
+    ];
+    expect(timeOkTuple[0]?.format('HH:mm:ss')).toBe('09:00:00');
+    expect(timeOkTuple[1]?.format('HH:mm:ss')).toBe('12:00:00');
+
+    // 清空两个时间端点再确认 -> onOk 收到 [null, null]
+    timeOkSpy.mockClear();
+    fireEvent.click(screen.getByTestId('compact-filter-tag-timeSpan'));
+    const timeRangeFields = await screen.findByTestId(
+      'compact-filter-range-fields',
+    );
+    const clearBtns = Array.from(
+      timeRangeFields.querySelectorAll<HTMLElement>('.ant-picker-clear'),
+    );
+    clearBtns.forEach((btn) => {
+      fireEvent.click(btn);
+    });
+    fireEvent.click(screen.getByTestId('compact-filter-confirm'));
+    await expectPanelClosed('compact-filter-panel');
+    expect(timeOkSpy).toHaveBeenCalledWith([null, null]);
+  });
+
+  it('🪕 builtin range preserves getValueProps mapping across open, direct confirm, tag display, and external resetFields', async () => {
+    const formRef = React.createRef<ProFormInstance>();
+    const onChangeSpy = vi.fn();
+
+    render(
+      <CompactFilter
+        formRef={formRef}
+        initialValues={{
+          price: { min: 10, max: 20 },
+        }}
+      >
+        <CompactFilter.digitRange
+          name="price"
+          label="价格"
+          fieldProps={{ onChange: onChangeSpy }}
+          formItemProps={{
+            getValueProps: (val: unknown) => {
+              if (
+                val &&
+                typeof val === 'object' &&
+                ('min' in val || 'max' in val)
+              ) {
+                const pair = val as { min?: number; max?: number };
+                return { value: [pair.min, pair.max] };
+              }
+              return { value: undefined };
+            },
+            normalize: (val: unknown) => {
+              if (
+                Array.isArray(val) &&
+                (val[0] !== undefined || val[1] !== undefined)
+              ) {
+                return { min: val[0], max: val[1] };
+              }
+              return undefined;
+            },
+          }}
+        />
+      </CompactFilter>,
+    );
+
+    // 初始标签经 getValueProps 正确格式化为 10 - 20
+    const priceTag = screen.getByTestId('compact-filter-tag-price');
+    expect(priceTag.textContent).toContain('10 - 20');
+
+    // 打开面板应预填 [10, 20]，直接确认保留 { min: 10, max: 20 } 而不是清空
+    fireEvent.click(priceTag);
+    const rangeFields = await screen.findByTestId(
+      'compact-filter-range-fields',
+    );
+    const inputs = Array.from(
+      rangeFields.querySelectorAll<HTMLInputElement>('input'),
+    );
+    expect(inputs[0].value).toBe('10');
+    expect(inputs[1].value).toBe('20');
+
+    fireEvent.click(screen.getByTestId('compact-filter-confirm'));
+    await expectPanelClosed('compact-filter-panel');
+    expect(formRef.current?.getFieldValue('price')).toEqual({
+      min: 10,
+      max: 20,
+    });
+    expect(onChangeSpy).toHaveBeenLastCalledWith([10, 20]);
+    expect(
+      screen.getByTestId('compact-filter-tag-price').textContent,
+    ).toContain('10 - 20');
+
+    // 编辑期间外部 resetFields：同样通过 getValueProps 同步草稿回初始值
+    fireEvent.click(screen.getByTestId('compact-filter-tag-price'));
+    const rangeFields2 = await screen.findByTestId(
+      'compact-filter-range-fields',
+    );
+    const inputs2 = Array.from(
+      rangeFields2.querySelectorAll<HTMLInputElement>('input'),
+    );
+    fireEvent.change(inputs2[0], { target: { value: '88' } });
+    expect(inputs2[0].value).toBe('88');
+    act(() => {
+      formRef.current?.resetFields(['price']);
+    });
+    await waitFor(() => {
+      expect(inputs2[0].value).toBe('10');
+      expect(inputs2[1].value).toBe('20');
+    });
+  });
+
+  it('🪕 covers multiple select-all toggle, array/object date formats, non-ISO weekRange parsing, and pending prefix dismiss paths', async () => {
+    const onFinish = vi.fn();
+
+    const { container } = render(
+      <ConfigProvider locale={enUS}>
+        <CompactFilter
+          onFinish={onFinish}
+          initialValues={{
+            arrFmt: [dayjs('2026-03-01'), dayjs('2026-03-05')],
+            objFmt: [dayjs('2026-06-01'), dayjs('2026-06-08')],
+            enWeek: ['2026-10th', '2026-12th'],
+          }}
+        >
+          <CompactFilter.select
+            name="tags"
+            label="标签"
+            fieldProps={{ mode: 'multiple' }}
+            options={[
+              { label: '甲', value: 'a' },
+              { label: '乙', value: 'b' },
+              { label: '禁', value: 'c', disabled: true },
+            ]}
+          />
+          <CompactFilter.input name="note" label="备注" />
+          <CompactFilter.dateRange
+            name="arrFmt"
+            label="数组格式"
+            fieldProps={{ format: ['YYYY/MM/DD', 'YYYY-MM-DD'] }}
+          />
+          <CompactFilter.dateRange
+            name="objFmt"
+            label="对象格式"
+            fieldProps={{ format: { format: 'YYYY.MM.DD' } as never }}
+          />
+          <CompactFilter.weekRange name="enWeek" label="英文周" />
+        </CompactFilter>
+      </ConfigProvider>,
+    );
+
+    // 1. 数组格式与对象格式标签渲染
+    expect(
+      screen.getByTestId('compact-filter-tag-arrFmt').textContent,
+    ).toContain('2026/03/01 - 2026/03/05');
+    expect(
+      screen.getByTestId('compact-filter-tag-objFmt').textContent,
+    ).toContain('2026.06.01 - 2026.06.08');
+
+    // 2. en_US 非 ISO 周字符串解析打开编辑面板
+    fireEvent.click(screen.getByTestId('compact-filter-tag-enWeek'));
+    const weekFields = await screen.findByTestId('compact-filter-range-fields');
+    const weekInputs = Array.from(
+      weekFields.querySelectorAll<HTMLInputElement>('input'),
+    );
+    expect(weekInputs[0].value).toContain('2026');
+    expect(weekInputs[1].value).toContain('2026');
+    fireEvent.click(screen.getByTestId('compact-filter-cancel'));
+    await expectPanelClosed('compact-filter-panel');
+
+    // 3. 多选全选 -> 取消单选 -> 取消全选
+    const tailInput = container.querySelector<HTMLInputElement>(
+      '.ant-pro-form-compact-filter-search input',
+    )!;
+    fireEvent.click(tailInput);
+    fireEvent.click(await screen.findByTestId('compact-filter-add-tags'));
+    const selectAll = await screen.findByTestId('compact-filter-select-all');
+    fireEvent.click(selectAll);
+    const optA = screen.getByTestId('compact-filter-option-tags-a');
+    fireEvent.click(optA);
+    fireEvent.click(selectAll);
+    fireEvent.click(selectAll);
+    fireEvent.click(screen.getByTestId('compact-filter-confirm'));
+    await expectPanelClosed('compact-filter-panel');
+    expect(screen.queryByTestId('compact-filter-tag-tags')).toBeNull();
+
+    // 4. 尾部前缀：点组件外部收起空前缀；全局 Esc 取消前缀草稿；空前缀点搜索退出并触发查询
+    fireEvent.click(tailInput);
+    fireEvent.click(await screen.findByTestId('compact-filter-add-note'));
+    expect(screen.getByTestId('compact-filter-pending-note')).toBeTruthy();
+    fireEvent.mouseDown(document.body);
+    await waitFor(() => {
+      expect(screen.queryByTestId('compact-filter-pending-note')).toBeNull();
+    });
+
+    fireEvent.click(tailInput);
+    fireEvent.click(await screen.findByTestId('compact-filter-add-note'));
+    fireEvent.change(tailInput, { target: { value: 'esc-draft' } });
+    fireEvent.keyDown(document.body, { key: 'Escape' });
+    await waitFor(() => {
+      expect(screen.queryByTestId('compact-filter-pending-note')).toBeNull();
+      expect(tailInput.value).toBe('');
+    });
+
+    fireEvent.click(tailInput);
+    fireEvent.click(await screen.findByTestId('compact-filter-add-note'));
+    const searchBtn = container.querySelector<HTMLButtonElement>(
+      '.ant-input-search-btn',
+    )!;
+    fireEvent.click(searchBtn);
+    await waitFor(() => {
+      expect(onFinish).toHaveBeenCalledTimes(1);
+    });
+    expect(screen.queryByTestId('compact-filter-pending-note')).toBeNull();
   });
 });

@@ -29,6 +29,8 @@ import {
   isBuiltinRangeType,
   normalizeRangeOnConfirm,
   notifyRangeFieldOnChange,
+  notifyRangeFieldOnOk,
+  resolveRangeControlValue,
   toRangeDraft,
 } from './builtinRange';
 import { compactFilterFieldComponents } from './compactFilterFieldComponents';
@@ -600,7 +602,11 @@ const CompactFilterContainer: React.FC<{
     ) {
       const value = form.getFieldValue(field.namePath);
       updateRangeDraft(
-        toRangeDraft(field, value, antdLocale?.DatePicker?.lang?.locale),
+        toRangeDraft(
+          field,
+          resolveRangeControlValue(field, value),
+          antdLocale?.DatePicker?.lang?.locale,
+        ),
       );
     }
     // 仅在 externalResetSignal 变化时执行，fieldMap/kindMap 取当次渲染值
@@ -928,7 +934,11 @@ const CompactFilterContainer: React.FC<{
     if (kind === 'range' && isBuiltinRangeType(field.valueType)) {
       snapshotRef.current = null;
       updateRangeDraft(
-        toRangeDraft(field, current, antdLocale?.DatePicker?.lang?.locale),
+        toRangeDraft(
+          field,
+          resolveRangeControlValue(field, current),
+          antdLocale?.DatePicker?.lang?.locale,
+        ),
       );
     } else if (kind === 'range' || kind === 'generic') {
       snapshotRef.current = {
@@ -1166,11 +1176,13 @@ const CompactFilterContainer: React.FC<{
       item !== null &&
       typeof item === 'object' &&
       typeof (item as { format?: unknown }).format === 'function';
-    // 日期范围的 fieldProps.onChange 契约始终接收 Dayjs 元组（清空时为 null）；
-    // 若 normalize 把日期转为字符串等存储值，表单与标签使用 nextValue，回调仍传 Dayjs 元组。
+    // 日期范围的 fieldProps.onChange / onOk 契约始终接收 Dayjs 元组；
+    // 若 normalize 把范围转为自定义存储对象或字符串，表单使用 nextValue，回调仍传控件值。
     const rangeOnChangeValue =
       field.valueType === 'digitRange'
-        ? nextValue
+        ? isEmptyValue(nextValue) || Array.isArray(nextValue)
+          ? nextValue
+          : rawNextPair
         : isEmptyValue(nextValue)
           ? undefined
           : Array.isArray(nextValue) &&
@@ -1193,17 +1205,20 @@ const CompactFilterContainer: React.FC<{
           onFieldChange(field, nextValue, true);
         }
         notifyRangeFieldOnChange(field, rangeOnChangeValue);
+        notifyRangeFieldOnOk(field, rangeOnChangeValue);
         updatePanel(null);
         pendingNewKeyRef.current = null;
         return;
       }
       writeValue(field, nextValue);
       notifyRangeFieldOnChange(field, rangeOnChangeValue);
+      notifyRangeFieldOnOk(field, rangeOnChangeValue);
       closePanel('confirm');
       return;
     }
     writeValue(field, nextValue);
     notifyRangeFieldOnChange(field, rangeOnChangeValue);
+    notifyRangeFieldOnOk(field, rangeOnChangeValue);
     closePanel('confirm');
   };
 
@@ -1240,9 +1255,12 @@ const CompactFilterContainer: React.FC<{
       snapshotRef.current?.key === field.key
         ? snapshotRef.current.value
         : getValueByPath(values, field.namePath);
+    const formatInputValue = isBuiltinRangeType(field.valueType)
+      ? resolveRangeControlValue(field, displayValue)
+      : displayValue;
     const valueText = formatValue(
       field.element,
-      displayValue,
+      formatInputValue,
       kind,
       formatTexts,
       field.valueType,
