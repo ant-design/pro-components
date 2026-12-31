@@ -116,6 +116,36 @@ export function resolveFlattenParentKey<RecordType>(
   return walk(records);
 }
 
+/**
+ * 跟踪一行在异步等待前后的 key。
+ *
+ * name 模式下 key 是数组下标，等待 `onSave` / `onDelete` 期间删除其他行会让下标错位，
+ * 直接使用调用时的 key 会改到别的行。返回的函数按业务 rowKey 重新定位该行，
+ * 行已经不存在时返回 undefined。
+ */
+export function trackRowKey<RecordType>(
+  dataSourceRef: React.MutableRefObject<RecordType[]>,
+  getRowKey: GetRowKey<RecordType>,
+  childrenColumnName: string,
+  row: RecordType,
+  recordKey: RecordKey,
+): () => RecordKey | undefined {
+  const rowKey = getRowKey(row, -1);
+  const locate = () =>
+    rowKey == null
+      ? undefined
+      : resolveFlattenParentKey(
+          dataSourceRef.current,
+          getRowKey,
+          childrenColumnName,
+          rowKey,
+        );
+  // 新增行还不在 dataSource 中，没有业务 key 的行也无法重新定位，沿用原来的 key
+  return locate() === String(recordKeyToString(recordKey))
+    ? locate
+    : () => recordKey;
+}
+
 // Newly inserted rows can carry a subtree that was never in the flat map.
 function cleanInsertedRows(rows: object[], childKey: string): object[] {
   return rows.map((row) => {

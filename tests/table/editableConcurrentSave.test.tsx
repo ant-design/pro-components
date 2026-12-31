@@ -1,0 +1,290 @@
+import type { ProColumns, ProFormInstance } from '@ant-design/pro-components';
+import {
+  EditableProTable,
+  ProDescriptions,
+  ProForm,
+} from '@ant-design/pro-components';
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  waitFor,
+} from '@testing-library/react';
+import React, { useState } from 'react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+type RecordKey = React.Key | React.Key[];
+
+type Row = { id: number; title: string };
+
+const columns: ProColumns<Row>[] = [
+  { title: '标题', dataIndex: 'title' },
+  {
+    title: '操作',
+    valueType: 'option',
+    render: () => null,
+  },
+];
+
+/** 由测试决定每一次请求何时返回 */
+function createServer() {
+  const pending = new Map<string, () => void>();
+  return {
+    pending,
+    request: (key: React.Key | React.Key[]) =>
+      new Promise<void>((resolve) => {
+        pending.set(String(key), resolve);
+      }),
+    respond: async (...keys: string[]) => {
+      await act(async () => {
+        keys.forEach((key) => pending.get(key)?.());
+      });
+    },
+  };
+}
+
+afterEach(() => {
+  cleanup();
+});
+
+describe('EditableProTable with overlapping requests', () => {
+  const Editing = (props: {
+    onSave: (key: RecordKey) => Promise<unknown>;
+    onDelete?: (key: RecordKey) => Promise<unknown>;
+    onRows: (rows: readonly Row[]) => void;
+    initialKeys?: React.Key[];
+  }) => {
+    const [value, setValue] = useState<readonly Row[]>([
+      { id: 1, title: 'one' },
+      { id: 2, title: 'two' },
+      { id: 3, title: 'three' },
+    ]);
+    const [keys, setKeys] = useState<React.Key[]>(props.initialKeys ?? [1, 2]);
+    return (
+      <EditableProTable<Row>
+        rowKey="id"
+        columns={columns}
+        value={value}
+        onChange={(rows) => {
+          props.onRows(rows);
+          setValue(rows);
+        }}
+        recordCreatorProps={false}
+        editable={{
+          type: 'multiple',
+          editableKeys: keys,
+          onChange: setKeys,
+          onSave: props.onSave,
+          onDelete: props.onDelete,
+        }}
+      />
+    );
+  };
+  const type = (container: HTMLElement, index: number, value: string) =>
+    fireEvent.change(
+      container.querySelectorAll('.ant-table-tbody input')[index],
+      { target: { value } },
+    );
+
+  it.each([
+    ['one after the other', [['1'], ['2']]],
+    ['in reverse order', [['2'], ['1']]],
+    ['at the same time', [['1', '2']]],
+  ])('keeps both rows when the saves finish %s', async (_, responses) => {
+    const server = createServer();
+    const onRows = vi.fn();
+    const { container, getAllByText } = render(
+      <Editing onSave={server.request} onRows={onRows} />,
+    );
+    type(container, 0, 'ONE');
+    type(container, 1, 'TWO');
+    for (const [index, button] of getAllByText('保存').entries()) {
+      fireEvent.click(button);
+      await waitFor(() => expect(server.pending.size).toBe(index + 1));
+    }
+    for (const keys of responses) await server.respond(...keys);
+
+    expect(onRows.mock.lastCall?.[0]).toMatchObject([
+      { id: 1, title: 'ONE' },
+      { id: 2, title: 'TWO' },
+      { id: 3, title: 'three' },
+    ]);
+    expect(container.querySelectorAll('.ant-table-tbody input')).toHaveLength(
+      0,
+    );
+  });
+
+  it.each([
+    ['save', ['1', 'delete 3']],
+    ['delete', ['delete 3', '1']],
+  ])('keeps both changes when the %s finishes first', async (_, responses) => {
+    const server = createServer();
+    const onRows = vi.fn();
+    const { container, getAllByText, findByText } = render(
+      <Editing
+        initialKeys={[1, 3]}
+        onSave={server.request}
+        onDelete={(key) => server.request(`delete ${key}`)}
+        onRows={onRows}
+      />,
+    );
+    type(container, 0, 'ONE');
+    fireEvent.click(getAllByText('保存')[0]);
+    await waitFor(() => expect(server.pending.size).toBe(1));
+    fireEvent.click(getAllByText('删除')[1]);
+    fireEvent.click(await findByText('确 定'));
+    await waitFor(() => expect(server.pending.size).toBe(2));
+    for (const key of responses) await server.respond(key);
+
+    await waitFor(() => {
+      expect(onRows.mock.lastCall?.[0]).toHaveLength(2);
+      expect(onRows.mock.lastCall?.[0]).toMatchObject([
+        { id: 1, title: 'ONE' },
+        { id: 2, title: 'two' },
+      ]);
+    });
+  });
+
+  const FormTable = ({
+    server,
+    formRef,
+  }: {
+    server: ReturnType<typeof createServer>;
+    formRef: React.MutableRefObject<ProFormInstance | undefined>;
+  }) => {
+    const [keys, setKeys] = useState<React.Key[]>(['a', 'b', 'c']);
+    return (
+      <ProForm
+        formRef={formRef}
+        submitter={false}
+        initialValues={{
+          table: [
+            { id: 'a', title: 'one' },
+            { id: 'b', title: 'two' },
+            { id: 'c', title: 'three' },
+          ],
+        }}
+      >
+        <EditableProTable<Row>
+          rowKey="id"
+          name="table"
+          columns={columns}
+          recordCreatorProps={false}
+          editable={{
+            type: 'multiple',
+            editableKeys: keys,
+            onChange: setKeys,
+            onSave: (_key, row) => server.request(`save ${row.id}`),
+            onDelete: (_key, row) => server.request(`delete ${row.id}`),
+          }}
+        />
+      </ProForm>
+    );
+  };
+
+  it('keeps both rows of a table bound to a form', async () => {
+    const server = createServer();
+    const formRef = { current: undefined as ProFormInstance | undefined };
+    const { container, getAllByText } = render(
+      <FormTable server={server} formRef={formRef} />,
+    );
+    type(container, 0, 'ONE');
+    type(container, 1, 'TWO');
+    const saves = getAllByText('保存');
+    for (const index of [0, 1]) {
+      fireEvent.click(saves[index]);
+      await waitFor(() => expect(server.pending.size).toBe(index + 1));
+    }
+    await server.respond('save a');
+    await server.respond('save b');
+
+    await waitFor(() =>
+      expect(formRef.current?.getFieldValue('table')).toMatchObject([
+        { id: 'a', title: 'ONE' },
+        { id: 'b', title: 'TWO' },
+        { id: 'c', title: 'three' },
+      ]),
+    );
+  });
+
+  it.each([
+    ['save', ['save b', 'delete a']],
+    ['delete', ['delete a', 'save b']],
+  ])(
+    'writes to the right row of a form when the %s finishes first',
+    async (_, responses) => {
+      const server = createServer();
+      const formRef = { current: undefined as ProFormInstance | undefined };
+      const { container, getAllByText, findByText } = render(
+        <FormTable server={server} formRef={formRef} />,
+      );
+      type(container, 1, 'TWO');
+      fireEvent.click(getAllByText('保存')[1]);
+      await waitFor(() => expect(server.pending.size).toBe(1));
+      fireEvent.click(getAllByText('删除')[0]);
+      fireEvent.click(await findByText('确 定'));
+      await waitFor(() => expect(server.pending.size).toBe(2));
+      for (const key of responses) await server.respond(key);
+
+      await waitFor(() => {
+        const rows = formRef.current?.getFieldValue('table');
+        expect(rows).toHaveLength(2);
+        expect(rows).toMatchObject([
+          { id: 'b', title: 'TWO' },
+          { id: 'c', title: 'three' },
+        ]);
+      });
+      // 只剩 c 仍在编辑
+      const inputs = container.querySelectorAll<HTMLInputElement>(
+        '.ant-table-tbody input',
+      );
+      expect(Array.from(inputs, (input) => input.value)).toEqual(['three']);
+    },
+  );
+
+  it('keeps both fields of ProDescriptions', async () => {
+    const server = createServer();
+    const onRows = vi.fn();
+    const Demo = () => {
+      const [value, setValue] = useState<Record<string, string>>({
+        first: 'a',
+        second: 'b',
+      });
+      const [keys, setKeys] = useState<React.Key[]>(['first', 'second']);
+      return (
+        <ProDescriptions
+          dataSource={value}
+          onDataSourceChange={(next) => {
+            onRows(next);
+            setValue(next ?? {});
+          }}
+          columns={[
+            { title: 'first', dataIndex: 'first' },
+            { title: 'second', dataIndex: 'second' },
+          ]}
+          editable={{
+            type: 'multiple',
+            editableKeys: keys,
+            onChange: setKeys,
+            onSave: server.request,
+          }}
+        />
+      );
+    };
+    const { container } = render(<Demo />);
+    const inputs = container.querySelectorAll('input');
+    fireEvent.change(inputs[0], { target: { value: 'A' } });
+    fireEvent.change(inputs[1], { target: { value: 'B' } });
+    const saves = container.querySelectorAll('.anticon-check');
+    expect(saves).toHaveLength(2);
+    for (const [index, button] of Array.from(saves).entries()) {
+      fireEvent.click(button);
+      await waitFor(() => expect(server.pending.size).toBe(index + 1));
+    }
+    await server.respond('first');
+    await server.respond('second');
+
+    expect(onRows).toHaveBeenLastCalledWith({ first: 'A', second: 'B' });
+  });
+});

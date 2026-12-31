@@ -3,7 +3,7 @@ import { useRefFunction } from '../hooks/useRefFunction';
 import { merge } from '../merge';
 import { type SaveEditableActionRef } from './actions';
 import { isSameRecordKey, recordKeyToString } from './keys';
-import { editableRowByKey } from './rows';
+import { editableRowByKey, trackRowKey } from './rows';
 import type {
   EditableArrayProps,
   EditSession,
@@ -14,6 +14,8 @@ import type {
 export function useSaveRecord<RecordType>(
   props: EditableArrayProps<RecordType>,
   {
+    dataSourceRef,
+    setDataSource,
     dataSourceKeyIndexMapRef,
     newLineRecordRef,
     preEditRowRefs,
@@ -88,6 +90,14 @@ export function useSaveRecord<RecordType>(
       },
       newLine?: NewLineConfig<RecordType>,
     ) => {
+      const childrenColumnName = props.childrenColumnName || 'children';
+      const getCurrentKey = trackRowKey(
+        dataSourceRef,
+        props.getRowKey,
+        childrenColumnName,
+        originRow,
+        recordKey,
+      );
       const res = await props?.onSave?.(recordKey, editRow, originRow, newLine);
 
       // 如果 onSave 返回 false，阻止保存：不更新 dataSource，不触发 onChange
@@ -95,6 +105,7 @@ export function useSaveRecord<RecordType>(
         return res;
       }
 
+      const currentKey = getCurrentKey();
       const newLineOptions = (newLine || newLineRecordRef.current)?.options;
       // 正在新增一行时也可以保存其他行，只有保存的就是新增行时才能使用它的 options，
       // 否则被保存的行会挂到不存在的父节点下，从 dataSource 中丢失。
@@ -116,13 +127,13 @@ export function useSaveRecord<RecordType>(
           merge<RecordType & { index?: number }>({}, originRow, editRow),
         );
         if (options?.position === 'top') {
-          props.setDataSource([mergedRow, ...props.dataSource]);
+          setDataSource([mergedRow, ...dataSourceRef.current]);
         } else {
-          props.setDataSource([...props.dataSource, mergedRow]);
+          setDataSource([...dataSourceRef.current, mergedRow]);
         }
-      } else {
+      } else if (currentKey !== undefined) {
         const actionProps = {
-          data: props.dataSource,
+          data: dataSourceRef.current,
           getRowKey: props.getRowKey,
           row: normalizeRowDateValues(
             options
@@ -134,10 +145,10 @@ export function useSaveRecord<RecordType>(
                 }
               : editRow,
           ),
-          key: recordKey,
-          childrenColumnName: props.childrenColumnName || 'children',
+          key: currentKey,
+          childrenColumnName,
         };
-        props.setDataSource(
+        setDataSource(
           editableRowByKey(
             actionProps,
             options?.position === 'top' ? 'top' : 'update',
@@ -147,7 +158,7 @@ export function useSaveRecord<RecordType>(
 
       // 保存时解除编辑模式，统一在这里调用一次
       // 新增行的缓存和快照都以业务 key 存储，不能用 name 模式的数组下标清理
-      const editingKey = options?.recordKey ?? recordKey;
+      const editingKey = options?.recordKey ?? currentKey ?? recordKey;
       await finishSave(editingKey);
       const recordKeyStr = recordKeyToString(editingKey)?.toString();
       if (recordKeyStr != null) {

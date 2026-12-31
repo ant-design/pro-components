@@ -153,6 +153,12 @@ export type EditableArrayProps<T> = RowEditableConfig<T> & {
 };
 
 export type EditSession<T> = {
+  /**
+   * 最新的 dataSource。`onSave` / `onDelete` 是异步的，等待期间其他行可能已经保存或删除，
+   * 所以 await 之后必须读这里，不能读调用时闭包里的 `props.dataSource`。
+   */
+  dataSourceRef: React.MutableRefObject<T[]>;
+  setDataSource: (dataSource: T[]) => void;
   editableKeys?: React.Key[];
   preEditRowRefs: React.MutableRefObject<Map<string, T | null>>;
   newLineRecordRef: React.MutableRefObject<NewLineConfig<T> | undefined>;

@@ -91,6 +91,15 @@ export function useEditableArray<RecordType extends AnyObject>(
   const { aliases, dataSourceKeyIndexMapRef, defaultGetRealIndex } =
     useRowIndex(props, preEditRowRefs);
   const editableType = props.type || 'single';
+
+  const dataSourceRef = useRef(props.dataSource);
+  dataSourceRef.current = props.dataSource;
+  const setDataSource = useRefFunction((dataSource: RecordType[]) => {
+    // 同一个 tick 内可能连续写入多行，不能等到下一次渲染才更新
+    dataSourceRef.current = dataSource;
+    props.setDataSource(dataSource);
+  });
+
   const [getRecordByKey] = useLazyKVMap(
     props.dataSource,
     props.childrenColumnName || 'children',
@@ -100,6 +109,9 @@ export function useEditableArray<RecordType extends AnyObject>(
   const [editableKeys, setEditableRowKeysInner] = useControlledState<
     React.Key[] | undefined
   >([], useDeepCompareMemoize(props.editableKeys));
+  // 与 dataSourceRef 同理：同一个 tick 内可能连续退出多行的编辑状态
+  const latestEditableKeysRef = useRef(editableKeys);
+  latestEditableKeysRef.current = editableKeys;
   const setEditableRowKeys = useCallback(
     (
       updater:
@@ -107,6 +119,8 @@ export function useEditableArray<RecordType extends AnyObject>(
         | undefined
         | ((prev: React.Key[] | undefined) => React.Key[] | undefined),
     ) => {
+      if (typeof updater !== 'function')
+        latestEditableKeysRef.current = updater;
       setEditableRowKeysInner((prev) => {
         const next =
           typeof updater === 'function'
@@ -255,6 +269,8 @@ export function useEditableArray<RecordType extends AnyObject>(
   );
 
   const session = {
+    dataSourceRef,
+    setDataSource,
     dataSourceKeyIndexMapRef,
     newLineRecordRef,
     preEditRowRefs,
@@ -265,6 +281,7 @@ export function useEditableArray<RecordType extends AnyObject>(
     props,
     {
       ...session,
+      latestEditableKeysRef,
       setEditableRowKeys,
       newLineRecordCache,
       setNewLineRecordCache,
@@ -294,7 +311,7 @@ export function useEditableArray<RecordType extends AnyObject>(
     props,
     cancelEditable,
     resolveFormInstance,
-    preEditRowRefs,
+    session,
   );
   const saveText =
     props?.saveText || intl.getMessage('editableTable.action.save', '保存');

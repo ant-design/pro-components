@@ -15,6 +15,7 @@ export function useCancelEdit<RecordType extends AnyObject>(
   {
     dataSourceKeyIndexMapRef,
     editableKeys,
+    latestEditableKeysRef,
     setEditableRowKeys,
     newLineRecordCache,
     setNewLineRecordCache,
@@ -26,6 +27,7 @@ export function useCancelEdit<RecordType extends AnyObject>(
     EditSession<RecordType>,
     'dataSourceKeyIndexMapRef' | 'editableKeys' | 'preEditRowRefs'
   > & {
+    latestEditableKeysRef: React.MutableRefObject<React.Key[] | undefined>;
     setEditableRowKeys: (keys: React.Key[]) => void;
     newLineRecordCache?: NewLineConfig<RecordType>;
     setNewLineRecordCache: (
@@ -48,7 +50,7 @@ export function useCancelEdit<RecordType extends AnyObject>(
       return;
     }
     const newKeys =
-      editableKeys?.filter(
+      latestEditableKeysRef.current?.filter(
         (key) => key?.toString() !== relayKeyStr && key !== relayKey,
       ) ?? [];
     preEditRowRefs.current.delete(relayKeyStr);

@@ -101,6 +101,9 @@ export function useEditableMap<
    */
   const preEditRowRefs = useRef<Map<string, RecordType | null>>(new Map());
 
+  const dataSourceRef = useRef(props.dataSource);
+  dataSourceRef.current = props.dataSource;
+
   // 用 ?? 而非 ||，更准确表达"undefined 时取默认"的语义（type 不会传 falsy 但合法的值）
   const editableType = props.type ?? 'single';
 
@@ -281,13 +284,13 @@ export function useEditableMap<
       preEditRowRefs.current.delete(normalizeKeyToString(recordKey));
 
       // 按 key 路径深度合并到 dataSource，避免顶层合并把兄弟字段冲掉
-      props.setDataSource(
-        editableRowByKey({
-          data: props.dataSource,
-          row: editRow,
-          key: recordKey,
-        }),
-      );
+      // onSave 等待期间其他字段可能已经保存，必须基于最新的 dataSource 合并
+      dataSourceRef.current = editableRowByKey({
+        data: dataSourceRef.current,
+        row: editRow,
+        key: recordKey,
+      });
+      props.setDataSource(dataSourceRef.current);
       return true;
     },
   );
