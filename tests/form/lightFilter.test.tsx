@@ -5,7 +5,7 @@ import {
   ProFormText,
 } from '@ant-design/pro-components';
 import { act, fireEvent, render, waitFor } from '@testing-library/react';
-import { ConfigProvider } from 'antd';
+import { ConfigProvider, Form } from 'antd';
 import zhCN from 'antd/locale/zh_CN';
 import dayjs from 'dayjs';
 import zhCn from 'dayjs/locale/zh-cn';
@@ -2314,6 +2314,101 @@ describe('LightFilter', () => {
       unknown
     >;
     expect(lastChanged).toEqual({ note: 'updatedNote', end: '25' });
+    expect(Object.prototype.hasOwnProperty.call(lastChanged, 'start')).toBe(
+      false,
+    );
+  });
+
+  it(' 🪕 Form.useWatch inside collapsed popover preserves outer fields across draft edits and outer updates', async () => {
+    const onFinish = vi.fn();
+    const onValuesChange = vi.fn();
+    const formRef = React.createRef<ProFormInstance>();
+
+    const WatchBridgeProbe: React.FC<{ secondary?: boolean }> = () => {
+      const form = Form.useFormInstance();
+      const watchedStart = Form.useWatch('start', form);
+      const watchedNote = Form.useWatch('note', form);
+      return (
+        <div data-testid="watch-probe">
+          {`${String(watchedStart ?? '')}|${String(watchedNote ?? '')}`}
+        </div>
+      );
+    };
+
+    const { container, baseElement } = render(
+      <LightFilter
+        formRef={formRef}
+        initialValues={{ start: '10', note: '' }}
+        onFinish={onFinish}
+        onValuesChange={onValuesChange}
+      >
+        <LightFilter.input name="start" label="开始值" />
+        <LightFilter.input name="note" label="备注" secondary />
+        <WatchBridgeProbe secondary />
+      </LightFilter>,
+    );
+
+    const moreTrigger = await waitFor(() => {
+      const triggers = container.querySelectorAll(
+        '.ant-pro-core-field-dropdown-label',
+      );
+      const el = triggers[triggers.length - 1];
+      expect(el).toBeTruthy();
+      return el as HTMLElement;
+    });
+    fireEvent.click(moreTrigger);
+
+    const overlay = await waitFor(() => {
+      const el = baseElement.querySelector(
+        '.ant-pro-core-field-dropdown-content',
+      );
+      expect(el).toBeTruthy();
+      return el as HTMLElement;
+    });
+
+    await waitFor(() => {
+      expect(
+        overlay.querySelector('[data-testid="watch-probe"]')?.textContent,
+      ).toBe('10|');
+    });
+
+    // 编辑折叠字段 note：useWatch('start', form) 仍须保持 '10'（不能跌回 undefined），且不触发主表单提交
+    const noteInput = overlay.querySelector<HTMLInputElement>('input')!;
+    fireEvent.change(noteInput, { target: { value: 'draftNote' } });
+    await waitFor(() => {
+      expect(
+        overlay.querySelector('[data-testid="watch-probe"]')?.textContent,
+      ).toBe('10|draftNote');
+    });
+    expect(onFinish).not.toHaveBeenCalled();
+
+    // 外层 start 更新为 '20'：useWatch('start', form) 应立即刷新为 '20'，且保留未确认草稿 draftNote
+    act(() => {
+      formRef.current?.setFieldValue('start', '20');
+    });
+    await waitFor(() => {
+      expect(
+        overlay.querySelector('[data-testid="watch-probe"]')?.textContent,
+      ).toBe('20|draftNote');
+    });
+    expect(onFinish).not.toHaveBeenCalled();
+
+    // 确认提交后仅写回折叠字段 note，不把外显 start 纳入 changedValues
+    fireEvent.click(
+      baseElement.querySelector('[data-type="confirm"]') as HTMLElement,
+    );
+    await waitFor(() => {
+      expect(onFinish).toHaveBeenCalledTimes(1);
+      expect(onFinish).toHaveBeenLastCalledWith({
+        start: '20',
+        note: 'draftNote',
+      });
+    });
+    const lastChanged = onValuesChange.mock.calls.at(-1)?.[0] as Record<
+      string,
+      unknown
+    >;
+    expect(lastChanged).toEqual({ note: 'draftNote' });
     expect(Object.prototype.hasOwnProperty.call(lastChanged, 'start')).toBe(
       false,
     );

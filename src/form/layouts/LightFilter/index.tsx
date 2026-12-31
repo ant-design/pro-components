@@ -400,6 +400,8 @@ const CollapseFilterForm = React.forwardRef<
     // 通过拦截 FieldContext 与 ProFormContext，保留 valueType/transform/ProFormList/ProFormDependency 语义。
     const [collapseForm] = Form.useForm<Record<string, unknown>>();
     const parentProFormContext = useContext(ProFormContext);
+    const parentProFormContextRef = useRef(parentProFormContext);
+    parentProFormContextRef.current = parentProFormContext;
     const parentFieldContext = useContext(FieldContext);
     const outerFormRef = useRef(outerForm);
     outerFormRef.current = outerForm;
@@ -531,6 +533,63 @@ const CollapseFilterForm = React.forwardRef<
         parentProFormContext,
       ],
     );
+    const buildMergedStoreRef = useRef(buildMergedStore);
+    buildMergedStoreRef.current = buildMergedStore;
+
+    // 桥接草稿与外层表单的 registerWatch 订阅通知，使 Form.useWatch 在草稿或外层
+    // 任一方更新时均收到合并后的最新值，同时保留原始草稿写入与校验隔离。
+    const getMergedInternalHooks = useCallback(
+      (key: string) => {
+        type WatchCallback = (
+          values: Record<string, unknown>,
+          allValues: Record<string, unknown>,
+          namePathList?: InternalNamePath[],
+        ) => void;
+        type InternalHooks = {
+          registerWatch?: (callback: WatchCallback) => () => void;
+        };
+        type FormWithInternalHooks = {
+          getInternalHooks?: (mark: string) => InternalHooks | null;
+        };
+        const rawHooks = (
+          collapseForm as unknown as FormWithInternalHooks
+        ).getInternalHooks?.(key);
+        if (!rawHooks || typeof rawHooks.registerWatch !== 'function') {
+          return rawHooks;
+        }
+        return {
+          ...rawHooks,
+          registerWatch: (callback: WatchCallback) => {
+            const notifyMerged: WatchCallback = (
+              _values,
+              _allValues,
+              namePathList,
+            ) => {
+              callback(
+                buildMergedStoreRef.current(undefined),
+                buildMergedStoreRef.current(true),
+                namePathList,
+              );
+            };
+            const cancelDraft = rawHooks.registerWatch!(notifyMerged);
+            const outerHooks = (
+              (outerFormRef.current ??
+                parentProFormContextRef.current?.formRef
+                  ?.current) as unknown as FormWithInternalHooks | undefined
+            )?.getInternalHooks?.(key);
+            const cancelOuter =
+              typeof outerHooks?.registerWatch === 'function'
+                ? outerHooks.registerWatch(notifyMerged)
+                : undefined;
+            return () => {
+              cancelDraft?.();
+              cancelOuter?.();
+            };
+          },
+        };
+      },
+      [collapseForm],
+    );
 
     const getCollapseFieldsFormatValue = useCallback(
       (
@@ -637,92 +696,97 @@ const CollapseFilterForm = React.forwardRef<
     // 折叠区里的 ProFormList 行操作（如复制）读取 formRef.current.getFieldValue 时，
     // 优先命中草稿表单实时值，非折叠路径继续回退到外层表单实例。
     const collapseFormProxy = useMemo<ProFormRef<Record<string, unknown>>>(
-      () => ({
-        ...collapseForm,
-        getFieldValue: (name: FilterNamePath) => {
-          const namePath = toNamePath(name);
-          if (isCollapsePath(namePath)) {
-            return collapseForm.getFieldValue(namePath);
-          }
-          if (hasCollapseDescendant(namePath)) {
-            return get(buildMergedStore(true), namePath);
-          }
-          const outerStore =
-            parentProFormContext?.formRef?.current?.getFieldsValue?.(true);
-          if (hasOwnPath(outerStore, namePath)) {
-            return get(outerStore, namePath);
-          }
-          if (
-            namePath.length &&
-            !getEffectiveOutsidePaths().some((outside) =>
-              isSameOrDescendantPath(namePath, outside),
-            )
-          ) {
-            return collapseForm.getFieldValue(namePath);
-          }
-          return parentProFormContext?.formRef?.current?.getFieldValue?.(name);
-        },
-        getFieldsValue: ((nameList?: unknown, filterFunc?: unknown) => {
-          const hasFilter =
-            typeof filterFunc === 'function' ||
-            (nameList !== null &&
-              typeof nameList === 'object' &&
-              !Array.isArray(nameList));
-          if (!hasFilter) {
-            if (nameList === true || nameList === undefined) {
-              return buildMergedStore(nameList as true | undefined);
+      () =>
+        ({
+          ...collapseForm,
+          getInternalHooks: getMergedInternalHooks,
+          getFieldValue: (name: FilterNamePath) => {
+            const namePath = toNamePath(name);
+            if (isCollapsePath(namePath)) {
+              return collapseForm.getFieldValue(namePath);
             }
-            if (Array.isArray(nameList)) {
-              const merged = buildMergedStore(true);
-              let picked: Record<string, unknown> = {};
-              nameList.forEach((item) => {
-                const path = toNamePath(item as FilterNamePath);
-                if (path.length) {
-                  picked = set(picked, path, get(merged, path));
-                }
-              });
-              return picked;
+            if (hasCollapseDescendant(namePath)) {
+              return get(buildMergedStore(true), namePath);
             }
-          }
-          const outerFiltered = (
-            parentProFormContext?.formRef?.current?.getFieldsValue as
-              ((...restArgs: unknown[]) => Record<string, unknown>) | undefined
-          )?.(nameList, filterFunc);
-          const collapseFiltered = (
-            collapseForm.getFieldsValue as (
-              ...restArgs: unknown[]
-            ) => Record<string, unknown>
-          )(nameList, filterFunc);
-          let merged = isPlainStoreObject(outerFiltered)
-            ? (cloneStoreValue(outerFiltered) as Record<string, unknown>)
-            : {};
-          const prunedCollapsePaths = getPrunedCollapsePaths();
-          mergeUniquePaths(
-            prunedCollapsePaths,
-            directFieldsRef.current.map((field) => field.namePath),
-            dynamicNamesRef.current,
-          ).forEach((path) => {
-            deletePathInClone(merged, path);
-          });
-          prunedCollapsePaths.forEach((path) => {
-            if (hasOwnPath(collapseFiltered, path)) {
-              merged = set(merged, path, get(collapseFiltered, path));
+            const outerStore =
+              parentProFormContext?.formRef?.current?.getFieldsValue?.(true);
+            if (hasOwnPath(outerStore, namePath)) {
+              return get(outerStore, namePath);
             }
-          });
-          return merged;
-        }) as FormInstance<Record<string, unknown>>['getFieldsValue'],
-        getFieldFormatValueObject: getCollapseFieldFormatValueObject,
-        getFieldsFormatValue: getCollapseFieldsFormatValue,
-        getFieldFormatValue: getCollapseFieldFormatValue as ProFormRef<
-          Record<string, unknown>
-        >['getFieldFormatValue'],
-        validateFieldsReturnFormatValue:
-          parentProFormContext?.validateFieldsReturnFormatValue as
-            | ProFormRef<
-                Record<string, unknown>
-              >['validateFieldsReturnFormatValue']
-            | undefined,
-      }),
+            if (
+              namePath.length &&
+              !getEffectiveOutsidePaths().some((outside) =>
+                isSameOrDescendantPath(namePath, outside),
+              )
+            ) {
+              return collapseForm.getFieldValue(namePath);
+            }
+            return parentProFormContext?.formRef?.current?.getFieldValue?.(
+              name,
+            );
+          },
+          getFieldsValue: ((nameList?: unknown, filterFunc?: unknown) => {
+            const hasFilter =
+              typeof filterFunc === 'function' ||
+              (nameList !== null &&
+                typeof nameList === 'object' &&
+                !Array.isArray(nameList));
+            if (!hasFilter) {
+              if (nameList === true || nameList === undefined) {
+                return buildMergedStore(nameList as true | undefined);
+              }
+              if (Array.isArray(nameList)) {
+                const merged = buildMergedStore(true);
+                let picked: Record<string, unknown> = {};
+                nameList.forEach((item) => {
+                  const path = toNamePath(item as FilterNamePath);
+                  if (path.length) {
+                    picked = set(picked, path, get(merged, path));
+                  }
+                });
+                return picked;
+              }
+            }
+            const outerFiltered = (
+              parentProFormContext?.formRef?.current?.getFieldsValue as
+                | ((...restArgs: unknown[]) => Record<string, unknown>)
+                | undefined
+            )?.(nameList, filterFunc);
+            const collapseFiltered = (
+              collapseForm.getFieldsValue as (
+                ...restArgs: unknown[]
+              ) => Record<string, unknown>
+            )(nameList, filterFunc);
+            let merged = isPlainStoreObject(outerFiltered)
+              ? (cloneStoreValue(outerFiltered) as Record<string, unknown>)
+              : {};
+            const prunedCollapsePaths = getPrunedCollapsePaths();
+            mergeUniquePaths(
+              prunedCollapsePaths,
+              directFieldsRef.current.map((field) => field.namePath),
+              dynamicNamesRef.current,
+            ).forEach((path) => {
+              deletePathInClone(merged, path);
+            });
+            prunedCollapsePaths.forEach((path) => {
+              if (hasOwnPath(collapseFiltered, path)) {
+                merged = set(merged, path, get(collapseFiltered, path));
+              }
+            });
+            return merged;
+          }) as FormInstance<Record<string, unknown>>['getFieldsValue'],
+          getFieldFormatValueObject: getCollapseFieldFormatValueObject,
+          getFieldsFormatValue: getCollapseFieldsFormatValue,
+          getFieldFormatValue: getCollapseFieldFormatValue as ProFormRef<
+            Record<string, unknown>
+          >['getFieldFormatValue'],
+          validateFieldsReturnFormatValue:
+            parentProFormContext?.validateFieldsReturnFormatValue as
+              | ProFormRef<
+                  Record<string, unknown>
+                >['validateFieldsReturnFormatValue']
+              | undefined,
+        }) as ProFormRef<Record<string, unknown>>,
       [
         buildMergedStore,
         collapseForm,
@@ -730,6 +794,7 @@ const CollapseFilterForm = React.forwardRef<
         getCollapseFieldFormatValueObject,
         getCollapseFieldsFormatValue,
         getEffectiveOutsidePaths,
+        getMergedInternalHooks,
         getPrunedCollapsePaths,
         hasCollapseDescendant,
         isCollapsePath,
@@ -743,23 +808,25 @@ const CollapseFilterForm = React.forwardRef<
       collapseFormInstanceRef.current?.getFieldsValue?.(true);
 
     // 传入 <Form form={draftFormInstance}> 的稳定实例：保留原始 collapseForm 的内部 store
-    // 与写隔离，同时把 getFieldValue/getFieldsValue 路由到合并代理，使函数式 rules、
-    // Form.useFormInstance 与 Field 渲染回调都能读到外显字段的已提交值与折叠草稿。
+    // 与写隔离，同时把 getFieldValue/getFieldsValue 与 registerWatch 路由到合并代理，使
+    // 函数式 rules、Form.useWatch、Form.useFormInstance 与 Field 回调都能读到外显与草稿合并值。
     const draftFormInstance = useMemo<FormInstance<Record<string, unknown>>>(
-      () => ({
-        ...collapseForm,
-        getFieldValue: (name: FilterNamePath) =>
-          collapseFormInstanceRef.current.getFieldValue(name),
-        getFieldsValue: ((...args: unknown[]) =>
-          (
-            collapseFormInstanceRef.current.getFieldsValue as (
-              ...restArgs: unknown[]
-            ) => Record<string, unknown>
-          )(...args)) as FormInstance<
-          Record<string, unknown>
-        >['getFieldsValue'],
-      }),
-      [collapseForm],
+      () =>
+        ({
+          ...collapseForm,
+          getInternalHooks: getMergedInternalHooks,
+          getFieldValue: (name: FilterNamePath) =>
+            collapseFormInstanceRef.current.getFieldValue(name),
+          getFieldsValue: ((...args: unknown[]) =>
+            (
+              collapseFormInstanceRef.current.getFieldsValue as (
+                ...restArgs: unknown[]
+              ) => Record<string, unknown>
+            )(...args)) as FormInstance<
+            Record<string, unknown>
+          >['getFieldsValue'],
+        }) as FormInstance<Record<string, unknown>>,
+      [collapseForm, getMergedInternalHooks],
     );
 
     useEffect(() => {
