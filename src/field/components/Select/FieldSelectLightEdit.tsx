@@ -3,8 +3,8 @@ import { Select } from 'antd';
 import React from 'react';
 import type { IntlType } from '../../../provider';
 import type { RequestOptionsType } from '../../../utils';
-import type { SelectFieldProps } from './types';
 import LightSelect from './LightSelect';
+import type { SelectFieldProps } from './types';
 
 export type FieldSelectLightEditProps = SelectFieldProps & {
   intl: IntlType;
@@ -44,7 +44,7 @@ export function FieldSelectLightEdit(props: FieldSelectLightEditProps) {
       size={componentSize}
       options={options as import('antd').SelectProps['options']}
       label={label}
-      labelVariant={variant}
+      labelVariant={variant ?? fieldProps?.variant}
       placeholder={intl.getMessage('tableForm.selectPlaceholder', '请选择')}
       lightLabel={lightLabel}
       labelTrigger={labelTrigger}

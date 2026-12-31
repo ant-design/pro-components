@@ -1,5 +1,6 @@
 import {
   LightFilter,
+  ProField,
   ProFormDependency,
   ProFormList,
   ProFormText,
@@ -2412,5 +2413,465 @@ describe('LightFilter', () => {
     expect(Object.prototype.hasOwnProperty.call(lastChanged, 'start')).toBe(
       false,
     );
+  });
+
+  it(' 🪕 keeps embedded Cascader/TreeSelect borderless, forwards variant, and preserves RangePicker active-bar', async () => {
+    const { container } = render(
+      <>
+        <LightFilter
+          variant="outlined"
+          initialValues={{
+            cascader: ['zhejiang', 'hangzhou'],
+            tree: 'leaf1',
+            status: 'open',
+            enabled: true,
+          }}
+        >
+          <LightFilter.cascader
+            name="cascader"
+            label="地区"
+            fieldProps={{
+              options: [
+                {
+                  value: 'zhejiang',
+                  label: '浙江',
+                  children: [{ value: 'hangzhou', label: '杭州' }],
+                },
+              ],
+            }}
+          />
+          <LightFilter.treeSelect
+            name="tree"
+            label="部门"
+            fieldProps={{
+              treeData: [{ title: '研发一组', value: 'leaf1' }],
+            }}
+          />
+          <LightFilter.cascader
+            name="emptyCascader"
+            label="空级联"
+            fieldProps={{
+              options: [{ value: 'bj', label: '北京' }],
+            }}
+          />
+          <LightFilter.select
+            name="status"
+            label="状态"
+            valueEnum={{ open: '待处理', closed: '已完成' }}
+          />
+          <LightFilter.switch name="enabled" label="启用" />
+        </LightFilter>
+        <ProField
+          mode="edit"
+          light
+          valueType="switch"
+          label="独立开关"
+          text={true}
+          fieldProps={{ variant: 'outlined' }}
+        />
+      </>,
+    );
+
+    await waitFor(() => {
+      expect(
+        container.querySelectorAll('.ant-pro-core-field-label-outlined'),
+      ).toHaveLength(6);
+    });
+
+    // 有值的 Cascader / TreeSelect 内嵌控件均强制 borderless，避免嵌套双边框
+    const embeddedSelects = Array.from(
+      container.querySelectorAll('.ant-pro-core-field-label .ant-select'),
+    );
+    expect(embeddedSelects.length).toBeGreaterThanOrEqual(2);
+    embeddedSelects.forEach((selectEl) => {
+      expect(selectEl.className).toContain('ant-select-borderless');
+      expect(selectEl.className).not.toContain('ant-select-outlined');
+    });
+
+    // 空 Cascader 点击展开时也应用 paddingInlineEnd: 0 并渲染 borderless 控件
+    const emptyCascaderLabel = Array.from(
+      container.querySelectorAll<HTMLElement>('.ant-pro-core-field-label'),
+    ).find((el) => el.textContent?.includes('空级联'))!;
+    fireEvent.click(emptyCascaderLabel);
+    await waitFor(() => {
+      expect(emptyCascaderLabel.style.paddingInlineEnd).toMatch(/^0(px)?$/);
+      const innerSelect = emptyCascaderLabel.querySelector('.ant-select');
+      expect(innerSelect?.className).toContain('ant-select-borderless');
+    });
+
+    // 保留 RangePicker 底部激活条以区分起止焦点，抑制内嵌 select/picker 焦点环，同时外层 FieldLabel 维持键盘聚焦环
+    const injectedCss = Array.from(document.head.querySelectorAll('style'))
+      .map((node) => node.textContent || '')
+      .join('\n');
+    expect(injectedCss).toMatch(
+      /\.ant-pro-core-field-label\s+\.ant-select\.ant-select:not\(\.ant-select-disabled\):has\(input:focus-visible\)/,
+    );
+    expect(injectedCss).toMatch(
+      /\.ant-pro-core-field-label\s+\.ant-picker\.ant-picker:not\(\.ant-picker-disabled\):has\(input:focus-visible\)/,
+    );
+    expect(injectedCss).not.toMatch(
+      /\.ant-picker-active-bar\{[^}]*display:\s*none/,
+    );
+    expect(injectedCss).toMatch(
+      /\.ant-pro-core-field-label:not\(\.ant-pro-core-field-label-disabled\):has\(:focus-visible\)\{[^}]*outline:[^;]*solid/,
+    );
+  });
+
+  it(' 🪕 LightFilter embedded dateTime/time pickers close cleanly on OK (including custom getPopupContainer)', async () => {
+    const dateTimeOpenChange = vi.fn();
+    const timeOpenChange = vi.fn();
+    const inContainerOpenChange = vi.fn();
+
+    const { container, baseElement } = render(
+      <LightFilter
+        initialValues={{
+          datetime: '2024-01-15 14:30:00',
+          time: '14:30:00',
+          inContainer: '2024-01-15 14:30:00',
+        }}
+      >
+        <LightFilter.dateTime
+          name="datetime"
+          label="日期时间"
+          fieldProps={{
+            onOpenChange: dateTimeOpenChange,
+            classNames: { popup: { root: 'lf-datetime-popup' } },
+          }}
+        />
+        <LightFilter.time
+          name="time"
+          label="时间"
+          fieldProps={{
+            onOpenChange: timeOpenChange,
+            classNames: { popup: { root: 'lf-time-popup' } },
+          }}
+        />
+        <LightFilter.dateTime
+          name="inContainer"
+          label="容器内弹层"
+          fieldProps={{
+            onOpenChange: inContainerOpenChange,
+            getPopupContainer: (trigger: HTMLElement) =>
+              trigger.parentElement || trigger,
+            classNames: { popup: { root: 'lf-in-container-popup' } },
+          }}
+        />
+      </LightFilter>,
+    );
+
+    const labels = await waitFor(() => {
+      const els = container.querySelectorAll<HTMLElement>(
+        '.ant-pro-core-field-label',
+      );
+      expect(els).toHaveLength(3);
+      return els;
+    });
+
+    // 1. LightFilter.dateTime：打开后点击「确定」，弹层应关闭且不被 FieldLabel onClick 重新打开
+    fireEvent.click(labels[0].querySelector('.ant-pro-core-field-label-text')!);
+    const dateTimeOk = await waitFor(() => {
+      const btn = baseElement.querySelector<HTMLButtonElement>(
+        '.lf-datetime-popup:not(.ant-picker-dropdown-hidden) .ant-picker-ok button',
+      );
+      expect(btn).toBeTruthy();
+      return btn!;
+    });
+    dateTimeOpenChange.mockClear();
+    fireEvent.click(dateTimeOk);
+    await waitFor(() => {
+      expect(dateTimeOpenChange).toHaveBeenLastCalledWith(false);
+      const popup = baseElement.querySelector('.lf-datetime-popup');
+      expect(
+        !popup ||
+          popup.classList.contains('ant-picker-dropdown-hidden') ||
+          popup.classList.contains('ant-slide-up-leave'),
+      ).toBe(true);
+    });
+    expect(dateTimeOpenChange).toHaveBeenCalledTimes(1);
+
+    // 2. LightFilter.time：打开后点击「确定」，弹层应关闭
+    fireEvent.click(labels[1].querySelector('.ant-pro-core-field-label-text')!);
+    const timeOk = await waitFor(() => {
+      const btn = baseElement.querySelector<HTMLButtonElement>(
+        '.lf-time-popup:not(.ant-picker-dropdown-hidden):not(.ant-slide-up-leave) .ant-picker-ok button',
+      );
+      expect(btn).toBeTruthy();
+      return btn!;
+    });
+    timeOpenChange.mockClear();
+    fireEvent.click(timeOk);
+    await waitFor(() => {
+      expect(timeOpenChange).toHaveBeenLastCalledWith(false);
+      const popup = baseElement.querySelector('.lf-time-popup');
+      expect(
+        !popup ||
+          popup.classList.contains('ant-picker-dropdown-hidden') ||
+          popup.classList.contains('ant-slide-up-leave'),
+      ).toBe(true);
+    });
+    expect(timeOpenChange).toHaveBeenCalledTimes(1);
+
+    // 3. getPopupContainer 挂载在 FieldLabel 内部 DOM 时，点击「确定」同样不能重新打开
+    fireEvent.click(labels[2].querySelector('.ant-pro-core-field-label-text')!);
+    const inContainerOk = await waitFor(() => {
+      const btn = labels[2].querySelector<HTMLButtonElement>(
+        '.lf-in-container-popup:not(.ant-picker-dropdown-hidden):not(.ant-slide-up-leave) .ant-picker-ok button',
+      );
+      expect(btn).toBeTruthy();
+      return btn!;
+    });
+    inContainerOpenChange.mockClear();
+    fireEvent.click(inContainerOk);
+    await waitFor(() => {
+      expect(inContainerOpenChange).toHaveBeenLastCalledWith(false);
+      const popup = labels[2].querySelector('.lf-in-container-popup');
+      expect(
+        !popup ||
+          popup.classList.contains('ant-picker-dropdown-hidden') ||
+          popup.classList.contains('ant-slide-up-leave'),
+      ).toBe(true);
+    });
+    expect(inContainerOpenChange).toHaveBeenCalledTimes(1);
+  });
+
+  it(' 🪕 LightFilter embedded dateTimeRange and timePickerRange close cleanly on confirm and do not reopen on clear', async () => {
+    const dateTimeRangeOpenChange = vi.fn();
+    const timeRangeOpenChange = vi.fn();
+
+    const { container, baseElement } = render(
+      <LightFilter
+        initialValues={{
+          datetimeRange: [
+            dayjs('2024-01-14 14:30:00'),
+            dayjs('2024-01-15 14:30:00'),
+          ],
+          timeRange: [
+            dayjs('2024-01-15 13:30:00'),
+            dayjs('2024-01-15 14:30:00'),
+          ],
+        }}
+      >
+        <LightFilter.dateTimeRange
+          name="datetimeRange"
+          label="日期时间范围"
+          fieldProps={{
+            onOpenChange: dateTimeRangeOpenChange,
+            classNames: { popup: { root: 'lf-dtr-popup' } },
+          }}
+        />
+        <LightFilter.timePickerRange
+          name="timeRange"
+          label="时间范围"
+          fieldProps={{
+            onOpenChange: timeRangeOpenChange,
+            classNames: { popup: { root: 'lf-tr-popup' } },
+          }}
+        />
+      </LightFilter>,
+    );
+
+    const labels = await waitFor(() => {
+      const els = container.querySelectorAll<HTMLElement>(
+        '.ant-pro-core-field-label',
+      );
+      expect(els).toHaveLength(2);
+      return els;
+    });
+
+    // 1. dateTimeRange：先确认开始，再确认结束，随后关闭
+    fireEvent.click(labels[0].querySelector('.ant-picker-input input')!);
+    const dtrOk1 = await waitFor(() => {
+      const btn = baseElement.querySelector<HTMLButtonElement>(
+        '.lf-dtr-popup:not(.ant-picker-dropdown-hidden) .ant-picker-ok button',
+      );
+      expect(btn).toBeTruthy();
+      return btn!;
+    });
+    fireEvent.click(dtrOk1);
+    const dtrOk2 = await waitFor(() => {
+      const btn = baseElement.querySelector<HTMLButtonElement>(
+        '.lf-dtr-popup:not(.ant-picker-dropdown-hidden) .ant-picker-ok button',
+      );
+      expect(btn).toBeTruthy();
+      return btn!;
+    });
+    dateTimeRangeOpenChange.mockClear();
+    fireEvent.click(dtrOk2);
+    await waitFor(() => {
+      expect(dateTimeRangeOpenChange).toHaveBeenLastCalledWith(false);
+      const popup = baseElement.querySelector('.lf-dtr-popup');
+      expect(
+        !popup ||
+          popup.classList.contains('ant-picker-dropdown-hidden') ||
+          popup.classList.contains('ant-slide-up-leave'),
+      ).toBe(true);
+    });
+    expect(dateTimeRangeOpenChange).toHaveBeenCalledTimes(1);
+
+    // 2. timePickerRange：先确认开始，再确认结束，随后关闭
+    fireEvent.click(labels[1].querySelector('.ant-picker-input input')!);
+    const trOk1 = await waitFor(() => {
+      const btn = baseElement.querySelector<HTMLButtonElement>(
+        '.lf-tr-popup:not(.ant-picker-dropdown-hidden):not(.ant-slide-up-leave) .ant-picker-ok button',
+      );
+      expect(btn).toBeTruthy();
+      return btn!;
+    });
+    fireEvent.click(trOk1);
+    const trOk2 = await waitFor(() => {
+      const btn = baseElement.querySelector<HTMLButtonElement>(
+        '.lf-tr-popup:not(.ant-picker-dropdown-hidden):not(.ant-slide-up-leave) .ant-picker-ok button',
+      );
+      expect(btn).toBeTruthy();
+      return btn!;
+    });
+    timeRangeOpenChange.mockClear();
+    fireEvent.click(trOk2);
+    await waitFor(() => {
+      expect(timeRangeOpenChange).toHaveBeenLastCalledWith(false);
+      const popup = baseElement.querySelector('.lf-tr-popup');
+      expect(
+        !popup ||
+          popup.classList.contains('ant-picker-dropdown-hidden') ||
+          popup.classList.contains('ant-slide-up-leave'),
+      ).toBe(true);
+    });
+    expect(timeRangeOpenChange).toHaveBeenCalledTimes(1);
+
+    // 3. 点击内嵌 TimePicker.RangePicker 的清除按钮，不应把弹层意外顶开
+    timeRangeOpenChange.mockClear();
+    const rangeClear =
+      labels[1].querySelector<HTMLElement>('.ant-picker-clear')!;
+    expect(rangeClear).toBeTruthy();
+    fireEvent.mouseDown(rangeClear);
+    fireEvent.click(rangeClear);
+    expect(timeRangeOpenChange).not.toHaveBeenCalledWith(true);
+  });
+
+  it(' 🪕 LightFilter embedded cascader and treeSelect close on selection/toggle and do not reopen on clear', async () => {
+    const cascaderOpenChange = vi.fn();
+    const treeOpenChange = vi.fn();
+
+    const { container, baseElement } = render(
+      <LightFilter
+        initialValues={{
+          region: ['zhejiang', 'hangzhou'],
+          team: 'frontend',
+        }}
+      >
+        <LightFilter.cascader
+          name="region"
+          label="区域"
+          fieldProps={{
+            onOpenChange: cascaderOpenChange,
+            classNames: { popup: { root: 'lf-cascader-popup' } },
+            options: [
+              {
+                label: '浙江',
+                value: 'zhejiang',
+                children: [
+                  { label: '杭州', value: 'hangzhou' },
+                  { label: '宁波', value: 'ningbo' },
+                ],
+              },
+            ],
+          }}
+        />
+        <LightFilter.treeSelect
+          name="team"
+          label="团队"
+          fieldProps={{
+            onOpenChange: treeOpenChange,
+            classNames: { popup: { root: 'lf-tree-popup' } },
+            treeDefaultExpandAll: true,
+            treeData: [
+              {
+                title: '研发部',
+                value: 'dev',
+                children: [
+                  { title: '前端组', value: 'frontend' },
+                  { title: '后端组', value: 'backend' },
+                ],
+              },
+            ],
+          }}
+        />
+      </LightFilter>,
+    );
+
+    const labels = await waitFor(() => {
+      const els = container.querySelectorAll<HTMLElement>(
+        '.ant-pro-core-field-label',
+      );
+      expect(els).toHaveLength(2);
+      return els;
+    });
+
+    // 1. Cascader：打开后选择叶子节点应关闭，点击清除不应重新打开
+    fireEvent.click(labels[0].querySelector('.ant-pro-core-field-label-text')!);
+    const ningboOption = await waitFor(() => {
+      const items = Array.from(
+        baseElement.querySelectorAll<HTMLElement>(
+          '.lf-cascader-popup .ant-cascader-menu-item',
+        ),
+      );
+      const match = items.find((el) => el.textContent?.includes('宁波'));
+      expect(match).toBeTruthy();
+      return match!;
+    });
+    cascaderOpenChange.mockClear();
+    fireEvent.click(ningboOption);
+    await waitFor(() => {
+      expect(cascaderOpenChange).toHaveBeenLastCalledWith(false);
+    });
+    expect(cascaderOpenChange).toHaveBeenCalledTimes(1);
+
+    cascaderOpenChange.mockClear();
+    const cascaderClear =
+      labels[0].querySelector<HTMLElement>('.ant-select-clear')!;
+    fireEvent.mouseDown(cascaderClear);
+    fireEvent.click(cascaderClear);
+    expect(cascaderOpenChange).not.toHaveBeenCalledWith(true);
+
+    // 2. TreeSelect：打开后再次点击 selector 切换关闭，不应被 click 重新打开
+    fireEvent.click(labels[1].querySelector('.ant-pro-core-field-label-text')!);
+    await waitFor(() => {
+      expect(treeOpenChange).toHaveBeenLastCalledWith(true);
+    });
+    const treeSelectEl = labels[1].querySelector<HTMLElement>('.ant-select')!;
+    treeOpenChange.mockClear();
+    fireEvent.mouseDown(treeSelectEl);
+    fireEvent.click(treeSelectEl);
+    await waitFor(() => {
+      expect(treeOpenChange).toHaveBeenLastCalledWith(false);
+    });
+    expect(treeOpenChange).not.toHaveBeenCalledWith(true);
+
+    // 重新打开后选择节点应关闭
+    fireEvent.click(labels[1].querySelector('.ant-pro-core-field-label-text')!);
+    const backendNode = await waitFor(() => {
+      const items = Array.from(
+        baseElement.querySelectorAll<HTMLElement>(
+          '.lf-tree-popup .ant-select-tree-node-content-wrapper',
+        ),
+      );
+      const match = items.find((el) => el.textContent?.includes('后端组'));
+      expect(match).toBeTruthy();
+      return match!;
+    });
+    treeOpenChange.mockClear();
+    fireEvent.click(backendNode);
+    await waitFor(() => {
+      expect(treeOpenChange).toHaveBeenLastCalledWith(false);
+    });
+    expect(treeOpenChange).toHaveBeenCalledTimes(1);
+
+    // 点击 TreeSelect 清除按钮不应重新打开
+    treeOpenChange.mockClear();
+    const treeClear =
+      labels[1].querySelector<HTMLElement>('.ant-select-clear')!;
+    fireEvent.mouseDown(treeClear);
+    fireEvent.click(treeClear);
+    expect(treeOpenChange).not.toHaveBeenCalledWith(true);
   });
 });

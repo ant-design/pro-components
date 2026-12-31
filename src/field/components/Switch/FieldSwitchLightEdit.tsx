@@ -2,7 +2,10 @@ import { omit } from '@rc-component/util';
 import type { SwitchProps } from 'antd';
 import { Switch } from 'antd';
 import React from 'react';
-import { FieldLabel } from '../../../utils/components/FieldLabel';
+import {
+  FieldLabel,
+  type FieldLabelProps,
+} from '../../../utils/components/FieldLabel';
 import type { ProFieldFC } from '../../types';
 
 type Props = Parameters<
@@ -31,7 +34,7 @@ export function FieldSwitchLightEdit(props: Props, ref: React.Ref<unknown>) {
     <FieldLabel
       label={label}
       disabled={fieldProps?.disabled}
-      variant={variant}
+      variant={variant ?? (fieldProps?.variant as FieldLabelProps['variant'])}
       downIcon={false}
       value={
         <div

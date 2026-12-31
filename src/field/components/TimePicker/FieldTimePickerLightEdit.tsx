@@ -4,6 +4,10 @@ import React from 'react';
 import type { IntlType } from '../../../provider';
 import { FieldLabel } from '../../../utils/components/FieldLabel';
 import { parseValueToDay } from '../../../utils/parseValueToMoment';
+import {
+  isEmbeddedLightControlClick,
+  wrapEmbeddedLightControl,
+} from '../../internal/lightControlClick';
 import type { ProFieldFC, ProFieldLightProps } from '../../types';
 
 type Props = Parameters<
@@ -45,8 +49,8 @@ export function FieldTimePickerLightEdit(
   const { disabled, value } = fieldProps ?? {};
   const dayValue = parseValueToDay(value, parseFormat) as dayjs.Dayjs;
 
-  const handleLabelClick = () => {
-    if (disabled) return;
+  const handleLabelClick = (e?: React.MouseEvent<HTMLSpanElement>) => {
+    if (disabled || open || isEmbeddedLightControlClick(e)) return;
     fieldProps?.onOpenChange?.(true);
     setOpen(true);
   };
@@ -65,28 +69,30 @@ export function FieldTimePickerLightEdit(
       disabled={disabled}
       variant={variant ?? fieldProps?.variant}
       value={
-        dayValue || open || popoverOpen ? (
-          <TimePicker
-            format={format}
-            ref={
-              ref as React.Ref<
-                React.ComponentRef<typeof import('antd').TimePicker>
-              >
-            }
-            {...fieldProps}
-            variant="borderless"
-            placeholder={
-              fieldProps?.placeholder ??
-              intl.getMessage('tableForm.selectPlaceholder', '请选择')
-            }
-            value={dayValue}
-            onOpenChange={(isOpen) => {
-              setOpen(isOpen);
-              fieldProps?.onOpenChange?.(isOpen);
-            }}
-            open={open}
-          />
-        ) : null
+        dayValue || open || popoverOpen
+          ? wrapEmbeddedLightControl(
+              <TimePicker
+                format={format}
+                ref={
+                  ref as React.Ref<
+                    React.ComponentRef<typeof import('antd').TimePicker>
+                  >
+                }
+                {...fieldProps}
+                variant="borderless"
+                placeholder={
+                  fieldProps?.placeholder ??
+                  intl.getMessage('tableForm.selectPlaceholder', '请选择')
+                }
+                value={dayValue}
+                onOpenChange={(isOpen) => {
+                  setOpen(isOpen);
+                  fieldProps?.onOpenChange?.(isOpen);
+                }}
+                open={open}
+              />,
+            )
+          : null
       }
       downIcon={dayValue || open || popoverOpen ? false : undefined}
       allowClear={false}

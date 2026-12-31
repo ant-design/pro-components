@@ -4,6 +4,10 @@ import { clsx } from 'clsx';
 import React from 'react';
 import type { IntlType, ProFieldFCRenderProps } from '../../../provider';
 import { FieldLabel } from '../../../utils/components/FieldLabel';
+import {
+  isEmbeddedLightControlClick,
+  wrapEmbeddedLightControl,
+} from '../../internal/lightControlClick';
 import type { TreeSelectFieldProps } from './types';
 
 type TreeSelectShowSearchObject = Exclude<
@@ -84,6 +88,7 @@ export function FieldTreeSelectLightEdit({
     <Spin spinning={loading}>
       <TreeSelect<string | undefined>
         {...fieldProps}
+        variant="borderless"
         open={open}
         onOpenChange={handleOpenChange}
         ref={treeSelectRef}
@@ -157,8 +162,8 @@ export function FieldTreeSelectLightEdit({
   const { disabled, placeholder } = fieldProps;
   const notEmpty = !!fieldProps.value && fieldProps.value?.length !== 0;
 
-  const handleLabelClick = () => {
-    if (disabled) return;
+  const handleLabelClick = (e?: React.MouseEvent<HTMLSpanElement>) => {
+    if (disabled || open || isEmbeddedLightControlClick(e)) return;
     setOpen(true);
     fieldProps?.onOpenChange?.(true);
   };
@@ -169,10 +174,10 @@ export function FieldTreeSelectLightEdit({
       disabled={disabled}
       placeholder={placeholder}
       onClick={handleLabelClick}
-      variant={variant}
-      value={notEmpty || open ? dom : null}
+      variant={variant ?? fieldProps?.variant}
+      value={notEmpty || open ? wrapEmbeddedLightControl(dom) : null}
       style={
-        notEmpty
+        notEmpty || open
           ? {
               paddingInlineEnd: 0,
             }

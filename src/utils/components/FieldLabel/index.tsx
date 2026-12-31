@@ -20,7 +20,7 @@ export type FieldLabelProps = {
   variant?: 'outlined' | 'borderless' | 'filled' | 'underlined';
   allowClear?: boolean;
   downIcon?: React.ReactNode | false;
-  onClick?: () => void;
+  onClick?: (e?: React.MouseEvent<HTMLSpanElement>) => void;
   valueMaxLength?: number;
   /**
    * 点击标签的事件，用来唤醒 down menu 状态
@@ -187,8 +187,15 @@ const FieldLabelFunction: React.ForwardRefRenderFunction<
       )}
       style={style}
       ref={labelRef}
-      onClick={() => {
-        props?.onClick?.();
+      onClick={(e) => {
+        if (
+          labelRef.current &&
+          e.target instanceof Node &&
+          !labelRef.current.contains(e.target)
+        ) {
+          return;
+        }
+        props?.onClick?.(e);
       }}
     >
       {getTextByValue(label, value)}

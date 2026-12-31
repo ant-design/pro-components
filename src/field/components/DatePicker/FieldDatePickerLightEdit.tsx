@@ -4,6 +4,10 @@ import React from 'react';
 import type { IntlType } from '../../../provider';
 import { FieldLabel } from '../../../utils/components/FieldLabel';
 import { parseValueToDay } from '../../../utils/parseValueToMoment';
+import {
+  isEmbeddedLightControlClick,
+  wrapEmbeddedLightControl,
+} from '../../internal/lightControlClick';
 import type { ProFieldFC, ProFieldLightProps } from '../../types';
 
 type Props = Parameters<
@@ -51,8 +55,8 @@ export function FieldDatePickerLightEdit(
   /** #8863:字符串值按 format 解析,避免非 ISO 格式(如 '23/3/2024')解析失败 */
   const dayValue = parseValueToDay(value, format) as dayjs.Dayjs;
 
-  const handleLabelClick = () => {
-    if (disabled) return;
+  const handleLabelClick = (e?: React.MouseEvent<HTMLSpanElement>) => {
+    if (disabled || open || isEmbeddedLightControlClick(e)) return;
     fieldProps?.onOpenChange?.(true);
     setOpen(true);
   };
@@ -70,26 +74,28 @@ export function FieldDatePickerLightEdit(
       }
       disabled={disabled}
       value={
-        dayValue || open || popoverOpen ? (
-          <DatePicker
-            picker={picker}
-            showTime={showTime}
-            format={format}
-            ref={
-              ref as React.Ref<
-                React.ComponentRef<typeof import('antd').DatePicker>
-              >
-            }
-            {...fieldProps}
-            variant="borderless"
-            value={dayValue}
-            onOpenChange={(isOpen) => {
-              setOpen(isOpen);
-              fieldProps?.onOpenChange?.(isOpen);
-            }}
-            open={open}
-          />
-        ) : undefined
+        dayValue || open || popoverOpen
+          ? wrapEmbeddedLightControl(
+              <DatePicker
+                picker={picker}
+                showTime={showTime}
+                format={format}
+                ref={
+                  ref as React.Ref<
+                    React.ComponentRef<typeof import('antd').DatePicker>
+                  >
+                }
+                {...fieldProps}
+                variant="borderless"
+                value={dayValue}
+                onOpenChange={(isOpen) => {
+                  setOpen(isOpen);
+                  fieldProps?.onOpenChange?.(isOpen);
+                }}
+                open={open}
+              />,
+            )
+          : undefined
       }
       allowClear={false}
       downIcon={dayValue || open || popoverOpen ? false : undefined}
