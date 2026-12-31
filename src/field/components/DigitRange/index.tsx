@@ -1,4 +1,4 @@
-﻿import { useControlledState } from '@rc-component/util';
+﻿import { useControlledState, useLayoutEffect } from '@rc-component/util';
 import React, { useCallback, useRef } from 'react';
 import { proTheme } from '../../../provider/useStyle';
 import { useFieldIntl as useIntl } from '../../internal/useFieldIntl';
@@ -38,26 +38,18 @@ const FieldDigitRange: ProFieldFC<FieldDigitRangeProps> = (
     value,
   );
   const setValuePair = useCallback(
-    (
-      updater:
-        | ValuePair
-        | undefined
-        | ((prev: ValuePair | undefined) => ValuePair | undefined),
-    ) => {
-      setValuePairInner((prev: ValuePair | undefined) => {
-        const next =
-          typeof updater === 'function'
-            ? (updater as (p: ValuePair | undefined) => ValuePair | undefined)(
-                prev,
-              )
-            : updater;
-        onChange?.(next);
-        return next;
-      });
+    (next: ValuePair | undefined) => {
+      setValuePairInner(next);
+      onChange?.(next);
     },
     [onChange],
   );
   const valuePairRef = useRef(valuePair);
+  const pressingEnterIndexRef = useRef<number | null>(null);
+  // 提交后再同步外部更新（如 setFieldsValue），避免失焦时写回旧值或未提交的值
+  useLayoutEffect(() => {
+    valuePairRef.current = valuePair;
+  });
 
   if (isProFieldReadMode(type)) {
     return FieldDigitRangeRead(
@@ -94,6 +86,7 @@ const FieldDigitRange: ProFieldFC<FieldDigitRangeProps> = (
         separatorWidth,
         valuePair,
         valuePairRef,
+        pressingEnterIndexRef,
         setValuePair,
         token,
         placeholderValue,

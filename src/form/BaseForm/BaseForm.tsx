@@ -11,6 +11,7 @@ import { ConfigProvider, Form, Spin } from 'antd';
 import type { NamePath } from 'antd/lib/form/interface';
 import { clsx } from 'clsx';
 import type dayjs from 'dayjs';
+import { isPlainObject } from 'es-toolkit/predicate';
 import React, {
   useContext,
   useEffect,
@@ -253,7 +254,7 @@ export type BaseFormProps<
  * [a] -> [a]
  */
 const covertFormName = (name?: NamePath) => {
-  if (!name) return name;
+  if (name === undefined || name === null || name === '') return name;
   if (Array.isArray(name)) return name;
   return [name];
 };
@@ -301,17 +302,25 @@ function buildFormatValues<T>(
       if (!nameList) throw new Error('nameList is require');
       const value = instance.getFieldValue(nameList!);
       const obj = nameList ? set({}, nameList as string[], value) : value;
-      // transformKey 会将 keys 重新和 nameList 拼接，所以要将 nameList 的首个元素弹出
-      const newNameList = [...nameList];
-      newNameList.shift();
+      // obj 已包含从根路径开始的完整结构，无需再传 parentKey，
+      // 否则 conversionMomentValue 会把剩余 nameList 拼成重复前缀，
+      // 导致数组数字索引与嵌套路径无法匹配 fieldsValueType 和 transform。
       const transformed = transformKey(
         obj,
         omitNilParam !== undefined ? omitNilParam : omitNil,
-        newNameList,
       );
       const result = get(transformed, nameList as string[]);
-      // 如果结果是对象，返回对象的值
-      if (result && typeof result === 'object' && !Array.isArray(result)) {
+      const parentValue =
+        nameList.length > 1
+          ? get(transformed, nameList.slice(0, -1) as string[])
+          : undefined;
+      // 目标父节点是数组时（如数组索引 transform 返回多字段对象），保留完整结果；
+      // 普通字段保持原有首属性拆包行为（同时避免误拆 dayjs / Date / File 等非普通对象实例）。
+      if (
+        !Array.isArray(parentValue) &&
+        isPlainObject(result) &&
+        !React.isValidElement(result)
+      ) {
         const objValue = Object.values(result)[0];
         return objValue;
       }
@@ -328,15 +337,12 @@ function buildFormatValues<T>(
       const nameList = covertFormName(paramsNameList);
       const value = instance.getFieldValue(nameList!);
       const obj = nameList ? set({}, nameList as string[], value) : value;
-      // 与 getFieldFormatValue 一致：弹出 nameList 首段再交给 transformKey，
-      // 否则 conversionMomentValue 会得到重复的 parentPath（如可编辑表格行 key），
-      // fieldsValueType 匹配失败且极端情况下日期字段无法格式化为 string/number。
-      const newNameList = nameList ? [...nameList] : [];
-      newNameList.shift();
+      // obj 已包含从根路径开始的完整结构（未传 nameList 时即完整表单值），
+      // 无需再传 parentKey，避免 conversionMomentValue 拼接重复前缀。
       return transformKey(
         obj,
         omitNilParam !== undefined ? omitNilParam : omitNil,
-        newNameList,
+        undefined,
         transformNil,
       );
     },

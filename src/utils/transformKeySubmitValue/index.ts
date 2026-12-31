@@ -1,12 +1,19 @@
 import { get } from '@rc-component/util';
 import set from 'es-toolkit/compat/set';
 import { cloneDeep } from 'es-toolkit/object';
-import { isNil } from 'es-toolkit/predicate';
+import { isNil, isPlainObject } from 'es-toolkit/predicate';
 import React from 'react';
 import type { SearchTransformKeyFn } from '../typing';
 
+export type DataFormatMapValue =
+  | SearchTransformKeyFn
+  | undefined
+  | null
+  | DataFormatMapType
+  | readonly DataFormatMapValue[];
+
 export interface DataFormatMapType {
-  [key: string]: SearchTransformKeyFn | undefined | null | DataFormatMapType;
+  [key: string]: DataFormatMapValue;
 }
 
 /**
@@ -17,32 +24,11 @@ export interface DataFormatMapType {
  * @returns 如果是普通对象返回 true，否则返回 false
  */
 export function isPlainObj(itemValue: unknown): boolean {
-  // 如果不是对象类型，直接返回 false
-  if (typeof itemValue !== 'object') {
-    return false;
-  }
-
   // Null 也要处理，不然 omit 空值会失效
-  if (itemValue === null) {
-    return true;
-  }
+  if (itemValue === null) return true;
 
-  // 排除各种特殊对象类型
-  if (React.isValidElement(itemValue)) return false;
-  if (itemValue.constructor === RegExp) return false;
-  if (itemValue instanceof Map) return false;
-  if (itemValue instanceof Set) return false;
-  // SSR 环境下 HTMLElement / Blob / File 这些 BOM 全局不存在，
-  // 直接 instanceof 会抛 ReferenceError。本函数已 export，外部可能在 node 端 import 使用，
-  // 必须用 typeof 守门确保 SSR 安全。
-  if (typeof HTMLElement !== 'undefined' && itemValue instanceof HTMLElement) {
-    return false;
-  }
-  if (typeof Blob !== 'undefined' && itemValue instanceof Blob) return false;
-  if (typeof File !== 'undefined' && itemValue instanceof File) return false;
-  if (Array.isArray(itemValue)) return false;
-
-  return true;
+  // React elements are plain objects too, but must not be traversed
+  return isPlainObject(itemValue) && !React.isValidElement(itemValue);
 }
 
 /**
@@ -66,10 +52,7 @@ function parseDotPath(dotPath: string): (string | number)[] {
  * @returns 过滤后的转换配置
  */
 function filterNilTransforms(
-  dataFormatMapRaw: Record<
-    string,
-    SearchTransformKeyFn | undefined | null | DataFormatMapType
-  >,
+  dataFormatMapRaw: Record<string, DataFormatMapValue>,
 ): Record<string, SearchTransformKeyFn> {
   const filtered: Record<string, SearchTransformKeyFn> = {};
 
@@ -90,10 +73,7 @@ function filterNilTransforms(
  * @returns 包含两种格式转换配置的对象
  */
 function separateTransformFormats(
-  dataFormatMapRaw: Record<
-    string,
-    SearchTransformKeyFn | undefined | null | DataFormatMapType
-  >,
+  dataFormatMapRaw: Record<string, DataFormatMapValue>,
 ): {
   dotPathTransforms: Record<string, SearchTransformKeyFn>;
   objectTransforms: Record<string, unknown>;
@@ -147,12 +127,8 @@ function processDotPathTransforms(
     // 执行转换
     const transformed = transform(currentValue, pathArray.map(String), result);
 
-    if (
-      typeof transformed === 'object' &&
-      transformed !== null &&
-      !Array.isArray(transformed)
-    ) {
-      // 如果返回对象，需要按父节点形状分别处理：
+    if (transformed !== null && isPlainObj(transformed)) {
+      // 仅合并普通对象。Date、Dayjs 等实例保留在原字段上。
       // - 父节点是数组（如 `'list.0' -> v => ({X: 'A'})`）：旧实现走 `delete list[0]`
       //   + `Object.assign(list, {X:'A'})`，会把 list 变成 `[<empty>, ..., X:'A']`，
       //   即在数组上加 string key、留下空 slot，破坏数组形状。改为直接把返回对象整体
@@ -187,15 +163,19 @@ function processDotPathTransforms(
   }
 }
 
+const getOwnProperty = (
+  target: Record<string, unknown>,
+  key: string,
+): unknown =>
+  Object.prototype.hasOwnProperty.call(target, key) ? target[key] : undefined;
+
 /**
  * 在嵌套转换配置中查找转换函数
  *
  * 等价于沿 `[...parentsKey, entityKey]` 路径在 `currentTransforms` 上下钻：
+ *  - 只读取对象自身属性，避免命中原型链上的 `constructor` / `toString` 等继承函数；
  *  - 中间任意一段不是对象（缺失 / null / 原始值 / 函数等） → 视为找不到，返回 undefined；
  *  - 最终落点必须是 function 才返回，否则返回 undefined。
- *
- * 旧实现是 28 行手写循环，这里改用路径读取：`get` 在路径走不下去时
- * 返回 undefined，与原循环里 `nestedTransforms = null; break;` 行为等价。
  *
  * @param currentTransforms - 当前转换配置
  * @param parentsKey - 父级路径
@@ -207,12 +187,14 @@ function findNestedTransformFunction(
   parentsKey: React.Key[],
   entityKey: string,
 ): SearchTransformKeyFn | undefined {
-  // React.Key = string | number | bigint，但 lodash get 的 path 段不接受 bigint，
-  // 所以这里把整条路径段都用 String() 归一化为字符串再传入。lodash get 内部会按
-  // 数字字符串自动处理数组索引，行为与原循环里 `String(parentKey)` 等价。
-  const path = [...parentsKey.map(String), entityKey];
-  const candidate = get(currentTransforms, path);
-  return typeof candidate === 'function' ? candidate : undefined;
+  let cursor: unknown = currentTransforms;
+  for (const segment of [...parentsKey.map(String), entityKey]) {
+    if (!cursor || typeof cursor !== 'object') return undefined;
+    cursor = getOwnProperty(cursor as Record<string, unknown>, segment);
+  }
+  return typeof cursor === 'function'
+    ? (cursor as SearchTransformKeyFn)
+    : undefined;
 }
 
 /**
@@ -234,6 +216,195 @@ function isInArrayPath(rootValues: unknown, parentsKey: React.Key[]): boolean {
     cursor = cursor[segment as keyof typeof cursor];
   }
   return Array.isArray(cursor);
+}
+
+type NestedObjectTransformFn = (
+  currentValues: Record<string, unknown>,
+  parentsKey: React.Key[] | undefined,
+  currentTransforms: Record<string, unknown>,
+  rootLevelMerges: unknown[],
+  rootAllValues: Record<string, unknown>,
+  omitNil: boolean | undefined,
+  transformNil: boolean,
+) => Record<string, unknown>;
+
+const ARRAY_INDEX_KEY_RE = /^(0|[1-9]\d*)$/;
+
+/**
+ * 判断配置节点中是否包含至少一个有效的 transform 函数。
+ * 用于排除 null / undefined / 空对象等禁用项，避免影响索引配置分类与无配置嵌套数组的原样保留。
+ */
+function hasActiveTransform(
+  entry: unknown,
+  seen: Set<object> = new Set(),
+): boolean {
+  if (typeof entry === 'function') return true;
+  if (
+    entry === null ||
+    typeof entry !== 'object' ||
+    (!Array.isArray(entry) && !isPlainObj(entry))
+  ) {
+    return false;
+  }
+  if (seen.has(entry)) return false;
+  seen.add(entry);
+  return Object.keys(entry).some((key) =>
+    hasActiveTransform(
+      getOwnProperty(entry as Record<string, unknown>, key),
+      seen,
+    ),
+  );
+}
+
+function isIndexedTransformMap(
+  transforms: Record<string, unknown>,
+  items: unknown[],
+): boolean {
+  if (Array.isArray(transforms)) return true;
+  const activeKeys = Object.keys(transforms).filter((key) =>
+    hasActiveTransform(getOwnProperty(transforms, key)),
+  );
+  if (
+    activeKeys.length === 0 ||
+    !activeKeys.every((key) => ARRAY_INDEX_KEY_RE.test(key))
+  ) {
+    return false;
+  }
+
+  // 当存在非空元素时，区分「对象形态索引配置」与「以纯数字命名的共享业务字段配置」：
+  // 1) 非空元素全部为普通对象：所有行拥有全部有效数字键，或任意函数型数字键命中至少一行该字段 → 共享字段配置
+  // 2) 混合数组（同时包含普通对象和非对象元素）：仅当某个函数型数字键 k 对应的 items[k] 本身是拥有字段 k 的普通对象时
+  //    按共享字段配置处理，避免把行对象传给字段函数抛 TypeError，同时保留 ['one', { '0': 'two' }] 这类索引配置
+  const nonNilItems = items.filter((item) => !isNil(item));
+  if (nonNilItems.length > 0) {
+    if (nonNilItems.every((item) => isPlainObj(item))) {
+      const plainItems = nonNilItems as Record<string, unknown>[];
+      const allRowsHaveAllKeys = plainItems.every((item) =>
+        activeKeys.every((key) =>
+          Object.prototype.hasOwnProperty.call(item, key),
+        ),
+      );
+      const matchesNumericFieldFunction = activeKeys.some(
+        (key) =>
+          typeof getOwnProperty(transforms, key) === 'function' &&
+          plainItems.some((item) =>
+            Object.prototype.hasOwnProperty.call(item, key),
+          ),
+      );
+      if (allRowsHaveAllKeys || matchesNumericFieldFunction) {
+        return false;
+      }
+    } else {
+      const hasSharedFieldRow = activeKeys.some((key) => {
+        const item = items[Number(key)];
+        return (
+          typeof getOwnProperty(transforms, key) === 'function' &&
+          !isNil(item) &&
+          isPlainObj(item) &&
+          Object.prototype.hasOwnProperty.call(item, key)
+        );
+      });
+      if (hasSharedFieldRow) {
+        return false;
+      }
+    }
+  }
+
+  return true;
+}
+
+/**
+ * 递归处理数组字段的转换，支持按数字索引注册的元素级 transform、嵌套数组以及对象列表。
+ */
+function processArrayTransforms(
+  items: unknown[],
+  parentsKey: React.Key[],
+  arrayTransforms: Record<string, unknown>,
+  rootLevelMerges: unknown[],
+  rootAllValues: Record<string, unknown>,
+  omitNil: boolean | undefined,
+  transformNil: boolean,
+  transformNestedObject: NestedObjectTransformFn,
+): unknown[] {
+  const isIndexedConfig = isIndexedTransformMap(arrayTransforms, items);
+
+  return items.map((arrayItem, arrayIndex) => {
+    const itemKey = arrayIndex.toString();
+    const itemPath = [...parentsKey, itemKey];
+    const rawIndexedTransform = getOwnProperty(arrayTransforms, itemKey);
+    const indexedTransform = isIndexedConfig ? rawIndexedTransform : undefined;
+    const isPlainObjectItem = arrayItem !== null && isPlainObj(arrayItem);
+
+    // 显式按数组索引注册的 transform（如 name={['dates', 0]} / name={['ranges', 0]}）：
+    // - 仅在索引配置（isIndexedConfig）下生效，避免共享字段配置误把数字字段名当作数组索引
+    // - 跳过 undefined 槽位（含 set({}, ['dates', 1], v) + cloneDeep 产生的稀疏空位）
+    // - omitNil 未显式为 false 或 transformNil=false 时跳过 null
+    // - 返回值直接替换当前数组元素（与 processDotPathTransforms 对数组父节点的协议一致）
+    const shouldSkipNil =
+      isNil(arrayItem) &&
+      (arrayItem === undefined || omitNil !== false || !transformNil);
+    if (typeof indexedTransform === 'function' && !shouldSkipNil) {
+      return (indexedTransform as SearchTransformKeyFn)(
+        arrayItem,
+        itemPath.map((k) => String(k)),
+        rootAllValues,
+      );
+    }
+
+    if (isNil(arrayItem)) {
+      return omitNil === false ? arrayItem : undefined;
+    }
+
+    if (Array.isArray(arrayItem)) {
+      if (
+        !indexedTransform ||
+        typeof indexedTransform !== 'object' ||
+        !hasActiveTransform(indexedTransform)
+      ) {
+        return arrayItem;
+      }
+      return processArrayTransforms(
+        arrayItem,
+        itemPath,
+        indexedTransform as Record<string, unknown>,
+        rootLevelMerges,
+        rootAllValues,
+        omitNil,
+        transformNil,
+        transformNestedObject,
+      );
+    }
+
+    // 非对象元素（string/number 等）直接保留，避免被 Object.keys 展开成索引对象
+    if (!isPlainObjectItem) return arrayItem;
+
+    // 混合配置（如 { 0: { name: special }, name: upper }）下，当当前行没有同名数字业务字段时，
+    // 保留基线优先级——优先使用索引子配置；若行本身拥有该数字字段（如 sharedNestedNumericField），
+    // 则交由共享字段配置按字段名处理。
+    const hasIndexObjectOverride =
+      !isIndexedConfig &&
+      rawIndexedTransform != null &&
+      typeof rawIndexedTransform === 'object' &&
+      !Object.prototype.hasOwnProperty.call(arrayItem, itemKey);
+
+    const itemTransforms = isIndexedConfig
+      ? indexedTransform && typeof indexedTransform === 'object'
+        ? (indexedTransform as Record<string, unknown>)
+        : {}
+      : hasIndexObjectOverride
+        ? (rawIndexedTransform as Record<string, unknown>)
+        : arrayTransforms;
+
+    return transformNestedObject(
+      arrayItem as Record<string, unknown>,
+      itemPath,
+      itemTransforms,
+      rootLevelMerges,
+      rootAllValues,
+      omitNil,
+      transformNil,
+    );
+  });
 }
 
 /**
@@ -280,8 +451,8 @@ function processNestedObjectTransforms(
       : [entityKey];
     const itemValue = currentValues[entityKey];
 
-    // 查找转换函数
-    let transformFunction = currentTransforms[entityKey];
+    // 查找转换函数（仅读自身属性，避免命中原型链上的 constructor / toString 等方法）
+    let transformFunction = getOwnProperty(currentTransforms, entityKey);
 
     // 如果没找到并且是嵌套路径，尝试在嵌套对象中查找
     if (!transformFunction && parentsKey) {
@@ -300,11 +471,7 @@ function processNestedObjectTransforms(
       const namePath = nextParentsKey.map((k) => String(k));
       const transformed = transformFunction(itemValue, namePath, rootAllValues);
 
-      if (
-        typeof transformed === 'object' &&
-        transformed !== null &&
-        !Array.isArray(transformed)
-      ) {
+      if (transformed !== null && isPlainObj(transformed)) {
         // 检查当前项是否在数组中（按 root values 的真实数据形状判断，
         // 而不是按路径段「看起来像数字」判断 —— 否则字段名 '2024' 这类会被误判）
         const isInArray = parentsKey
@@ -326,37 +493,26 @@ function processNestedObjectTransforms(
       // 数组（如 ProFormList 的值）：逐元素递归。
       // transform 配置树可能是数组（namePathSet 按数字索引生成）或对象（'0' 作为 key），
       // 都按索引下钻，保持两种形态兼容（#9129/#9238）。
+      // 当前数组没有配置时不能沿用外层配置，否则会误命中列表项里的同名字段。
+      const arrayTransformEntry = getOwnProperty(currentTransforms, entityKey);
       const arrayTransforms = (
-        currentTransforms[entityKey] &&
-        typeof currentTransforms[entityKey] === 'object'
-          ? currentTransforms[entityKey]
-          : currentTransforms
+        arrayTransformEntry && typeof arrayTransformEntry === 'object'
+          ? arrayTransformEntry
+          : {}
       ) as Record<string, unknown>;
-      const nestedArray = itemValue.map((arrayItem, arrayIndex) => {
-        if (isNil(arrayItem)) {
-          return omitNil === false ? arrayItem : undefined;
-        }
-        // 非对象元素（string/number 等）直接保留，避免被 Object.keys 展开成索引对象
-        if (!isPlainObj(arrayItem)) return arrayItem;
-        const indexedTransforms = Array.isArray(arrayTransforms)
-          ? arrayTransforms[arrayIndex]
-          : arrayTransforms?.[arrayIndex];
-        return processNestedObjectTransforms(
-          arrayItem,
-          [...nextParentsKey, arrayIndex.toString()],
-          indexedTransforms && typeof indexedTransforms === 'object'
-            ? indexedTransforms
-            : arrayTransforms,
-          rootLevelMerges,
-          rootAllValues,
-          omitNil,
-          transformNil,
-        );
-      });
-      currentResult[entityKey] = nestedArray;
+      currentResult[entityKey] = processArrayTransforms(
+        itemValue,
+        nextParentsKey,
+        arrayTransforms,
+        rootLevelMerges,
+        rootAllValues,
+        omitNil,
+        transformNil,
+        processNestedObjectTransforms,
+      );
     } else if (isPlainObj(itemValue) && itemValue != null) {
       // 递归处理嵌套对象（但跳过 null 值）
-      const nestedTransforms = currentTransforms[entityKey];
+      const nestedTransforms = getOwnProperty(currentTransforms, entityKey);
       if (nestedTransforms && typeof nestedTransforms === 'object') {
         // 如果当前键有嵌套转换配置，传递嵌套配置
         const nested = processNestedObjectTransforms(
@@ -377,11 +533,11 @@ function processNestedObjectTransforms(
           currentResult[entityKey] = nested;
         }
       } else {
-        // 否则继续使用当前转换配置递归
+        // 当前对象没有配置，仍需递归处理空值，但不能沿用外层配置，否则会误命中同名字段
         const nested = processNestedObjectTransforms(
           itemValue as Record<string, unknown>,
           nextParentsKey,
-          currentTransforms,
+          {},
           rootLevelMerges,
           rootAllValues,
           omitNil,
@@ -420,10 +576,7 @@ function processNestedObjectTransforms(
  */
 export const transformKeySubmitValue = <T>(
   values: T,
-  dataFormatMapRaw: Record<
-    string,
-    SearchTransformKeyFn | undefined | null | DataFormatMapType
-  >,
+  dataFormatMapRaw: Record<string, DataFormatMapValue>,
   omitNil?: boolean,
   transformNil = true,
 ): T => {

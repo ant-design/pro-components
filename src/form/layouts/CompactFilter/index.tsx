@@ -11,6 +11,7 @@ import React, {
   useCallback,
   useContext,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -37,9 +38,13 @@ import {
   getEditKind,
   getFieldOptions,
   getFieldProps,
+  getSelectBehavior,
   getValueByPath,
   isEmptyValue,
 } from './utils';
+
+const useIsomorphicLayoutEffect =
+  typeof window !== 'undefined' ? useLayoutEffect : useEffect;
 
 export type BaseCompactFilterProps = {
   className?: string;
@@ -316,7 +321,11 @@ const CompactFilterContainer: React.FC<{
   /** 本次通过添加区新插入、尚未确认取值的空标签，放弃编辑时移除 */
   const pendingNewKeyRef = useRef<string | null>(null);
   /** 范围/通用面板打开时的值快照，取消时回滚 */
-  const snapshotRef = useRef<{ key: string; value: unknown } | null>(null);
+  const snapshotRef = useRef<{
+    key: string;
+    value: unknown;
+    openingSelect?: boolean;
+  } | null>(null);
   const inlineEditRef = useRef(inlineEdit);
   inlineEditRef.current = inlineEdit;
 
@@ -425,6 +434,28 @@ const CompactFilterContainer: React.FC<{
   const editingField =
     panel?.mode === 'edit' ? fieldMap.get(panel.key) : undefined;
   const editingKind = editingField ? kindMap.get(editingField.key) : undefined;
+
+  // 同一次点击的捕获或冒泡阶段都可能更新表单。在隐藏字段卸载前读最新值，
+  // 若 preserve=false 导致卸载时丢值，仅在面板打开时恢复一次。
+  const openingValue =
+    editingField && snapshotRef.current?.openingSelect
+      ? form.getFieldValue(editingField.namePath)
+      : undefined;
+  useIsomorphicLayoutEffect(() => {
+    const snapshot = snapshotRef.current;
+    if (
+      !editingField ||
+      !snapshot?.openingSelect ||
+      snapshot.key !== editingField.key
+    )
+      return;
+    snapshotRef.current = { key: snapshot.key, value: openingValue };
+    if (
+      !isDeepEqualReact(form.getFieldValue(editingField.namePath), openingValue)
+    ) {
+      form.setFieldValue(editingField.namePath, openingValue);
+    }
+  }, [editingField, form, openingValue]);
 
   // 重置后标签恢复到初始条件（defaultActiveFields / initialValues 有值的字段）
   const firstResetSignal = useRef(resetSignal);
@@ -730,12 +761,17 @@ const CompactFilterContainer: React.FC<{
   const openEdit = (field: FieldMeta, anchorEl?: HTMLElement | null) => {
     if (anchorEl) anchorToElement(anchorEl);
     const kind = kindMap.get(field.key);
-    const current = getValueByPath(values, field.namePath);
+    const current = form.getFieldValue(field.namePath);
     if (kind === 'multiple') {
       setCheckedValues(Array.isArray(current) ? [...current] : []);
     }
     if (kind === 'range' || kind === 'generic') {
-      snapshotRef.current = { key: field.key, value: current };
+      snapshotRef.current = {
+        key: field.key,
+        value: current,
+        openingSelect:
+          kind === 'generic' && getSelectBehavior(field.element).native,
+      };
     }
     updatePanel({ mode: 'edit', key: field.key });
   };
@@ -897,7 +933,15 @@ const CompactFilterContainer: React.FC<{
   const confirmEditor = (field: FieldMeta) => {
     if (interactiveDisabled) return;
     const current = form.getFieldValue(field.namePath);
-    if (isEmptyValue(current) && pendingNewKeyRef.current === field.key) {
+    // 编辑期间值同步会保留标签。带标签的多选清空后，确认时与普通多选一样移除。
+    const previous = snapshotRef.current?.value;
+    const { native, multiple } = getSelectBehavior(field.element);
+    const clearedMultipleSelect =
+      native && multiple && Array.isArray(previous) && previous.length > 0;
+    if (
+      isEmptyValue(current) &&
+      (pendingNewKeyRef.current === field.key || clearedMultipleSelect)
+    ) {
       removeField(field, true);
       updatePanel(null);
       pendingNewKeyRef.current = null;

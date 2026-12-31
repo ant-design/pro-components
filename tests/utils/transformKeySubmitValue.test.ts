@@ -1,5 +1,6 @@
 import dayjs from 'dayjs';
 import { describe, expect, it, vi } from 'vitest';
+import type { DataFormatMapType } from '../../src/utils/transformKeySubmitValue';
 import { transformKeySubmitValue } from '../../src/utils/transformKeySubmitValue';
 
 describe('transformKeySubmitValue', () => {
@@ -687,10 +688,409 @@ describe('transformKeySubmitValue', () => {
     const values = { range: { updated: null, keyword: 'test' } };
 
     expect(
-      transformKeySubmitValue(values, { range: { updated, keyword } }, false, false),
+      transformKeySubmitValue(
+        values,
+        { range: { updated, keyword } },
+        false,
+        false,
+      ),
     ).toEqual({ range: { updated: null, keyword: 'TEST' } });
     expect(updated).not.toHaveBeenCalled();
     expect(keyword).toHaveBeenCalledTimes(1);
     expect(keyword).toHaveBeenCalledWith('test', ['range', 'keyword'], values);
+  });
+
+  it('does not apply a transform to nested fields with the same name', () => {
+    const values = {
+      name: 'root',
+      user: { name: 'inner' },
+      members: [{ name: 'a' }, { name: 'b' }],
+    };
+
+    expect(
+      transformKeySubmitValue(values, {
+        name: (value: string) => ({ userName: value }),
+      }),
+    ).toEqual({
+      userName: 'root',
+      user: { name: 'inner' },
+      members: [{ name: 'a' }, { name: 'b' }],
+    });
+
+    expect(
+      transformKeySubmitValue(
+        { user: { name: 'a', address: { name: 'b' }, tags: [{ name: 'c' }] } },
+        { user: { name: (value: string) => value.toUpperCase() } },
+      ),
+    ).toEqual({
+      user: { name: 'A', address: { name: 'b' }, tags: [{ name: 'c' }] },
+    });
+  });
+
+  it('keeps dates returned by transforms on their fields', () => {
+    const result = transformKeySubmitValue(
+      { start: 0, period: { end: 1 } },
+      {
+        start: (value: number) => new Date(value),
+        'period.end': (value: number) => dayjs(value),
+      },
+    );
+
+    expect(result).toStrictEqual({
+      start: new Date(0),
+      period: { end: dayjs(1) },
+    });
+  });
+
+  it('keeps dates and class instances when another field has a transform', () => {
+    class Money {
+      constructor(public cents: number) {}
+    }
+    const values = {
+      name: 'John',
+      date: new Date(0),
+      day: dayjs(0),
+      range: [dayjs(0), dayjs(1)],
+      nested: { date: new Date(1) },
+      price: new Money(100),
+    };
+
+    const { name: _, ...untouched } = values;
+
+    const { title, ...rest } = transformKeySubmitValue<Record<string, unknown>>(
+      values,
+      { name: (value: string) => ({ title: value }) },
+    );
+
+    expect(title).toBe('John');
+    expect(rest).toStrictEqual(untouched);
+  });
+
+  it('transforms items that have a field named constructor', () => {
+    const { users } = transformKeySubmitValue<{ users: unknown[] }>(
+      {
+        users: [
+          { constructor: null, name: 'ann' },
+          { constructor: 'x', name: 'bob' },
+        ],
+      },
+      { users: { name: (value: string) => value.toUpperCase() } },
+      false,
+    );
+
+    expect(users).toStrictEqual([
+      { constructor: null, name: 'ANN' },
+      { constructor: 'x', name: 'BOB' },
+    ]);
+  });
+
+  it('transforms direct indexed array items and nested arrays while skipping nil/sparse slots properly', () => {
+    const fn0 = vi.fn((value: unknown) => `${String(value)}_0`);
+    const fn1 = vi.fn((value: unknown) => ({ wrapped: value }));
+
+    // Sparse array (e.g. from set({}, ['dates', 1], '2024-02-20')) skips index 0
+    const sparseDates: unknown[] = [];
+    sparseDates[1] = '2024-02-20';
+    const sparseResult = transformKeySubmitValue<{ dates: unknown[] }>(
+      { dates: sparseDates },
+      { dates: [fn0, fn1] },
+      true,
+    );
+    expect(fn0).not.toHaveBeenCalled();
+    expect(fn1).toHaveBeenCalledWith(
+      '2024-02-20',
+      ['dates', '1'],
+      expect.any(Object),
+    );
+    expect(sparseResult.dates[1]).toEqual({ wrapped: '2024-02-20' });
+
+    // Null element respects omitNil and transformNil
+    fn0.mockClear();
+    expect(
+      transformKeySubmitValue(
+        { dates: [null, '2024-02-20'] },
+        { dates: [fn0, fn1] },
+        true,
+        true,
+      ),
+    ).toEqual({ dates: [undefined, { wrapped: '2024-02-20' }] });
+    expect(fn0).not.toHaveBeenCalled();
+
+    expect(
+      transformKeySubmitValue(
+        { dates: [null, '2024-02-20'] },
+        { dates: [fn0, fn1] },
+        false,
+        false,
+      ),
+    ).toEqual({ dates: [null, { wrapped: '2024-02-20' }] });
+    expect(fn0).not.toHaveBeenCalled();
+
+    expect(
+      transformKeySubmitValue(
+        { dates: [null, '2024-02-20'] },
+        { dates: [fn0, fn1] },
+        false,
+        true,
+      ),
+    ).toEqual({ dates: ['null_0', { wrapped: '2024-02-20' }] });
+    expect(fn0).toHaveBeenCalledTimes(1);
+
+    // Nested 2D arrays of objects and primitives
+    expect(
+      transformKeySubmitValue(
+        {
+          matrix: [[{ date: '2024-01-15', tag: '' }]],
+          grid: [['a']],
+        },
+        {
+          matrix: [
+            [
+              {
+                date: (v: string) => `${v}_T`,
+                tag: (v: string) => ({ tag: v || 'EMPTY' }),
+              },
+            ],
+          ],
+          grid: [[(v: string) => v.toUpperCase()]],
+        },
+        true,
+      ),
+    ).toEqual({
+      matrix: [[{ date: '2024-01-15_T', tag: 'EMPTY' }]],
+      grid: [['A']],
+    });
+
+    // Indexed array transform at index 0 does not leak onto index 1 when index 1 has key '0'
+    const upper = (v: string) => v.toUpperCase();
+    expect(
+      transformKeySubmitValue(
+        {
+          items: [{ a: 'one' }, { '0': { a: 'two' } }],
+        },
+        {
+          items: [{ a: upper }],
+        },
+        true,
+      ),
+    ).toEqual({
+      items: [{ a: 'ONE' }, { '0': { a: 'two' } }],
+    });
+
+    // Object-shaped indexed transform maps also isolate unconfigured indices
+    // while preserving shared field-level configs like { users: { name: fn } }
+    expect(
+      transformKeySubmitValue(
+        {
+          matrix: [['one', { '0': 'two' }]],
+          items: [{ a: 'one' }, { '0': { a: 'two' } }],
+          users: [{ name: 'alice' }, { name: 'bob' }],
+        },
+        {
+          matrix: { 0: { 0: upper } },
+          items: { 0: { a: upper } },
+          users: { name: upper },
+        },
+        true,
+      ),
+    ).toEqual({
+      matrix: [['ONE', { '0': 'two' }]],
+      items: [{ a: 'ONE' }, { '0': { a: 'two' } }],
+      users: [{ name: 'ALICE' }, { name: 'BOB' }],
+    });
+
+    // Shared field-level config containing numeric field key '0' transforms fields on
+    // plain object rows without applying '0' to non-object items (primitives, nested
+    // arrays, Maps), while pure indexed configs still transform row objects and non-object items
+    const customMap = new Map([['k', 1]]);
+    expect(
+      transformKeySubmitValue(
+        {
+          sharedNumericField: [
+            { '0': 'one', name: 'alice' },
+            { '0': 'two', name: 'bob' },
+          ],
+          sharedNestedNumericField: [
+            { '0': { label: 'one' }, name: 'alice' },
+            { '0': { label: 'two' }, name: 'bob' },
+          ],
+          mixedNonObjects: [['nested'], 'raw', customMap],
+          indexedPrimitives: ['raw', ['nested']],
+          indexedArrayItem: [['a', 'b'], 'raw'],
+          pureIndexedRow: [{ name: 'alice' }, { name: 'bob' }],
+        },
+        {
+          sharedNumericField: { '0': upper, name: upper },
+          sharedNestedNumericField: {
+            '0': { label: upper },
+            name: upper,
+          },
+          mixedNonObjects: {
+            '0': upper,
+            name: upper,
+          },
+          indexedPrimitives: {
+            0: upper,
+          },
+          indexedArrayItem: {
+            0: (arr: string[]) => arr.join('-'),
+          },
+          pureIndexedRow: {
+            0: (row: { name: string }) => ({ ...row, tagged: true }),
+          },
+        },
+        true,
+      ),
+    ).toEqual({
+      sharedNumericField: [
+        { '0': 'ONE', name: 'ALICE' },
+        { '0': 'TWO', name: 'BOB' },
+      ],
+      sharedNestedNumericField: [
+        { '0': { label: 'ONE' }, name: 'ALICE' },
+        { '0': { label: 'TWO' }, name: 'BOB' },
+      ],
+      mixedNonObjects: [['nested'], 'raw', customMap],
+      indexedPrimitives: ['RAW', ['nested']],
+      indexedArrayItem: ['a-b', 'raw'],
+      pureIndexedRow: [{ name: 'alice', tagged: true }, { name: 'bob' }],
+    });
+
+    // Disabled/inactive entries (undefined, null, empty nested objects, cyclic empty
+    // containers) must not demote an indexed transform map into a shared field config
+    const cyclicEmpty: DataFormatMapType = {};
+    cyclicEmpty.self = cyclicEmpty;
+
+    expect(
+      transformKeySubmitValue(
+        {
+          usersWithUndefined: [{ name: 'ann' }, { name: 'bob' }],
+          usersWithNull: [{ name: 'ann' }, { name: 'bob' }],
+          usersWithEmptyObj: [{ name: 'ann' }, { name: 'bob' }],
+          usersWithCyclicEmpty: [{ name: 'ann' }, { name: 'bob' }],
+          unconfiguredNestedArray: [['a', null]],
+          title: 'hi',
+        },
+        {
+          usersWithUndefined: {
+            0: { name: upper },
+            disabled: undefined,
+          },
+          usersWithNull: {
+            0: { name: upper },
+            disabled: null,
+          },
+          usersWithEmptyObj: {
+            0: { name: upper },
+            disabled: {},
+            nestedEmpty: { a: undefined, b: null },
+          },
+          usersWithCyclicEmpty: {
+            0: { name: upper },
+            disabled: cyclicEmpty,
+          },
+          title: upper,
+        },
+        true,
+      ),
+    ).toEqual({
+      usersWithUndefined: [{ name: 'ANN' }, { name: 'bob' }],
+      usersWithNull: [{ name: 'ANN' }, { name: 'bob' }],
+      usersWithEmptyObj: [{ name: 'ANN' }, { name: 'bob' }],
+      usersWithCyclicEmpty: [{ name: 'ANN' }, { name: 'bob' }],
+      unconfiguredNestedArray: [['a', null]],
+      title: 'HI',
+    });
+
+    // Mixed shared + per-index object override preserves baseline per-index priority
+    // when the row does not own a matching numeric field, while pure numeric field configs
+    // on object rows (full or partial row match) transform field '0' instead of the whole row
+    expect(
+      transformKeySubmitValue(
+        {
+          mixedIndexOverride: [{ name: 'ann' }, { name: 'bob' }],
+          mixedEmptyObjectOverride: [{ name: 'ann' }, { name: 'bob' }],
+          mixedDisabledObjectOverride: [{ name: 'ann' }, { name: 'bob' }],
+          mixedNullIndexFallback: [{ name: 'ann' }, { name: 'bob' }],
+          mixedUndefinedIndexFallback: [{ name: 'ann' }, { name: 'bob' }],
+          pureNumericFieldAllRows: [{ '0': 'one' }, { '0': 'two' }],
+          pureNumericFieldPartialRows: [{ '0': 'one' }, { name: 'bob' }],
+          pureNumericFieldMixedArray: [{ '0': 'one' }, 'raw'],
+          pureIndexedRowMixedArray: [{ name: 'alice' }, 'raw'],
+          nilHeadMixedArray: [null, 'raw'],
+          pureNumericNestedFieldAllRows: [
+            { '0': { a: 'one' } },
+            { '0': { a: 'two' } },
+          ],
+          inactiveOnlyConfig: [{ name: 'keep' }],
+          nilOnlyIndexed: [null],
+        },
+        {
+          mixedIndexOverride: {
+            0: { name: (value: string) => `SPECIAL:${value}` },
+            name: upper,
+          },
+          mixedEmptyObjectOverride: {
+            0: {},
+            name: upper,
+          },
+          mixedDisabledObjectOverride: {
+            0: { name: undefined },
+            name: upper,
+          },
+          mixedNullIndexFallback: {
+            0: null,
+            name: upper,
+          },
+          mixedUndefinedIndexFallback: {
+            0: undefined,
+            name: upper,
+          },
+          pureNumericFieldAllRows: {
+            '0': upper,
+          },
+          pureNumericFieldPartialRows: {
+            '0': upper,
+          },
+          pureNumericFieldMixedArray: {
+            '0': upper,
+          },
+          pureIndexedRowMixedArray: {
+            0: (row: { name: string }) => ({ ...row, tagged: true }),
+          },
+          nilHeadMixedArray: {
+            0: (value: unknown) => `${String(value)}_0`,
+          },
+          pureNumericNestedFieldAllRows: {
+            '0': { a: upper },
+          },
+          inactiveOnlyConfig: {
+            0: undefined,
+          },
+          nilOnlyIndexed: {
+            0: (value: unknown) => `${String(value)}_0`,
+          },
+        },
+        false,
+        true,
+      ),
+    ).toEqual({
+      mixedIndexOverride: [{ name: 'SPECIAL:ann' }, { name: 'BOB' }],
+      mixedEmptyObjectOverride: [{ name: 'ann' }, { name: 'BOB' }],
+      mixedDisabledObjectOverride: [{ name: 'ann' }, { name: 'BOB' }],
+      mixedNullIndexFallback: [{ name: 'ANN' }, { name: 'BOB' }],
+      mixedUndefinedIndexFallback: [{ name: 'ANN' }, { name: 'BOB' }],
+      pureNumericFieldAllRows: [{ '0': 'ONE' }, { '0': 'TWO' }],
+      pureNumericFieldPartialRows: [{ '0': 'ONE' }, { name: 'bob' }],
+      pureNumericFieldMixedArray: [{ '0': 'ONE' }, 'raw'],
+      pureIndexedRowMixedArray: [{ name: 'alice', tagged: true }, 'raw'],
+      nilHeadMixedArray: ['null_0', 'raw'],
+      pureNumericNestedFieldAllRows: [
+        { '0': { a: 'ONE' } },
+        { '0': { a: 'TWO' } },
+      ],
+      inactiveOnlyConfig: [{ name: 'keep' }],
+      nilOnlyIndexed: ['null_0'],
+    });
   });
 });

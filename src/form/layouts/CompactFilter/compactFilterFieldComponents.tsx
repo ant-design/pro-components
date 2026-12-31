@@ -143,3 +143,7 @@ export const compactFilterFieldComponents = {
     valueType: 'switch',
   }),
 } as const;
+
+export const isSearchSelect = (type: unknown) =>
+  type === compactFilterFieldComponents.searchSelect ||
+  type === ProFormSelect.SearchSelect;

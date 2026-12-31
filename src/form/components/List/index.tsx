@@ -275,8 +275,13 @@ function ProFormList<T = Record<string, unknown>>(
   }, [proFormContext.formRef]);
 
   useEffect(() => {
-    // 如果 setFieldValueType 和 props.name 不存在不存入
-    if (!setFieldValueType || !props.name) {
+    // 如果 setFieldValueType 和 props.name 不存在不存入（保留数字 0）
+    if (
+      !setFieldValueType ||
+      props.name === undefined ||
+      props.name === null ||
+      props.name === ''
+    ) {
       return;
     }
 
