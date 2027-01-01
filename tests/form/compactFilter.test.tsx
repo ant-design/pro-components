@@ -42,6 +42,21 @@ describe('CompactFilter', () => {
       ).toBe(true);
     });
   };
+  // 「面板节点还在 DOM 里」不能说明面板没关：关闭动画期间节点仍在。
+  // 判断仍打开要看 popover 没有进入 hidden / leave 状态
+  const expectPanelOpen = async (testId: string) => {
+    await waitFor(() => {
+      const live = screen.getAllByTestId(testId).filter((panel) => {
+        const popoverClass =
+          panel.closest('.ant-popover, .custom-popover')?.className ?? '';
+        return (
+          !popoverClass.includes('-popover-hidden') &&
+          !popoverClass.includes('-leave')
+        );
+      });
+      expect(live.length).toBeGreaterThan(0);
+    });
+  };
 
   it('🪕 search button is an antd default button and becomes a text button for borderless variants', async () => {
     const { renderToString } = await import('react-dom/server');
@@ -6150,7 +6165,7 @@ describe('CompactFilter', () => {
     // 校验与清除按钮读同一份 fieldProps：函数形态同样不提交
     expect(screen.getByTestId('compact-filter-range-error')).toBeTruthy();
     expect(formRef.current?.getFieldValue('span')).toBeUndefined();
-    expect(screen.getByTestId('compact-filter-panel')).toBeTruthy();
+    await expectPanelOpen('compact-filter-panel');
   });
 
   it('🪕 confirming a newly added range without values still abandons it when allowEmpty is set', async () => {
@@ -6216,7 +6231,7 @@ describe('CompactFilter', () => {
 
     // 起始端被显式禁止为空却还空着：不提交，面板保持打开并标出起始端
     fireEvent.click(screen.getByTestId('compact-filter-confirm'));
-    expect(screen.getByTestId('compact-filter-panel')).toBeTruthy();
+    await expectPanelOpen('compact-filter-panel');
     expect(formRef.current?.getFieldValue('span')).toBeUndefined();
     expect(onChange).not.toHaveBeenCalled();
     const errorNode = screen.getByTestId('compact-filter-range-error');
@@ -6293,6 +6308,13 @@ describe('CompactFilter', () => {
     expect(inputs[0].closest('.ant-input-number')?.className).toContain(
       'ant-input-number-status-error',
     );
+
+    // 把最大值也清掉后草稿双空：双空不违规，提示消失；再确认即放弃添加
+    fireEvent.change(inputs[1], { target: { value: '' } });
+    expect(screen.queryByTestId('compact-filter-range-error')).toBeNull();
+    fireEvent.click(screen.getByTestId('compact-filter-confirm'));
+    await expectPanelClosed('compact-filter-panel');
+    expect(screen.queryByTestId('compact-filter-tag-amount')).toBeNull();
   });
 
   it('🪕 a rejected range confirm does not leak into the next editing session', async () => {
@@ -6359,10 +6381,70 @@ describe('CompactFilter', () => {
     await expectFreshPanel();
   });
 
-  it('🪕 an external reset keeps the rejected hint while the draft is unchanged', async () => {
+  it('🪕 an external reset empties a rejected range draft and clears its hint', async () => {
     const formRef = React.createRef<ProFormInstance>();
+    const onChange = vi.fn();
     render(
       <CompactFilter formRef={formRef}>
+        <CompactFilter.dateRange
+          name="span"
+          label="范围"
+          fieldProps={{ allowEmpty: [false, true], onChange }}
+        />
+      </CompactFilter>,
+    );
+    fireEvent.click(await screen.findByTestId('compact-filter-add'));
+    fireEvent.click(await screen.findByTestId('compact-filter-add-span'));
+    const fields = await screen.findByTestId('compact-filter-range-fields');
+    const endInput = fields.querySelectorAll('.ant-picker-input input')[1];
+    fireEvent.mouseDown(endInput as HTMLInputElement);
+    fireEvent.click(endInput as HTMLInputElement);
+    const cell = await waitFor(() => {
+      const dropdowns = Array.from(
+        document.querySelectorAll<HTMLElement>(
+          '.ant-picker-dropdown:not(.ant-picker-dropdown-hidden)',
+        ),
+      );
+      const target = dropdowns
+        .at(-1)
+        ?.querySelector<HTMLElement>('td[title="2016-11-20"]');
+      expect(target).toBeTruthy();
+      return target!;
+    });
+    fireEvent.click(cell);
+    fireEvent.click(screen.getByTestId('compact-filter-confirm'));
+    expect(screen.getByTestId('compact-filter-range-error').textContent).toBe(
+      '开始日期不能为空',
+    );
+
+    // 重置把草稿同步成双空：双空不违反 allowEmpty，提示随之消失
+    act(() => {
+      formRef.current?.resetFields();
+    });
+    await waitFor(() => {
+      const inputs = Array.from(
+        screen
+          .getAllByTestId('compact-filter-range-fields')
+          .at(-1)!
+          .querySelectorAll('input'),
+      );
+      expect(inputs.map((input) => input.value)).toEqual(['', '']);
+    });
+    expect(screen.queryByTestId('compact-filter-range-error')).toBeNull();
+
+    // 再次确认即放弃添加：面板关闭、不留标签，并按空范围通知一次
+    fireEvent.click(screen.getByTestId('compact-filter-confirm'));
+    await expectPanelClosed('compact-filter-panel');
+    expect(screen.queryByTestId('compact-filter-tag-span')).toBeNull();
+    expect(onChange).toHaveBeenCalledTimes(1);
+    expect(onChange).toHaveBeenCalledWith(null, ['', '']);
+  });
+
+  it('🪕 resetting an unrelated field keeps a rejected range draft and its hint', async () => {
+    const formRef = React.createRef<ProFormInstance>();
+    render(
+      <CompactFilter formRef={formRef} initialValues={{ other: 'x' }}>
+        <CompactFilter.text name="other" label="其他" />
         <CompactFilter.dateRange
           name="span"
           label="范围"
@@ -6390,17 +6472,30 @@ describe('CompactFilter', () => {
     });
     fireEvent.click(cell);
     fireEvent.click(screen.getByTestId('compact-filter-confirm'));
-
-    // 重置没有改动词草稿：再确认仍会被拒绝，所以提示要保留
-    act(() => {
-      formRef.current?.resetFields();
-    });
     expect(screen.getByTestId('compact-filter-range-error').textContent).toBe(
       '开始日期不能为空',
     );
+
+    // 只重置无关字段不碰这份草稿：输入值和提示都保持原样
+    act(() => {
+      formRef.current?.resetFields(['other']);
+    });
+    expect(
+      (
+        screen
+          .getAllByTestId('compact-filter-range-fields')
+          .at(-1)!
+          .querySelectorAll('input') as NodeListOf<HTMLInputElement>
+      )[1].value,
+    ).toBe('2016-11-20');
+    expect(screen.getByTestId('compact-filter-range-error').textContent).toBe(
+      '开始日期不能为空',
+    );
+
+    // 再次确认仍被拒绝：面板保持打开，值不写入
     fireEvent.click(screen.getByTestId('compact-filter-confirm'));
+    await expectPanelOpen('compact-filter-panel');
     expect(formRef.current?.getFieldValue('span')).toBeUndefined();
-    expect(screen.getByTestId('compact-filter-panel')).toBeTruthy();
   });
 
   it('🪕 wrap suffix spacing follows the clear icon that is actually rendered under disabled/readonly', () => {

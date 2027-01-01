@@ -887,9 +887,12 @@ export const BuiltinRangeFields: React.FC<BuiltinRangeFieldsProps> = ({
     : false;
   // 确认被拒绝的端点由容器记录（confirmRange 校验），这里只负责标红与提示。
   // 只认当前编辑会话的记录：面板每次打开都是新实例，上一个会话的拒绝不跟过来；
-  // 用户改动了被拒绝的端点后，即使新值仍为空也不再标红
+  // 用户改动了被拒绝的端点后，即使新值仍为空也不再标红。
+  // 草稿变成双空（重置，或把另一端也清掉）后不再违规，提示随之消失：
+  // 这里复用确认时的同一个判定，显示与校验不会走样
+  const violating = getForbiddenEmptySides(rangeDraft, fieldProps.allowEmpty);
   const rejected =
-    rejectedEmptySides?.session === rangeEditSession
+    violating && rejectedEmptySides?.session === rangeEditSession
       ? rejectedEmptySides
       : null;
   const [startDraftKey, endDraftKey] = getRejectedDraftKeys(rangeDraft);
