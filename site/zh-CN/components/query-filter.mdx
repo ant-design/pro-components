@@ -167,7 +167,7 @@ order: 1
 
 ## 紧凑筛选
 
-CompactFilter 把所有筛选条件收进一个单行输入框（框体基于 antd `Input.Search`）：已选条件以「字段名: 值」标签展示在框内（多选值用 ` | ` 连接、范围用 ` - ` 连接），框尾是「点击此处添加筛选条件」输入区，框内右侧是清除按钮（`allowClear` 形态，无搜索条件时隐藏；默认横向滚动溢出时其旁出现「查看全部」列表图标），框体右侧是搜索按钮（`enterButton`）。`size`、`variant`、`status`、`disabled` 等透传 antd Input。
+CompactFilter 把所有筛选条件收进一个单行输入框（框体基于 antd `Input.Search`）：已选条件以「字段名: 值」标签展示在框内（多选值用 ` | ` 连接、范围用 ` - ` 连接），框尾是「点击此处添加筛选条件」输入区，框内右侧是清除按钮（`allowClear` 形态，无搜索条件且框尾没有输入时隐藏；默认横向滚动模式有条件溢出时其旁出现「查看全部」列表图标），框体右侧是搜索按钮（`enterButton`）。`size`、`variant`、`status`、`disabled` 等透传 antd Input。
 
 点击添加区弹出字段列表：选择文本字段时在框尾输入框左侧显示「字段名:」前缀，输入回车即生成标签（空输入按 Backspace 先清除前缀，再按删除上一个标签）；选择单选/多选/范围字段时弹出对应选值面板（单选点选立即回填，多选与范围确定/取消，内置数字/日期/时间范围采用上下两行独立起止控件）；也可直接在框尾打字回车作为关键字。点击已有标签可在下方弹层编辑、点 × 移除。标签溢出默认单行横向滚动（`overflow="scroll"`，自动滚到尾部并支持底部 overlay 细滚动条与「查看全部」浮层；全部字段都已选择时点添加区提示没有更多筛选条件），`overflow="wrap"` 时换行展示。
 
@@ -290,12 +290,12 @@ LightFilter 除了继承 ProForm 的 API 以外还支持下面的属性。
 
 CompactFilter 除了继承 ProForm 的 API 以外还支持下面的属性。其余 props 与 QueryFilter / LightFilter 同构（`initialValues`、`onFinish`、`onValuesChange`、`formRef`、`submitter` 等），字段助手与 LightFilter 对齐，共 25 个：`input`、`password`、`text`、`textArea`、`select`、`searchSelect`、`treeSelect`、`cascader`、`digit`、`digitRange`、`slider`、`date`、`dateTime`、`time`、`timeRange`、`dateRange`、`dateTimeRange`、`weekRange`、`monthRange`、`quarterRange`、`yearRange`、`timePickerRange`、`checkboxGroup`、`fieldSet`、`switch`，用法如 `<CompactFilter.select name label valueEnum />`。
 
-CompactFilter 为手动提交：标签的增删与编辑不会自动触发 `onFinish`；点击右侧搜索按钮（或在添加区空回车）才提交；清除按钮清除所有条件并立即以空条件通知 `onReset`（ProTable 场景立即重新查询）。搜索按钮为带搜索 icon 的 antd 默认（描边）按钮，不使用主色实心样式；`variant` 为 `borderless` / `filled` / `underlined` 时按钮降级为文字按钮。`submitter={false}` 或 `submitter.render={false}` 时隐藏搜索按钮与清除按钮（回车仍可提交，除非 `isKeyPressSubmit={false}`），`submitter.submitButtonProps/resetButtonProps` 为 `false` 时分别隐藏（隐藏搜索按钮时清除按钮仍清除全部条件），顶层 `loading`（boolean 或 `{ delay }`）与 `submitButtonProps.loading` 会反映到搜索按钮；自定义 `submitter.render` 的结果仍渲染在框外，其重置按钮恢复初始条件。`readonly` 时标签不可编辑/删除、添加区不可输入。`autoFocusFirstInput` 默认 `false`，开启时只聚焦添加区，不聚焦隐藏字段。
+CompactFilter 为手动提交：标签的增删与编辑不会自动触发 `onFinish`；点击右侧搜索按钮（或在添加区空回车）才提交；清除按钮清除所有条件并立即以空条件通知 `onReset`（ProTable 场景立即重新查询）。搜索按钮为带搜索 icon 的 antd 默认（描边）按钮，不使用主色实心样式；输入框 `variant`（自身 prop 或 ConfigProvider 配置）为 `borderless` / `filled` / `underlined` 时按钮降级为文字按钮。`submitter={false}` 或 `submitter.render={false}` 时隐藏搜索按钮与清除按钮（回车仍可提交，除非 `isKeyPressSubmit={false}`），`submitter.submitButtonProps/resetButtonProps` 为 `false` 时分别隐藏（隐藏搜索按钮时清除按钮仍清除全部条件），顶层 `loading`（boolean 或 `{ delay }`）与 `submitButtonProps.loading` 会反映到搜索按钮；自定义 `submitter.render` 的结果仍渲染在框外，其重置按钮恢复初始条件。`readonly` 时标签不可编辑/删除、添加区不可输入。`autoFocusFirstInput` 默认 `false`，开启时只聚焦添加区，不聚焦隐藏字段。
 
 | 参数                | 说明                                                                 | 类型                                                                                                                        | 默认值           |
 | ------------------- | -------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- | ---------------- |
 | defaultActiveFields | 默认展示为标签的字段 name 列表（仅初始生效，空数组等同未配置，嵌套 name 用点路径）；未配置时初始值中有值的字段默认展示，其余通过框尾添加区动态添加 | `string[]`                                                                                                                  | -                |
-| overflow            | 标签溢出时的展示方式，`scroll` 单行横向滚动，`wrap` 换行展示        | `'scroll' \| 'wrap'`                                                                                                        | `'scroll'`       |
+| overflow            | 标签溢出时的展示方式，`scroll` 单行横向滚动，`wrap` 换行展示         | `'scroll' \| 'wrap'`                                                                                                       | `'scroll'`       |
 | placeholder         | 框尾添加区的占位文案                                                 | `string`                                                                                                                    | `'点击此处添加筛选条件'`（locale） |
 | variant             | 输入框样式变体，透传 antd Input 的 variant，未配置跟随 antd Input 默认 | `'outlined' \| 'filled' \| 'borderless' \| 'underlined'`                                                                                    | -                |
 | status              | 校验状态，透传 antd Input 的 status                                  | `'error' \| 'warning'`                                                                                                       | -                |
