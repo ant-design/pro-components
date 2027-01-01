@@ -1578,8 +1578,13 @@ const CompactFilterContainer: React.FC<{
                   : pendingTextField.key
               }`)
             : undefined;
+          // 补位清除按钮不受 disabled/readonly 影响照常渲染；antd 原生 allowClear
+          // 图标在 disabled/readonly 下隐藏，此时 suffix 没有可见内容，不预留留白
           const hasWrapSuffix =
-            overflow === 'wrap' && showClear && (hasConditions || !!keyword);
+            overflow === 'wrap' &&
+            showClear &&
+            (hasConditions || !!keyword) &&
+            (!showSearch || !keyword || !interactiveDisabled);
           const searchProps: React.ComponentProps<typeof Input.Search> = {
             ref: tailRef,
             className: clsx(

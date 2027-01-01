@@ -5433,6 +5433,47 @@ describe('CompactFilter', () => {
     ).toBe(true);
   });
 
+  it('🪕 wrap suffix spacing follows the clear icon that is actually rendered under disabled/readonly', () => {
+    const ui = (disabled: boolean, readonly: boolean, hideSearch: boolean) => (
+      <CompactFilter
+        overflow="wrap"
+        disabled={disabled}
+        readonly={readonly}
+        submitter={hideSearch ? { submitButtonProps: false } : undefined}
+      >
+        <CompactFilter.input name="keyword" label="关键词" />
+      </CompactFilter>
+    );
+    const hasWrapSuffixClass = (container: HTMLElement) =>
+      !!container.querySelector(
+        '.ant-pro-form-compact-filter-search-wrap-has-suffix',
+      );
+    const nativeClearHidden = (container: HTMLElement) =>
+      !!container.querySelector('.ant-input-clear-icon-hidden');
+
+    // 1. 带搜索按钮：尾部输入后由 antd 原生 allowClear 图标承担清除
+    const { container, rerender } = render(ui(false, false, false));
+    const tail = container.querySelector(
+      '.ant-pro-form-compact-filter-search input',
+    ) as HTMLInputElement;
+    fireEvent.change(tail, { target: { value: 'abc' } });
+    expect(hasWrapSuffixClass(container)).toBe(true);
+    expect(nativeClearHidden(container)).toBe(false);
+
+    // disabled / readonly 下原生图标隐藏：suffix 无可见内容，不再预留留白
+    rerender(ui(true, false, false));
+    expect(hasWrapSuffixClass(container)).toBe(false);
+    expect(nativeClearHidden(container)).toBe(true);
+    rerender(ui(false, true, false));
+    expect(hasWrapSuffixClass(container)).toBe(false);
+    expect(nativeClearHidden(container)).toBe(true);
+
+    // 恢复可用后图标重新出现，留白恢复
+    rerender(ui(false, false, false));
+    expect(hasWrapSuffixClass(container)).toBe(true);
+    expect(nativeClearHidden(container)).toBe(false);
+  });
+
   it('🪕 builtin dateRange adapts onPanelChange for controlled pickerValue on both start and end pickers', async () => {
     const onPanelChangeSpy = vi.fn();
 
