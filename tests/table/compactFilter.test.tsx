@@ -48,9 +48,7 @@ describe('ProTable search filterType=compact', () => {
     // 添加名称条件并编辑：手动提交，不应触发 request
     fireEvent.click(await screen.findByTestId('compact-filter-add'));
     fireEvent.click(await screen.findByTestId('compact-filter-add-name'));
-    const input = container.querySelector(
-      '.ant-pro-form-compact-filter-tag-input',
-    )!;
+    const input = await screen.findByPlaceholderText('请输入名称');
     fireEvent.change(input, { target: { value: 'hello' } });
     fireEvent.keyDown(input, { key: 'Enter' });
     // 等请求防抖（默认 20ms）完全过去再断言编辑未触发查询，

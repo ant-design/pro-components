@@ -22,8 +22,8 @@ import ProFormTextArea from '../../components/TextArea';
 import ProFormTreeSelect from '../../components/TreeSelect';
 
 /**
- * 字段在 CompactFilter 中的编辑形态（对齐 DevUI CategorySearch）：
- * text 原地编辑、select 单选/多选列表、multiple 复选列表、
+ * 字段在 CompactFilter 中的编辑形态：
+ * text 尾部前缀新增与弹层编辑、select 单选/多选列表、multiple 复选列表、
  * range 范围面板、generic 通用控件面板。
  */
 export type CompactFilterFieldKind =
@@ -72,7 +72,7 @@ export const compactFilterFieldComponents = {
     valueType: 'password',
   }),
   text: createCompactFilterField(ProFormText, 'text', { valueType: 'text' }),
-  textArea: createCompactFilterField(ProFormTextArea, 'text', {
+  textArea: createCompactFilterField(ProFormTextArea, 'generic', {
     valueType: 'textarea',
   }),
   select: createCompactFilterField(ProFormSelect, 'select', {
