@@ -801,7 +801,7 @@ describe('LightFilter', () => {
     });
   });
 
-  it(' 🪕 LightFilter embedded date/time pickers stay borderless and retain the FieldLabel focus ring', async () => {
+  it(' 🪕 LightFilter embedded date/time pickers stay borderless without outer FieldLabel focus outline', async () => {
     const { container } = render(
       <LightFilter
         variant="outlined"
@@ -838,12 +838,12 @@ describe('LightFilter', () => {
       expect(picker.className).not.toContain('ant-picker-outlined');
     });
 
-    // 外层 FieldLabel 保留内缩焦点环，内嵌 picker 边框、阴影与焦点环被抑制
+    // 外层 FieldLabel 不叠加蓝色聚焦外框，内嵌 picker 边框、阴影与焦点环保持被抑制
     const injectedCss = Array.from(document.head.querySelectorAll('style'))
       .map((node) => node.textContent || '')
       .join('\n');
-    expect(injectedCss).toMatch(
-      /\.ant-pro-core-field-label:not\(\.ant-pro-core-field-label-disabled\):has\(:focus-visible\)\{[^}]*outline:[^;]*solid[^}]*outline-offset:\s*-/,
+    expect(injectedCss).not.toMatch(
+      /\.ant-pro-core-field-label:not\(\.ant-pro-core-field-label-disabled\)(?::focus-visible|:has\(:focus-visible\))/,
     );
     const pickerFocusMatch = injectedCss.match(
       /\.ant-pro-core-field-label\s+\.ant-picker\.ant-picker:not\(\.ant-picker-disabled\):has\(input:focus-visible\)[^{]*\{([^}]*)\}/,
@@ -2505,7 +2505,7 @@ describe('LightFilter', () => {
       expect(innerSelect?.className).toContain('ant-select-borderless');
     });
 
-    // 抑制内嵌 select/picker 的焦点环，保留 RangePicker 底部激活条和外层 FieldLabel 焦点环
+    // 抑制内嵌 select/picker 的焦点环且外层 FieldLabel 不叠加蓝框，保留 RangePicker 底部激活条
     const injectedCss = Array.from(document.head.querySelectorAll('style'))
       .map((node) => node.textContent || '')
       .join('\n');
@@ -2524,8 +2524,8 @@ describe('LightFilter', () => {
     expect(injectedCss).not.toMatch(
       /\.ant-picker-active-bar\{[^}]*display:\s*none/,
     );
-    expect(injectedCss).toMatch(
-      /\.ant-pro-core-field-label:not\(\.ant-pro-core-field-label-disabled\):has\(:focus-visible\)\{[^}]*outline:[^;]*solid[^}]*outline-offset:\s*-/,
+    expect(injectedCss).not.toMatch(
+      /\.ant-pro-core-field-label:not\(\.ant-pro-core-field-label-disabled\)(?::focus-visible|:has\(:focus-visible\))/,
     );
   });
 
