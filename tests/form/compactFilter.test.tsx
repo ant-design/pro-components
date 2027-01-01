@@ -3823,6 +3823,7 @@ describe('CompactFilter', () => {
               {
                 separator: '至',
                 separatorWidth: 40,
+                id: 'amount-range',
                 onChange: digitOnChange,
               } as Record<string, unknown>
             }
@@ -3855,7 +3856,12 @@ describe('CompactFilter', () => {
       const digitFields = await screen.findByTestId(
         'compact-filter-range-fields',
       );
-      const [, maxInput] = Array.from(digitFields.querySelectorAll('input'));
+      const [minInput, maxInput] = Array.from(
+        digitFields.querySelectorAll('input'),
+      );
+      // 字符串 id 只落在起始端
+      expect(minInput.id).toBe('amount-range');
+      expect(maxInput.id).toBe('');
       fireEvent.change(maxInput, { target: { value: '50' } });
       fireEvent.click(screen.getByTestId('compact-filter-confirm'));
       await expectPanelClosed('compact-filter-panel');
@@ -5851,6 +5857,91 @@ describe('CompactFilter', () => {
     await screen.findByTestId('compact-filter-add-c');
     expect(formRef.current?.getFieldValue('a')).toBe(2);
     expectTagA('2');
+  });
+
+  it('🪕 builtin dateRange applies fieldProps className/style/id to the panel and honors allowEmpty', async () => {
+    const formRef = React.createRef<ProFormInstance>();
+    render(
+      <CompactFilter
+        formRef={formRef}
+        defaultActiveFields={['span', 'plain']}
+        initialValues={{
+          span: [dayjs('2026-05-10'), dayjs('2026-05-20')],
+          plain: [dayjs('2026-06-01'), dayjs('2026-06-02')],
+        }}
+      >
+        <CompactFilter.dateRange
+          name="span"
+          label="范围"
+          fieldProps={
+            {
+              className: 'custom-range-panel',
+              style: { width: 420 },
+              id: { start: 'span-start', end: 'span-end' },
+              allowEmpty: [false, true],
+            } as Record<string, unknown>
+          }
+        />
+        <CompactFilter.dateRange
+          name="plain"
+          label="字符串 id"
+          fieldProps={{ id: 'plain-range' } as Record<string, unknown>}
+        />
+      </CompactFilter>,
+    );
+    fireEvent.click(await screen.findByTestId('compact-filter-tag-span'));
+    const fields = (await screen.findByTestId(
+      'compact-filter-range-fields',
+    )) as HTMLElement;
+    // 与 RangePicker 一致：className / style 落在整个范围控件（这里是两端点容器）上，
+    // id 按端点拆分：{ start, end } 各落到一端
+    expect(fields.className).toContain('custom-range-panel');
+    expect(fields.style.width).toBe('420px');
+    const [startInput, endInput] = Array.from(
+      fields.querySelectorAll('.ant-picker-input input'),
+    ) as HTMLInputElement[];
+    expect(startInput.id).toBe('span-start');
+    expect(endInput.id).toBe('span-end');
+
+    // allowEmpty[0]=false：起始端没有清除按钮，删空输入再确认后表单值与标签
+    // 都保持不变；结束端保留清除按钮
+    const startPicker = startInput.closest('.ant-picker') as HTMLElement;
+    const endPicker = endInput.closest('.ant-picker') as HTMLElement;
+    expect(startPicker.querySelector('.ant-picker-clear')).toBeNull();
+    expect(endPicker.querySelector('.ant-picker-clear')).toBeTruthy();
+    fireEvent.change(startInput, { target: { value: '' } });
+    fireEvent.click(screen.getByTestId('compact-filter-confirm'));
+    await expectPanelClosed('compact-filter-panel');
+    expect(screen.getByTestId('compact-filter-tag-span').textContent).toContain(
+      '2026-05-10 - 2026-05-20',
+    );
+    expect(
+      (formRef.current?.getFieldValue('span') as dayjs.Dayjs[]).map((d) =>
+        d.format('YYYY-MM-DD'),
+      ),
+    ).toEqual(['2026-05-10', '2026-05-20']);
+
+    // 结束端点清除按钮清空后确认得到单边范围
+    fireEvent.click(screen.getByTestId('compact-filter-tag-span'));
+    const fields2 = (await screen.findByTestId(
+      'compact-filter-range-fields',
+    )) as HTMLElement;
+    const endPicker2 = fields2.querySelectorAll('.ant-picker')[1];
+    fireEvent.click(endPicker2.querySelector('.ant-picker-clear')!);
+    fireEvent.click(screen.getByTestId('compact-filter-confirm'));
+    await expectPanelClosed('compact-filter-panel');
+    expect(screen.getByTestId('compact-filter-tag-span').textContent).toContain(
+      '≥ 2026-05-10',
+    );
+
+    // 字符串 id 只落在起始端
+    fireEvent.click(screen.getByTestId('compact-filter-tag-plain'));
+    const plainInputs = Array.from(
+      (
+        await screen.findByTestId('compact-filter-range-fields')
+      ).querySelectorAll('.ant-picker-input input'),
+    ) as HTMLInputElement[];
+    expect(plainInputs.map((input) => input.id)).toEqual(['plain-range', '']);
   });
 
   it('🪕 wrap suffix spacing follows the clear icon that is actually rendered under disabled/readonly', () => {

@@ -278,6 +278,28 @@ export const resolveRangeDisabled = (
   return [flag, flag];
 };
 
+/** allowEmpty 显式禁止的端点；未配置时返回 null，沿用单边范围可用的默认行为 */
+export const resolveRangeAllowEmpty = (
+  allowEmpty: unknown,
+): [boolean, boolean] | null => {
+  if (allowEmpty === undefined || allowEmpty === null) return null;
+  if (Array.isArray(allowEmpty)) {
+    return [allowEmpty[0] !== false, allowEmpty[1] !== false];
+  }
+  const flag = allowEmpty !== false;
+  return [flag, flag];
+};
+
+/** 与 RangePicker 一致：字符串 id 落在起始端，{ start, end } 分别落到两端 */
+const resolveSideId = (raw: unknown, side: 0 | 1): string | undefined => {
+  if (typeof raw === 'string') return side === 0 ? raw : undefined;
+  if (!raw || typeof raw !== 'object') return undefined;
+  const value = (raw as { start?: unknown; end?: unknown })[
+    side === 0 ? 'start' : 'end'
+  ];
+  return typeof value === 'string' ? value : undefined;
+};
+
 /** 范围确认的最终值是否与表单当前值相同：数组逐端点比较（日期按时间戳），其余深比较 */
 export const isSameRangeValue = (a: unknown, b: unknown): boolean => {
   if (Array.isArray(a) && Array.isArray(b)) {
@@ -811,6 +833,22 @@ export const BuiltinRangeFields: React.FC<BuiltinRangeFieldsProps> = ({
     fieldProps.disabled,
     interactiveDisabled,
   );
+  // 未配置 allowEmpty 时保持单边范围可用；显式为 false 的端点不提供清除按钮
+  //（忽略调用方的 allowClear），其余情况沿用调用方配置
+  const allowEmptySides = resolveRangeAllowEmpty(fieldProps.allowEmpty);
+  const startClearable = allowEmptySides ? allowEmptySides[0] : true;
+  const endClearable = allowEmptySides ? allowEmptySides[1] : true;
+  const startAllowClear = startClearable
+    ? (fieldProps.allowClear as boolean | undefined)
+    : false;
+  const endAllowClear = endClearable
+    ? (fieldProps.allowClear as boolean | undefined)
+    : false;
+  // RangePicker 是单个控件，其 className / style 落在两端点的容器上，id 分到两端输入框
+  const wrapperClassName = fieldProps.className as string | undefined;
+  const wrapperStyle = fieldProps.style as React.CSSProperties | undefined;
+  const startId = resolveSideId(fieldProps.id, 0);
+  const endId = resolveSideId(fieldProps.id, 1);
   const [startLabel, endLabel] = resolveRangeLabels(
     effectiveRangeType,
     intl,
@@ -877,7 +915,12 @@ export const BuiltinRangeFields: React.FC<BuiltinRangeFieldsProps> = ({
     };
     return (
       <div
-        className={clsx(`${compactFilterClassName}-range-fields`, hashId)}
+        className={clsx(
+          `${compactFilterClassName}-range-fields`,
+          wrapperClassName,
+          hashId,
+        )}
+        style={wrapperStyle}
         data-testid="compact-filter-range-fields"
       >
         <div className={clsx(`${compactFilterClassName}-range-field`, hashId)}>
@@ -891,6 +934,7 @@ export const BuiltinRangeFields: React.FC<BuiltinRangeFieldsProps> = ({
             className={clsx(`${compactFilterClassName}-range-control`, hashId)}
             disabled={startDisabled}
             status={startStatus}
+            id={startId}
             aria-label={startLabel}
             placeholder={startPlaceholder}
             value={rangeDraft[0] as string | number | null | undefined}
@@ -914,6 +958,7 @@ export const BuiltinRangeFields: React.FC<BuiltinRangeFieldsProps> = ({
             className={clsx(`${compactFilterClassName}-range-control`, hashId)}
             disabled={endDisabled}
             status={endStatus}
+            id={endId}
             aria-label={endLabel}
             placeholder={endPlaceholder}
             value={rangeDraft[1] as string | number | null | undefined}
@@ -1323,7 +1368,12 @@ export const BuiltinRangeFields: React.FC<BuiltinRangeFieldsProps> = ({
   if (effectiveRangeType === 'timeRange') {
     return (
       <div
-        className={clsx(`${compactFilterClassName}-range-fields`, hashId)}
+        className={clsx(
+          `${compactFilterClassName}-range-fields`,
+          wrapperClassName,
+          hashId,
+        )}
+        style={wrapperStyle}
         data-testid="compact-filter-range-fields"
       >
         {presetStrip}
@@ -1336,10 +1386,12 @@ export const BuiltinRangeFields: React.FC<BuiltinRangeFieldsProps> = ({
           <TimePicker
             {...(sharedPickerProps as React.ComponentProps<typeof TimePicker>)}
             className={clsx(`${compactFilterClassName}-range-control`, hashId)}
+            id={startId}
             disabled={startDisabled}
             status={startStatus}
             aria-label={startLabel}
             placeholder={startPlaceholder}
+            allowClear={startAllowClear}
             value={startDay}
             defaultPickerValue={startDefaultPickerValue}
             pickerValue={startPickerValue}
@@ -1380,10 +1432,12 @@ export const BuiltinRangeFields: React.FC<BuiltinRangeFieldsProps> = ({
           <TimePicker
             {...(sharedPickerProps as React.ComponentProps<typeof TimePicker>)}
             className={clsx(`${compactFilterClassName}-range-control`, hashId)}
+            id={endId}
             disabled={endDisabled}
             status={endStatus}
             aria-label={endLabel}
             placeholder={endPlaceholder}
+            allowClear={endAllowClear}
             value={endDay}
             defaultPickerValue={endDefaultPickerValue}
             pickerValue={endPickerValue}
@@ -1422,7 +1476,12 @@ export const BuiltinRangeFields: React.FC<BuiltinRangeFieldsProps> = ({
 
   return (
     <div
-      className={clsx(`${compactFilterClassName}-range-fields`, hashId)}
+      className={clsx(
+        `${compactFilterClassName}-range-fields`,
+        wrapperClassName,
+        hashId,
+      )}
+      style={wrapperStyle}
       data-testid="compact-filter-range-fields"
     >
       {presetStrip}
@@ -1436,12 +1495,18 @@ export const BuiltinRangeFields: React.FC<BuiltinRangeFieldsProps> = ({
           mode={startControlledMode}
           showTime={resolveSideShowTime(rawShowTime, 0)}
           className={clsx(`${compactFilterClassName}-range-control`, hashId)}
+          id={startId}
           disabled={startDisabled}
           status={startStatus}
           aria-label={startLabel}
           placeholder={startPlaceholder}
+          allowClear={startAllowClear}
           value={startDay}
           defaultPickerValue={startDefaultPickerValue}
+          defaultOpenValue={resolveSideTuple<Dayjs>(
+            fieldProps.defaultOpenValue,
+            0,
+          )}
           pickerValue={startPickerValue}
           onPanelChange={handleStartPanelChange}
           onPickerValueChange={handleStartPickerValueChange}
@@ -1486,12 +1551,18 @@ export const BuiltinRangeFields: React.FC<BuiltinRangeFieldsProps> = ({
           mode={endControlledMode}
           showTime={resolveSideShowTime(rawShowTime, 1)}
           className={clsx(`${compactFilterClassName}-range-control`, hashId)}
+          id={endId}
           disabled={endDisabled}
           status={endStatus}
           aria-label={endLabel}
           placeholder={endPlaceholder}
+          allowClear={endAllowClear}
           value={endDay}
           defaultPickerValue={endDefaultPickerValue}
+          defaultOpenValue={resolveSideTuple<Dayjs>(
+            fieldProps.defaultOpenValue,
+            1,
+          )}
           pickerValue={endPickerValue}
           onPanelChange={handleEndPanelChange}
           onPickerValueChange={handleEndPickerValueChange}
