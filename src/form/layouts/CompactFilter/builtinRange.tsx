@@ -300,25 +300,27 @@ const resolveSideId = (raw: unknown, side: 0 | 1): string | undefined => {
   return typeof value === 'string' ? value : undefined;
 };
 
-/** 范围确认的最终值是否与表单当前值相同：数组逐端点比较（日期按时间戳），其余深比较 */
+const isEmptyEndpoint = (value: unknown) =>
+  value === null || value === undefined;
+
+const isSameEndpoint = (a: unknown, b: unknown): boolean => {
+  // 表单把空端点存成 null，草稿归一后是 undefined，两者都表示该端点为空
+  if (isEmptyEndpoint(a) || isEmptyEndpoint(b)) {
+    return isEmptyEndpoint(a) && isEmptyEndpoint(b);
+  }
+  // Dayjs 的内容不可枚举，同一时刻的两个实例要按时间戳比较；其它端点一律深比较。
+  // 不能用「有 valueOf()」判断日期：普通对象的 valueOf() 返回自身，
+  // normalize / getValueProps 每次重建的对象会被当成不同
+  if (dayjs.isDayjs(a) && dayjs.isDayjs(b)) return a.valueOf() === b.valueOf();
+  return isDeepEqualReact(a, b);
+};
+
+/** 范围确认的最终值是否与表单当前值相同：数组逐端点比较，其余深比较 */
 export const isSameRangeValue = (a: unknown, b: unknown): boolean => {
   if (Array.isArray(a) && Array.isArray(b)) {
     return (
       a.length === b.length &&
-      a.every((item, index) => {
-        const other = b[index];
-        if (
-          item &&
-          other &&
-          typeof item === 'object' &&
-          typeof other === 'object' &&
-          typeof (item as Dayjs).valueOf === 'function' &&
-          typeof (other as Dayjs).valueOf === 'function'
-        ) {
-          return (item as Dayjs).valueOf() === (other as Dayjs).valueOf();
-        }
-        return item === other;
-      })
+      a.every((item, index) => isSameEndpoint(item, b[index]))
     );
   }
   return isDeepEqualReact(a, b);

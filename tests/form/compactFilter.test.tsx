@@ -5944,6 +5944,99 @@ describe('CompactFilter', () => {
     expect(plainInputs.map((input) => input.id)).toEqual(['plain-range', '']);
   });
 
+  it('🪕 confirming a builtin range whose endpoints are objects neither rewrites the value nor fires onChange', async () => {
+    const formRef = React.createRef<ProFormInstance>();
+    const onChange = vi.fn();
+    const onOk = vi.fn();
+    render(
+      <CompactFilter
+        formRef={formRef}
+        initialValues={{ amount: [{ amount: 10 }, { amount: 20 }] }}
+      >
+        <CompactFilter.digitRange
+          name="amount"
+          label="金额"
+          fieldProps={{ onChange, onOk }}
+          formItemProps={{
+            getValueProps: (val: unknown) =>
+              Array.isArray(val)
+                ? { value: [val[0]?.amount, val[1]?.amount] }
+                : { value: undefined },
+            normalize: (val: unknown) =>
+              Array.isArray(val) &&
+              (val[0] !== undefined || val[1] !== undefined)
+                ? [{ amount: val[0] }, { amount: val[1] }]
+                : undefined,
+          }}
+        />
+      </CompactFilter>,
+    );
+    const before = formRef.current?.getFieldValue('amount');
+    fireEvent.click(await screen.findByTestId('compact-filter-tag-amount'));
+    const inputs = (
+      await screen.findByTestId('compact-filter-range-fields')
+    ).querySelectorAll('input');
+    expect(inputs[0].value).toBe('10');
+    expect(inputs[1].value).toBe('20');
+
+    // normalize 每次都重建对象数组：未修改确认时按内容比较，不写回、不通知
+    fireEvent.click(screen.getByTestId('compact-filter-confirm'));
+    await expectPanelClosed('compact-filter-panel');
+    expect(formRef.current?.getFieldValue('amount')).toBe(before);
+    expect(onChange).not.toHaveBeenCalled();
+    expect(onOk).not.toHaveBeenCalled();
+
+    // 修改后确认仍正常提交重建后的对象数组
+    fireEvent.click(screen.getByTestId('compact-filter-tag-amount'));
+    const reopened = (
+      await screen.findByTestId('compact-filter-range-fields')
+    ).querySelectorAll('input');
+    fireEvent.change(reopened[1], { target: { value: '30' } });
+    fireEvent.click(screen.getByTestId('compact-filter-confirm'));
+    await expectPanelClosed('compact-filter-panel');
+    expect(onChange).toHaveBeenCalledTimes(1);
+    expect(formRef.current?.getFieldValue('amount')).toEqual([
+      { amount: 10 },
+      { amount: 30 },
+    ]);
+  });
+
+  it('🪕 confirming a one-sided range without edits neither rewrites the value nor fires onChange', async () => {
+    // 表单里的单边范围可能来自 initialValues / setFieldsValue / URL 回填，
+    // 空端点是 null；面板草稿里的空端点是 undefined，两者都表示该端点为空
+    const onChange = vi.fn();
+    const onOk = vi.fn();
+    const formRef = React.createRef<ProFormInstance>();
+    render(
+      <CompactFilter
+        formRef={formRef}
+        initialValues={{ span: [dayjs('2016-11-10'), null] }}
+      >
+        <CompactFilter.dateRange
+          name="span"
+          label="范围"
+          fieldProps={{ onChange, onOk }}
+        />
+      </CompactFilter>,
+    );
+    const stored = formRef.current?.getFieldValue('span');
+    expect(stored).toEqual([dayjs('2016-11-10'), null]);
+
+    fireEvent.click(await screen.findByTestId('compact-filter-tag-span'));
+    const inputs = (
+      await screen.findByTestId('compact-filter-range-fields')
+    ).querySelectorAll('input');
+    expect(inputs[0].value).toBe('2016-11-10');
+    expect(inputs[1].value).toBe('');
+    fireEvent.click(screen.getByTestId('compact-filter-confirm'));
+    await expectPanelClosed('compact-filter-panel');
+
+    // 未修改：不把 null 端点改写成 undefined，也不触发回调
+    expect(formRef.current?.getFieldValue('span')).toBe(stored);
+    expect(onChange).not.toHaveBeenCalled();
+    expect(onOk).not.toHaveBeenCalled();
+  });
+
   it('🪕 wrap suffix spacing follows the clear icon that is actually rendered under disabled/readonly', () => {
     const ui = (disabled: boolean, readonly: boolean, hideSearch: boolean) => (
       <CompactFilter
