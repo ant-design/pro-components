@@ -7353,4 +7353,77 @@ describe('CompactFilter', () => {
     await expectPanelClosed('compact-filter-panel');
     expect(remountFormRef.current?.getFieldValue('price')).toEqual([30, 40]);
   });
+
+  it('🪕 rolls back uncommitted generic editor draft when the edited field is dynamically removed', async () => {
+    const formRef = React.createRef<ProFormInstance>();
+    const onValuesChange = vi.fn();
+
+    const renderGeneric = (includeAmount: boolean, includeExtra = true) => (
+      <CompactFilter
+        formRef={formRef}
+        initialValues={{ amount: 5 }}
+        onValuesChange={onValuesChange}
+      >
+        {includeAmount ? (
+          <CompactFilter.digit name="amount" label="数量" />
+        ) : null}
+        {includeExtra ? (
+          <CompactFilter.digit name="extra" label="新增数" />
+        ) : null}
+        <CompactFilter.input name="other" label="其他" />
+      </CompactFilter>
+    );
+
+    // 1. 已有通用字段打开改为 77 但未确认，动态移除后立即回滚为 5 并通知纠正；重挂后打开取消仍为 5
+    const { rerender } = render(renderGeneric(true));
+    fireEvent.click(screen.getByTestId('compact-filter-tag-amount'));
+    const digitInput = (
+      await screen.findByTestId('compact-filter-panel')
+    ).querySelector<HTMLInputElement>('input')!;
+    fireEvent.change(digitInput, { target: { value: '77' } });
+    await waitFor(() => {
+      expect(formRef.current?.getFieldValue('amount')).toBe(77);
+    });
+
+    onValuesChange.mockClear();
+    rerender(renderGeneric(false));
+    await expectPanelClosed('compact-filter-panel');
+    expect(formRef.current?.getFieldValue('amount')).toBe(5);
+    expect(onValuesChange).toHaveBeenCalledWith(
+      expect.objectContaining({ amount: 5 }),
+      expect.objectContaining({ amount: 5 }),
+    );
+
+    rerender(renderGeneric(true));
+    expect(
+      screen.getByTestId('compact-filter-tag-amount').textContent,
+    ).toContain('5');
+    fireEvent.click(screen.getByTestId('compact-filter-tag-amount'));
+    const reopenedInput = (
+      await screen.findByTestId('compact-filter-panel')
+    ).querySelector<HTMLInputElement>('input')!;
+    expect(reopenedInput.value).toBe('5');
+    fireEvent.click(screen.getByTestId('compact-filter-cancel'));
+    await expectPanelClosed('compact-filter-panel');
+    expect(formRef.current?.getFieldValue('amount')).toBe(5);
+
+    // 2. 新添加但未确认的通用字段在编辑期间被移除：回滚为 undefined 并移除临时空标签
+    const tailInput = document.querySelector<HTMLInputElement>(
+      '.ant-pro-form-compact-filter-search input',
+    )!;
+    fireEvent.click(tailInput);
+    fireEvent.click(await screen.findByTestId('compact-filter-add-extra'));
+    const extraInput = (
+      await screen.findByTestId('compact-filter-panel')
+    ).querySelector<HTMLInputElement>('input')!;
+    fireEvent.change(extraInput, { target: { value: '88' } });
+    await waitFor(() => {
+      expect(formRef.current?.getFieldValue('extra')).toBe(88);
+    });
+    rerender(renderGeneric(true, false));
+    await expectPanelClosed('compact-filter-panel');
+    expect(formRef.current?.getFieldValue('extra')).toBeUndefined();
+    rerender(renderGeneric(true, true));
+    expect(screen.queryByTestId('compact-filter-tag-extra')).toBeNull();
+  });
 });

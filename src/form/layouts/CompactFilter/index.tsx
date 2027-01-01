@@ -372,12 +372,15 @@ const CompactFilterContainer: React.FC<{
   /** 范围/通用面板打开时的值快照，取消时回滚 */
   const snapshotRef = useRef<{
     key: string;
+    field: FieldMeta;
     value: unknown;
     openingEditor?: boolean;
   } | null>(null);
+  const onFieldChangeRef = useRef(onFieldChange);
+  onFieldChangeRef.current = onFieldChange;
 
-  // 字段从 fields 移除时，同步清理转换类型缓存与正在进行的编辑会话/草稿/待新增状态，
-  // 避免后续重新挂载同名字段时沿用旧缓存或自动恢复旧草稿覆盖新值。
+  // 字段从 fields 移除时，同步清理转换类型缓存与正在进行的编辑会话/草稿/待新增状态；
+  // 通用/自定义范围编辑器直接写入表单，丢弃快照前须按旧字段元数据先回滚未确认草稿。
   useEffect(() => {
     convertValueTypeCacheRef.current.forEach((_entry, key) => {
       if (!fieldMap.has(key)) {
@@ -386,6 +389,21 @@ const CompactFilterContainer: React.FC<{
     });
     const currentPanel = panelRef.current;
     if (currentPanel?.mode === 'edit' && !fieldMap.has(currentPanel.key)) {
+      const snapshot = snapshotRef.current;
+      if (snapshot && snapshot.key === currentPanel.key) {
+        const rollbackValue =
+          pendingNewKeyRef.current === currentPanel.key
+            ? undefined
+            : snapshot.value;
+        form.setFieldsValue(
+          buildNestedValue(snapshot.field.namePath, rollbackValue),
+        );
+        onFieldChangeRef.current(
+          snapshot.field,
+          rollbackValue,
+          rollbackValue === undefined,
+        );
+      }
       snapshotRef.current = null;
       updateRangeDraft([undefined, undefined]);
       setTextEditValue('');
@@ -397,7 +415,7 @@ const CompactFilterContainer: React.FC<{
       pendingNewKeyRef.current = null;
       setActiveKeys((keys) => keys.filter((key) => key !== removedKey));
     }
-  }, [fieldMap]);
+  }, [fieldMap, form]);
 
   const boxRef = useRef<HTMLDivElement>(null);
   const tailRef = useRef<InputRef>(null);
@@ -448,7 +466,11 @@ const CompactFilterContainer: React.FC<{
       snapshot.key !== editingField.key
     )
       return;
-    snapshotRef.current = { key: snapshot.key, value: openingValue };
+    snapshotRef.current = {
+      key: snapshot.key,
+      field: snapshot.field,
+      value: openingValue,
+    };
     if (
       !isDeepEqualReact(form.getFieldValue(editingField.namePath), openingValue)
     ) {
@@ -609,6 +631,7 @@ const CompactFilterContainer: React.FC<{
     if (snapshotRef.current?.key === field.key) {
       snapshotRef.current = {
         key: field.key,
+        field,
         value: form.getFieldValue(field.namePath),
       };
     }
@@ -979,6 +1002,7 @@ const CompactFilterContainer: React.FC<{
     } else if (kind === 'range' || kind === 'generic') {
       snapshotRef.current = {
         key: field.key,
+        field,
         value: current,
         openingEditor: true,
       };
