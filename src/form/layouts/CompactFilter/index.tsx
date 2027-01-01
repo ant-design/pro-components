@@ -21,7 +21,6 @@ import { useIntl } from '../../../provider';
 import type { SizeType, TooltipPlacement } from '../../../utils/antdTypes';
 import { useUrlSearchParams } from '../../../utils/hooks/useUrlSearchParams';
 import { isDeepEqualReact } from '../../../utils/isDeepEqualReact';
-import stringify from '../../../utils/stringify';
 import type { CommonFormProps, ProFormInstance } from '../../BaseForm';
 import { BaseForm } from '../../BaseForm';
 import type { SubmitterProps } from '../../BaseForm/Submitter';
@@ -29,6 +28,7 @@ import { genUrlSyncParams } from '../../BaseForm/useUrlSync';
 import type { ConvertValueTypeCache, RejectedEmptySides } from './builtinRange';
 import {
   getForbiddenEmptySides,
+  getRejectedDraftKeys,
   isBuiltinRangeType,
   isLockedRangeDraftReversed,
   isSameRangeValue,
@@ -386,7 +386,10 @@ const CompactFilterContainer: React.FC<{
     value: unknown;
     openingEditor?: boolean;
   } | null>(null);
-  /** 最近一次确认被拒绝的范围端点（allowEmpty 显式禁止的端点还空着） */
+  /**
+   * 最近一次确认被拒绝的范围端点（allowEmpty 显式禁止的端点还空着）。
+   * 记录里带编辑会话号，面板只认当前会话的记录，所以不需要在关闭时清理
+   */
   const [rejectedEmptySides, setRejectedEmptySides] =
     useState<RejectedEmptySides | null>(null);
   /** 关闭面板时待执行的回滚：延后到本次提交之后写入 */
@@ -873,7 +876,6 @@ const CompactFilterContainer: React.FC<{
       pendingNewKeyRef.current = null;
     }
     snapshotRef.current = null;
-    setRejectedEmptySides(null);
     updatePanel(null);
   };
   const closePanelRef = useRef(closePanel);
@@ -1284,12 +1286,9 @@ const CompactFilterContainer: React.FC<{
     );
     if (forbiddenEmpty) {
       setRejectedEmptySides({
-        key: field.key,
+        session: rangeEditSession,
         sides: forbiddenEmpty,
-        draftKeys: [
-          stringify(rangeDraftRef.current[0]) ?? '',
-          stringify(rangeDraftRef.current[1]) ?? '',
-        ],
+        draftKeys: getRejectedDraftKeys(rangeDraftRef.current),
       });
       return;
     }

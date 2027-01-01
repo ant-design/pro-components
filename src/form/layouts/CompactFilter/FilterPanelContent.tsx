@@ -483,6 +483,7 @@ export const FilterPanelContent: React.FC<FilterPanelContentProps> = ({
             updateRangeDraft={updateRangeDraft}
             onConfirm={() => onConfirmRange(field)}
             rejectedEmptySides={rejectedEmptySides}
+            rangeEditSession={rangeEditSession}
             interactiveDisabled={interactiveDisabled}
             compactFilterClassName={compactFilterClassName}
             hashId={hashId}

@@ -292,11 +292,19 @@ export const resolveRangeAllowEmpty = (
 };
 
 export type RejectedEmptySides = {
-  key: string;
+  /** 被拒绝时所在的编辑会话（面板实例的 key）；换了会话就不再显示 */
+  session: number;
   sides: [boolean, boolean];
   /** 被拒绝时两端的草稿序列化值，用来判断端点之后是否被改动过 */
   draftKeys: [string, string];
 };
+
+/** 草稿端点的比较用序列化值；空端点统一成空串，读写两侧都走这里 */
+const draftKeyOf = (value: unknown): string => stringify(value) ?? '';
+
+export const getRejectedDraftKeys = (
+  draft: [unknown, unknown],
+): [string, string] => [draftKeyOf(draft[0]), draftKeyOf(draft[1])];
 
 /** 非空范围里被 allowEmpty 显式禁止、却还空着的端点；未配置 allowEmpty 时不会命中 */
 export const getForbiddenEmptySides = (
@@ -800,6 +808,8 @@ export type BuiltinRangeFieldsProps = {
   antdLocale?: ConfigProviderProps['locale'];
   /** 最近一次确认被拒绝的端点及其当时的草稿，用于标红与提示 */
   rejectedEmptySides?: RejectedEmptySides | null;
+  /** 当前编辑会话号，只有同一会话的拒绝记录才标红与提示 */
+  rangeEditSession: number;
 };
 
 export const BuiltinRangeFields: React.FC<BuiltinRangeFieldsProps> = ({
@@ -815,6 +825,7 @@ export const BuiltinRangeFields: React.FC<BuiltinRangeFieldsProps> = ({
   intl,
   antdLocale,
   rejectedEmptySides = null,
+  rangeEditSession,
 }) => {
   const fieldProps = getFieldProps(field.element) ?? {};
   const effectiveRangeType = resolveEffectiveRangeType(rangeType, fieldProps);
@@ -874,14 +885,18 @@ export const BuiltinRangeFields: React.FC<BuiltinRangeFieldsProps> = ({
   const endAllowClear = endClearable
     ? (fieldProps.allowClear as boolean | undefined)
     : false;
-  // 确认被拒绝的端点由容器记录（confirmRange 校验），这里只负责标红与提示；
+  // 确认被拒绝的端点由容器记录（confirmRange 校验），这里只负责标红与提示。
+  // 只认当前编辑会话的记录：面板每次打开都是新实例，上一个会话的拒绝不跟过来；
   // 用户改动了被拒绝的端点后，即使新值仍为空也不再标红
   const rejected =
-    rejectedEmptySides?.key === field.key ? rejectedEmptySides : null;
+    rejectedEmptySides?.session === rangeEditSession
+      ? rejectedEmptySides
+      : null;
+  const [startDraftKey, endDraftKey] = getRejectedDraftKeys(rangeDraft);
   const startRejected =
-    !!rejected?.sides[0] && stringify(rangeDraft[0]) === rejected.draftKeys[0];
+    !!rejected?.sides[0] && startDraftKey === rejected.draftKeys[0];
   const endRejected =
-    !!rejected?.sides[1] && stringify(rangeDraft[1]) === rejected.draftKeys[1];
+    !!rejected?.sides[1] && endDraftKey === rejected.draftKeys[1];
   // RangePicker 是单个控件，其 className / style 落在两端点的容器上，id 分到两端输入框
   const wrapperClassName = fieldProps.className as string | undefined;
   const wrapperStyle = fieldProps.style as React.CSSProperties | undefined;
