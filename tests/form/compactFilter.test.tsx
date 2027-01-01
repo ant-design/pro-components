@@ -5433,6 +5433,95 @@ describe('CompactFilter', () => {
     ).toBe(true);
   });
 
+  it('🪕 builtin digitRange forwards fieldProps.onPressEnter before confirming on Enter', async () => {
+    const onPressEnter = vi.fn();
+    const formRef = React.createRef<ProFormInstance>();
+    const consoleErrorSpy = vi
+      .spyOn(console, 'error')
+      .mockImplementation(() => {});
+    try {
+      render(
+        <CompactFilter formRef={formRef} defaultActiveFields={['amount']}>
+          <CompactFilter.digitRange
+            name="amount"
+            label="金额"
+            fieldProps={{ onPressEnter } as Record<string, unknown>}
+          />
+        </CompactFilter>,
+      );
+      fireEvent.click(await screen.findByTestId('compact-filter-tag-amount'));
+      const rangeFields = await screen.findByTestId(
+        'compact-filter-range-fields',
+      );
+      const [minInput] = Array.from(rangeFields.querySelectorAll('input'));
+      fireEvent.change(minInput, { target: { value: '5' } });
+      fireEvent.keyDown(minInput, { key: 'Enter', keyCode: 13 });
+      // 字段回调收到一次回车，随后面板确认并写入单边范围
+      expect(onPressEnter).toHaveBeenCalledTimes(1);
+      expect(onPressEnter.mock.calls[0][0].key).toBe('Enter');
+      await expectPanelClosed('compact-filter-panel');
+      expect(formRef.current?.getFieldValue('amount')).toEqual([5, undefined]);
+    } finally {
+      consoleErrorSpy.mockRestore();
+    }
+  });
+
+  it('🪕 builtin dateRange renders legacy fieldProps.ranges as presets and prefers presets when both are set', async () => {
+    const consoleErrorSpy = vi
+      .spyOn(console, 'error')
+      .mockImplementation(() => {});
+    try {
+      const { unmount } = render(
+        <CompactFilter defaultActiveFields={['span', 'both']}>
+          <CompactFilter.dateRange
+            name="span"
+            label="日期"
+            fieldProps={
+              {
+                ranges: {
+                  上周: [dayjs('2026-03-02'), dayjs('2026-03-08')],
+                  本周: () => [dayjs('2026-03-09'), dayjs('2026-03-15')],
+                },
+              } as Record<string, unknown>
+            }
+          />
+          <CompactFilter.dateRange
+            name="both"
+            label="两者"
+            fieldProps={
+              {
+                presets: [{ label: '预设', value: [dayjs('2026-01-01')] }],
+                ranges: { 旧版: [dayjs('2026-02-01')] },
+              } as Record<string, unknown>
+            }
+          />
+        </CompactFilter>,
+      );
+      fireEvent.click(await screen.findByTestId('compact-filter-tag-span'));
+      const fields = await screen.findByTestId('compact-filter-range-fields');
+      // 旧版 ranges 以预设条渲染，取值函数在点击时解析；不透传到单端点控件
+      expect(screen.queryByRole('button', { name: '上周' })).toBeTruthy();
+      expect(fields.querySelector('[ranges]')).toBeNull();
+      fireEvent.click(screen.getByRole('button', { name: '上周' }));
+      const inputs = Array.from(fields.querySelectorAll('input'));
+      expect(inputs[0].value).toBe('2026-03-02');
+      expect(inputs[1].value).toBe('2026-03-08');
+      fireEvent.click(screen.getByRole('button', { name: '本周' }));
+      expect(inputs[0].value).toBe('2026-03-09');
+      expect(inputs[1].value).toBe('2026-03-15');
+
+      // 同时配置时 presets 优先，ranges 不参与渲染
+      fireEvent.click(screen.getByTestId('compact-filter-tag-both'));
+      await waitFor(() =>
+        expect(screen.getByRole('button', { name: '预设' })).toBeTruthy(),
+      );
+      expect(screen.queryByRole('button', { name: '旧版' })).toBeNull();
+      unmount();
+    } finally {
+      consoleErrorSpy.mockRestore();
+    }
+  });
+
   it('🪕 wrap suffix spacing follows the clear icon that is actually rendered under disabled/readonly', () => {
     const ui = (disabled: boolean, readonly: boolean, hideSearch: boolean) => (
       <CompactFilter

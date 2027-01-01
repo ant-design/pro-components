@@ -834,10 +834,14 @@ export const BuiltinRangeFields: React.FC<BuiltinRangeFieldsProps> = ({
       'separator',
       'separatorWidth',
     ]);
+    // 字段自身配置的 onPressEnter 仍需通知（与原生范围控件一致），再执行确认
+    const userPressEnter = fieldProps.onPressEnter as
+      ((event: React.KeyboardEvent<HTMLInputElement>) => void) | undefined;
     const handleEnter = (event: React.KeyboardEvent<HTMLInputElement>) => {
       if (event.nativeEvent.isComposing || event.keyCode === 229) return;
       event.preventDefault();
       event.stopPropagation();
+      userPressEnter?.(event);
       onConfirm();
     };
     return (
@@ -912,6 +916,7 @@ export const BuiltinRangeFields: React.FC<BuiltinRangeFieldsProps> = ({
     'disabledDate',
     'disabledTime',
     'presets',
+    'ranges',
     'onCalendarChange',
     'onPanelChange',
     'onOk',
@@ -1175,7 +1180,9 @@ export const BuiltinRangeFields: React.FC<BuiltinRangeFieldsProps> = ({
     }
     return false;
   };
-  const rawPresets = fieldProps.presets;
+  // presets 优先；未配置时兼容旧版 ranges（标签到取值的映射），
+  // 与 RangePicker 的处理一致，由单端点控件上方的预设条统一渲染
+  const rawPresets = fieldProps.presets ?? fieldProps.ranges;
   const presets = Array.isArray(rawPresets)
     ? rawPresets.filter(
         (item): item is { label: React.ReactNode; value: unknown } =>
@@ -1184,7 +1191,11 @@ export const BuiltinRangeFields: React.FC<BuiltinRangeFieldsProps> = ({
           'label' in item &&
           'value' in item,
       )
-    : [];
+    : rawPresets && typeof rawPresets === 'object'
+      ? Object.entries(rawPresets as Record<string, unknown>).map(
+          ([label, value]) => ({ label, value }),
+        )
+      : [];
   const presetsDisabled = interactiveDisabled || (startDisabled && endDisabled);
   const presetStrip = presets.length ? (
     <div
