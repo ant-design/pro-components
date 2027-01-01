@@ -364,6 +364,9 @@ const CompactFilterContainer: React.FC<{
     rangeDraftRef.current = next;
     setRangeDraft(next);
   };
+  // 内置范围编辑器每次打开递增，作为其 React key：关闭动画结束前再次打开时
+  // 面板内容实例会被复用，靠重新挂载清空上一轮编辑的端点激活记录
+  const [rangeEditSession, setRangeEditSession] = useState(0);
   const [checkedValues, setCheckedValues] = useState<unknown[]>([]);
   const viewAllBtnRef = useRef<HTMLButtonElement>(null);
   const textEditInputRef = useRef<InputRef>(null);
@@ -1006,6 +1009,7 @@ const CompactFilterContainer: React.FC<{
     }
     if (kind === 'range' && isBuiltinRangeType(field.valueType)) {
       snapshotRef.current = null;
+      setRangeEditSession((session) => session + 1);
       updateRangeDraft(
         toRangeDraft(
           field,
@@ -1971,6 +1975,7 @@ const CompactFilterContainer: React.FC<{
               rangeDraft={rangeDraft}
               rangeDraftRef={rangeDraftRef}
               updateRangeDraft={updateRangeDraft}
+              rangeEditSession={rangeEditSession}
               isFieldLocked={isFieldLocked}
               stripInitialValue={stripInitialValue}
               onAddField={addField}

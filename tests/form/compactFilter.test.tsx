@@ -3856,14 +3856,15 @@ describe('CompactFilter', () => {
       fireEvent.mouseDown(startPickerInput);
       fireEvent.click(startPickerInput);
       await waitFor(() => expect(disabledTime).toHaveBeenCalled());
+      // 起始端刚打开时另一端尚未激活：from 为 undefined（与 RangePicker 契约一致）
       expect(disabledTime).toHaveBeenCalledWith(
         expect.anything(),
         'start',
-        expect.objectContaining({ from: endVal }),
+        expect.objectContaining({ from: undefined }),
       );
       expect(disabledDate).toHaveBeenCalledWith(
         expect.anything(),
-        expect.objectContaining({ from: endVal }),
+        expect.objectContaining({ from: undefined }),
       );
       disabledTime.mockClear();
       fireEvent.mouseDown(endPickerInput);
@@ -3882,10 +3883,15 @@ describe('CompactFilter', () => {
         ['2026-12-01 08:00:00', '2026-12-05 18:00:00'],
       );
 
-      const unknownPropWarnings = consoleErrorSpy.mock.calls.filter((args) =>
-        args.some((arg) => String(arg).includes('separatorWidth')),
+      // 隐藏挂载的 digitRange 字段本身由 loadableField 异步加载，加载完成时
+      // antd 会为透传的 separatorWidth 打一条未识别属性告警，与本面板无关；
+      // 这里只断言内置范围面板的输入框没有带出 separator / separatorWidth
+      const panelSeparatorWarnings = consoleErrorSpy.mock.calls.filter(
+        (args) =>
+          args.some((arg) => String(arg).includes('separatorWidth')) &&
+          args.some((arg) => String(arg).includes('BuiltinRangeFields')),
       );
-      expect(unknownPropWarnings).toEqual([]);
+      expect(panelSeparatorWarnings).toEqual([]);
     } finally {
       consoleErrorSpy.mockRestore();
     }
@@ -5520,6 +5526,114 @@ describe('CompactFilter', () => {
     } finally {
       consoleErrorSpy.mockRestore();
     }
+  });
+
+  it('🪕 builtin dateRange passes info.from only for the side activated first in this edit, matching RangePicker', async () => {
+    // antd 文档里的另一种用法：以 from 为基准限制可选范围（距 from 不超过 7 天）。
+    // from 为 undefined 时不产生任何禁用，因此打开中的选择器里日期格是否可选
+    // 可以直接区分出该端是否收到了 from
+    const withinSevenDays =
+      () => (current: dayjs.Dayjs, info?: { from?: dayjs.Dayjs }) =>
+        Boolean(
+          info?.from &&
+          Math.abs(current.diff(info.from as dayjs.Dayjs, 'day')) > 7,
+        );
+    const userOnFocus = vi.fn();
+    const userOnOpenChange = vi.fn();
+    const openDropdown = async () => {
+      await waitFor(() => {
+        expect(
+          document.querySelectorAll(
+            '.ant-picker-dropdown:not(.ant-picker-dropdown-hidden)',
+          ).length,
+        ).toBeGreaterThan(0);
+      });
+      const list = document.querySelectorAll(
+        '.ant-picker-dropdown:not(.ant-picker-dropdown-hidden)',
+      );
+      return list[list.length - 1] as HTMLElement;
+    };
+    const cellEnabled = (dropdown: HTMLElement, title: string) => {
+      const cell = dropdown.querySelector(`td[title="${title}"]`);
+      return !!cell && !cell.className.includes('ant-picker-cell-disabled');
+    };
+    render(
+      <CompactFilter
+        defaultActiveFields={['span', 'other']}
+        initialValues={{
+          span: [dayjs('2026-06-10'), dayjs('2026-06-20')],
+          other: [dayjs('2026-03-01'), dayjs('2026-03-05')],
+        }}
+      >
+        <CompactFilter.dateRange
+          name="span"
+          label="范围"
+          fieldProps={{
+            onFocus: userOnFocus,
+            onOpenChange: userOnOpenChange,
+            disabledDate: withinSevenDays(),
+          }}
+        />
+        <CompactFilter.dateRange
+          name="other"
+          label="其他"
+          fieldProps={{ disabledDate: withinSevenDays() }}
+        />
+      </CompactFilter>,
+    );
+    fireEvent.click(await screen.findByTestId('compact-filter-tag-span'));
+    const fields = await screen.findByTestId('compact-filter-range-fields');
+    const [startInput, endInput] = Array.from(fields.querySelectorAll('input'));
+
+    // 1. 直接打开起始选择器：已有范围下没有任何一端被激活，from 为 undefined，
+    //    距既有结束日 15 天的 06-05 仍可选（若把既有结束端当作 from 则会被禁用）
+    fireEvent.mouseDown(startInput);
+    fireEvent.click(startInput);
+    const startDropdown = await openDropdown();
+    expect(cellEnabled(startDropdown, '2026-06-05')).toBe(true);
+    expect(cellEnabled(startDropdown, '2026-06-01')).toBe(true);
+    // 字段自身的 onOpenChange / onFocus 仍被通知
+    expect(userOnOpenChange).toHaveBeenCalledWith(true);
+    fireEvent.focus(startInput);
+    expect(userOnFocus).toHaveBeenCalled();
+    expect(
+      userOnFocus.mock.calls.every(([event]) => event.target === startInput),
+    ).toBe(true);
+
+    // 2. 重新选择起始日期（06-05）后打开结束选择器：以新起始日期为 from，
+    //    距它 15 天的 06-20 被禁用，距它 5 天的 06-10 可选
+    fireEvent.click(startDropdown.querySelector('td[title="2026-06-05"]')!);
+    await waitFor(() => expect(startInput.value).toBe('2026-06-05'));
+    fireEvent.mouseDown(endInput);
+    fireEvent.click(endInput);
+    const endDropdown = await openDropdown();
+    expect(cellEnabled(endDropdown, '2026-06-20')).toBe(false);
+    expect(cellEnabled(endDropdown, '2026-06-10')).toBe(true);
+
+    // 3. 确认后重新打开：激活记录随上一次编辑结束而清空，
+    //    直接打开结束选择器时 06-20 不再被 from 禁用
+    fireEvent.click(screen.getByTestId('compact-filter-confirm'));
+    await expectPanelClosed('compact-filter-panel');
+    fireEvent.click(screen.getByTestId('compact-filter-tag-span'));
+    const reopened = await screen.findByTestId('compact-filter-range-fields');
+    const [, reopenedEnd] = Array.from(reopened.querySelectorAll('input'));
+    fireEvent.mouseDown(reopenedEnd);
+    fireEvent.click(reopenedEnd);
+    const reopenedEndDropdown = await openDropdown();
+    expect(cellEnabled(reopenedEndDropdown, '2026-06-20')).toBe(true);
+
+    // 4. 面板开着时直接切到另一个范围字段：新字段同样从未激活状态开始
+    fireEvent.click(screen.getByTestId('compact-filter-tag-other'));
+    const switched = await waitFor(() => {
+      const el = screen.getByTestId('compact-filter-range-fields');
+      expect(el.querySelector('input')?.value).toBe('2026-03-01');
+      return el;
+    });
+    const [, otherEnd] = Array.from(switched.querySelectorAll('input'));
+    fireEvent.mouseDown(otherEnd);
+    fireEvent.click(otherEnd);
+    const otherEndDropdown = await openDropdown();
+    expect(cellEnabled(otherEndDropdown, '2026-03-05')).toBe(true);
   });
 
   it('🪕 wrap suffix spacing follows the clear icon that is actually rendered under disabled/readonly', () => {

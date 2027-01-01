@@ -628,6 +628,8 @@ const resolveSideTuple = <T,>(raw: unknown, side: 0 | 1): T | undefined => {
   return raw as T | undefined;
 };
 
+type RangeSide = 'start' | 'end';
+
 type RangeDisabledTimeFn = (
   date: Dayjs,
   partial: 'start' | 'end',
@@ -767,6 +769,10 @@ export const BuiltinRangeFields: React.FC<BuiltinRangeFieldsProps> = ({
   const prevFieldMetaRef = React.useRef(
     `${field.key}:${effectiveRangeType}:${defaultPanelMode}`,
   );
+  // 本次编辑中用户激活（聚焦 / 打开）过的端点顺序。RangePicker 契约里
+  // disabledDate / disabledTime 的 info.from 是「本次选择中先激活的那一端的值」，
+  // 刚打开面板、尚未操作任何一端时为 undefined，而不是另一端的既有值
+  const [activatedSides, setActivatedSides] = React.useState<RangeSide[]>([]);
   const currentFieldMeta = `${field.key}:${effectiveRangeType}:${defaultPanelMode}`;
   if (prevFieldMetaRef.current !== currentFieldMeta) {
     prevFieldMetaRef.current = currentFieldMeta;
@@ -902,6 +908,34 @@ export const BuiltinRangeFields: React.FC<BuiltinRangeFieldsProps> = ({
 
   const startDay = (rangeDraft[0] as Dayjs | null | undefined) ?? null;
   const endDay = (rangeDraft[1] as Dayjs | null | undefined) ?? null;
+  const markActivated = (side: RangeSide) =>
+    setActivatedSides((prev) => (prev.includes(side) ? prev : [...prev, side]));
+  // 先激活且当前有值的一端作为另一端的 from（与 rc-picker getFromDate 一致）
+  const firstActivatedSide = activatedSides.find((side) =>
+    side === 'start' ? startDay : endDay,
+  );
+  const startFrom = firstActivatedSide === 'end' ? endDay : null;
+  const endFrom = firstActivatedSide === 'start' ? startDay : null;
+  const userOnFocus = fieldProps.onFocus as
+    ((event: React.FocusEvent<HTMLElement>) => void) | undefined;
+  const userOnOpenChange = fieldProps.onOpenChange as
+    ((open: boolean) => void) | undefined;
+  const handleStartFocus = (event: React.FocusEvent<HTMLElement>) => {
+    markActivated('start');
+    userOnFocus?.(event);
+  };
+  const handleEndFocus = (event: React.FocusEvent<HTMLElement>) => {
+    markActivated('end');
+    userOnFocus?.(event);
+  };
+  const handleStartOpenChange = (open: boolean) => {
+    if (open) markActivated('start');
+    userOnOpenChange?.(open);
+  };
+  const handleEndOpenChange = (open: boolean) => {
+    if (open) markActivated('end');
+    userOnOpenChange?.(open);
+  };
   const sharedPickerProps = omit(fieldProps, [
     'value',
     'defaultValue',
@@ -1290,11 +1324,13 @@ export const BuiltinRangeFields: React.FC<BuiltinRangeFieldsProps> = ({
             )}
             onPanelChange={handleStartPanelChange}
             onPickerValueChange={handleStartPickerValueChange}
+            onFocus={handleStartFocus}
+            onOpenChange={handleStartOpenChange}
             disabledTime={
               adaptDisabledTime(
                 fieldProps.disabledTime,
                 'start',
-                endDay,
+                startFrom,
               ) as React.ComponentProps<typeof TimePicker>['disabledTime']
             }
             cellRender={
@@ -1332,11 +1368,13 @@ export const BuiltinRangeFields: React.FC<BuiltinRangeFieldsProps> = ({
             )}
             onPanelChange={handleEndPanelChange}
             onPickerValueChange={handleEndPickerValueChange}
+            onFocus={handleEndFocus}
+            onOpenChange={handleEndOpenChange}
             disabledTime={
               adaptDisabledTime(
                 fieldProps.disabledTime,
                 'end',
-                startDay,
+                endFrom,
               ) as React.ComponentProps<typeof TimePicker>['disabledTime']
             }
             cellRender={
@@ -1382,10 +1420,12 @@ export const BuiltinRangeFields: React.FC<BuiltinRangeFieldsProps> = ({
           pickerValue={startPickerValue}
           onPanelChange={handleStartPanelChange}
           onPickerValueChange={handleStartPickerValueChange}
+          onFocus={handleStartFocus}
+          onOpenChange={handleStartOpenChange}
           disabledTime={adaptDisabledTime(
             fieldProps.disabledTime,
             'start',
-            endDay,
+            startFrom,
           )}
           cellRender={
             startCellRender as React.ComponentProps<
@@ -1396,7 +1436,7 @@ export const BuiltinRangeFields: React.FC<BuiltinRangeFieldsProps> = ({
             Boolean(
               userDisabledDate?.(current, {
                 ...(info as Record<string, unknown> | undefined),
-                from: endDay ?? undefined,
+                from: startFrom ?? undefined,
               }),
             ) ||
             (enforceOrder && endDay && unit
@@ -1430,10 +1470,12 @@ export const BuiltinRangeFields: React.FC<BuiltinRangeFieldsProps> = ({
           pickerValue={endPickerValue}
           onPanelChange={handleEndPanelChange}
           onPickerValueChange={handleEndPickerValueChange}
+          onFocus={handleEndFocus}
+          onOpenChange={handleEndOpenChange}
           disabledTime={adaptDisabledTime(
             fieldProps.disabledTime,
             'end',
-            startDay,
+            endFrom,
           )}
           cellRender={
             endCellRender as React.ComponentProps<
@@ -1444,7 +1486,7 @@ export const BuiltinRangeFields: React.FC<BuiltinRangeFieldsProps> = ({
             Boolean(
               userDisabledDate?.(current, {
                 ...(info as Record<string, unknown> | undefined),
-                from: startDay ?? undefined,
+                from: endFrom ?? undefined,
               }),
             ) ||
             (enforceOrder && startDay && unit

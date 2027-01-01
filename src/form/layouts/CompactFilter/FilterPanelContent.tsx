@@ -35,6 +35,8 @@ export type FilterPanelContentProps = {
   rangeDraft: [unknown, unknown];
   rangeDraftRef: React.MutableRefObject<[unknown, unknown]>;
   updateRangeDraft: (next: [unknown, unknown]) => void;
+  /** 每次打开内置范围编辑器递增，用于按编辑会话重新挂载 */
+  rangeEditSession: number;
   isFieldLocked: (field: FieldMeta) => boolean;
   stripInitialValue: (
     field: FieldMeta,
@@ -114,6 +116,7 @@ export const FilterPanelContent: React.FC<FilterPanelContentProps> = ({
   rangeDraft,
   rangeDraftRef,
   updateRangeDraft,
+  rangeEditSession,
   isFieldLocked,
   stripInitialValue,
   onAddField,
@@ -468,6 +471,7 @@ export const FilterPanelContent: React.FC<FilterPanelContentProps> = ({
         </div>
         <ConfigProvider.ConfigContext.Provider value={innerConfigContext}>
           <BuiltinRangeFields
+            key={`${field.key}-${rangeEditSession}`}
             field={field}
             rangeType={rangeType}
             rangeDraft={rangeDraft}
