@@ -5,8 +5,16 @@ import {
   ProFormSwitch,
   ProFormText,
 } from '@ant-design/pro-components';
+import type { ProFormInstance } from '../../src/form';
 import { TYPE, createProFormField } from '../../src/form/components/FormItem/createProFormField';
-import { cleanup, fireEvent, render, waitFor } from '@testing-library/react';
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  waitFor,
+} from '@testing-library/react';
+import React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 afterEach(() => {
@@ -97,5 +105,28 @@ describe('createProFormField shell', () => {
         container.querySelector('.ant-pro-core-field-label'),
       ).toBeTruthy();
     });
+  });
+
+  it('keeps a value written before the standalone light popover shell loads under preserve={false}', async () => {
+    const formRef = React.createRef<ProFormInstance>();
+    const { container } = render(
+      <ProForm formRef={formRef} preserve={false} submitter={false}>
+        <ProFormDigit
+          name="amount"
+          label="Amount"
+          proFieldProps={{ light: true }}
+        />
+      </ProForm>,
+    );
+    act(() => {
+      formRef.current?.setFieldsValue({ amount: 42 });
+    });
+    expect(formRef.current?.getFieldValue('amount')).toBe(42);
+
+    await waitFor(() => {
+      expect(container.querySelector('.ant-pro-core-field-label')).toBeTruthy();
+    });
+    // 弹层分片换装时卸载过渡期的字段实例，不能把 preserve={false} 的值重置掉
+    expect(formRef.current?.getFieldValue('amount')).toBe(42);
   });
 });
