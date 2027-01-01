@@ -5780,6 +5780,79 @@ describe('CompactFilter', () => {
     ).toEqual(['2026-05-05', '2026-05-20']);
   });
 
+  it('🪕 rolling back a generic editor keeps the value when the panel switches straight to another field under preserve={false}', async () => {
+    const formRef = React.createRef<ProFormInstance>();
+    const onValuesChange = vi.fn();
+    const { container } = render(
+      <CompactFilter
+        formRef={formRef}
+        preserve={false}
+        initialValues={{ a: 1, b: 1 }}
+        onValuesChange={onValuesChange}
+      >
+        <CompactFilter.digit name="a" label="A" />
+        <CompactFilter.digit name="b" label="B" />
+        <CompactFilter.digit name="c" label="C" />
+      </CompactFilter>,
+    );
+    // 等隐藏区 light 字段的懒加载换装完成：换装会卸载过渡期的字段，preserve=false
+    // 下这次卸载会把换装前写入的值重置为初始值，与这里要测的回滚路径无关
+    await waitFor(() =>
+      expect(
+        container.querySelectorAll(
+          '[data-testid="compact-filter-hidden-fields"] .ant-pro-core-field-label',
+        ).length,
+      ).toBe(3),
+    );
+    act(() => {
+      formRef.current?.setFieldsValue({ a: 2 });
+    });
+    expect(formRef.current?.getFieldValue('a')).toBe(2);
+    const expectTagA = (text: string) =>
+      expect(screen.getByTestId('compact-filter-tag-a').textContent).toContain(
+        text,
+      );
+
+    // 1. 编辑 A 期间直接点标签 B：A 的未确认草稿回滚为 2，而不是被卸载重置成初始值 1
+    fireEvent.click(screen.getByTestId('compact-filter-tag-a'));
+    const editorA = (
+      await screen.findByTestId('compact-filter-panel')
+    ).querySelector('input') as HTMLInputElement;
+    expect(editorA.value).toBe('2');
+    fireEvent.change(editorA, { target: { value: '7' } });
+    fireEvent.click(screen.getByTestId('compact-filter-tag-b'));
+    await waitFor(() =>
+      expect(
+        (
+          screen
+            .getByTestId('compact-filter-panel')
+            .querySelector('input') as HTMLInputElement
+        )?.value,
+      ).toBe('1'),
+    );
+    expect(formRef.current?.getFieldValue('a')).toBe(2);
+    expectTagA('2');
+    expect(onValuesChange).toHaveBeenLastCalledWith(
+      expect.anything(),
+      expect.objectContaining({ a: 2 }),
+    );
+
+    // 2. 编辑 A 期间直接打开添加列表（只列出还没有标签的 C）：同样回滚
+    fireEvent.click(screen.getByTestId('compact-filter-tag-a'));
+    const editorA2 = (
+      await screen.findByTestId('compact-filter-panel')
+    ).querySelector('input') as HTMLInputElement;
+    fireEvent.change(editorA2, { target: { value: '9' } });
+    expect(formRef.current?.getFieldValue('a')).toBe(9);
+    const tail = container.querySelector(
+      '.ant-pro-form-compact-filter-search input.ant-input, .ant-pro-form-compact-filter-search input',
+    ) as HTMLInputElement;
+    fireEvent.click(tail);
+    await screen.findByTestId('compact-filter-add-c');
+    expect(formRef.current?.getFieldValue('a')).toBe(2);
+    expectTagA('2');
+  });
+
   it('🪕 wrap suffix spacing follows the clear icon that is actually rendered under disabled/readonly', () => {
     const ui = (disabled: boolean, readonly: boolean, hideSearch: boolean) => (
       <CompactFilter

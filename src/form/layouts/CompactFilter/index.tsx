@@ -384,8 +384,26 @@ const CompactFilterContainer: React.FC<{
     value: unknown;
     openingEditor?: boolean;
   } | null>(null);
+  /** 关闭面板时待执行的回滚：延后到本次提交之后写入 */
+  const pendingRollbackRef = useRef<{
+    field: FieldMeta;
+    value: unknown;
+  } | null>(null);
   const onFieldChangeRef = useRef(onFieldChange);
   onFieldChangeRef.current = onFieldChange;
+
+  // 面板原地切换到别的字段或添加列表时，当前编辑器随同一次提交卸载；
+  // preserve=false 下这次卸载会把字段重置为初始值，而接手的字段要等这次
+  // 提交之后的渲染才注册。回滚延后到提交之后写入，才不会被重置覆盖。
+  useIsomorphicLayoutEffect(() => {
+    const pending = pendingRollbackRef.current;
+    if (!pending) return;
+    pendingRollbackRef.current = null;
+    form.setFieldsValue(
+      buildNestedValue(pending.field.namePath, pending.value),
+    );
+    onFieldChange(pending.field, pending.value, pending.value === undefined);
+  });
 
   // 字段从 fields 移除时，同步清理转换类型缓存与正在进行的编辑会话/草稿/待新增状态；
   // 通用/自定义范围编辑器直接写入表单，丢弃快照前须按移除前最后一次挂载的字段元数据
@@ -828,8 +846,7 @@ const CompactFilterContainer: React.FC<{
         if (pendingNewKeyRef.current === field.key) {
           removeField(field, true);
         } else if (snapshot && snapshot.key === field.key) {
-          form.setFieldsValue(buildNestedValue(field.namePath, snapshot.value));
-          onFieldChange(field, snapshot.value, snapshot.value === undefined);
+          pendingRollbackRef.current = { field, value: snapshot.value };
         }
       } else if (
         field &&
