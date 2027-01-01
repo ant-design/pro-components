@@ -23,13 +23,12 @@ const genProStyle: GenerateStyle<ProToken> = (token) => {
       '&:hover': {
         backgroundColor: token.colorBgTextHover,
       },
-      // 内嵌控件去掉自身焦点环后，由外层 FieldLabel 提供内缩焦点指示。
-      [`&:not(${token.componentCls}-disabled)`]: {
-        '&:focus-visible, &:has(:focus-visible)': {
+      // 仅键盘 Tab 聚焦时由外层 FieldLabel 提供内缩焦点指示；鼠标/触控点击不叠加外框。
+      [`&${token.componentCls}-keyboard-focused:not(${token.componentCls}-disabled)`]:
+        {
           outline: `${addUnit(token.lineWidthFocus, token.calc)} solid ${token.colorPrimaryBorder}`,
           outlineOffset: -2,
         },
-      },
       '&-active': {
         paddingBlock: 0,
         paddingInline: 8,

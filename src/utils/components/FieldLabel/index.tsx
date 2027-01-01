@@ -1,10 +1,51 @@
 import { CloseCircleFilled, DownOutlined } from '@ant-design/icons';
 import { ConfigProvider } from 'antd';
 import { clsx } from 'clsx';
-import React, { useContext, useImperativeHandle, useRef } from 'react';
+import React, {
+  useContext,
+  useEffect,
+  useImperativeHandle,
+  useRef,
+  useState,
+} from 'react';
 import { useFieldIntl as useIntl } from '../../../field/internal/useFieldIntl';
 import type { SizeType } from '../../antdTypes';
 import { useStyle } from './style';
+
+let lastInputModality: 'keyboard' | 'pointer' = 'pointer';
+let modalityListenerCount = 0;
+
+const handleGlobalKeyDown = (event: KeyboardEvent) => {
+  if (event.metaKey || event.ctrlKey || event.altKey) return;
+  if (event.key === 'Tab') {
+    lastInputModality = 'keyboard';
+  }
+};
+
+const handleGlobalPointerDown = () => {
+  lastInputModality = 'pointer';
+};
+
+const subscribeInputModality = () => {
+  if (typeof window === 'undefined') return undefined;
+  if (modalityListenerCount === 0) {
+    window.addEventListener('keydown', handleGlobalKeyDown, true);
+    window.addEventListener('pointerdown', handleGlobalPointerDown, true);
+    window.addEventListener('mousedown', handleGlobalPointerDown, true);
+    window.addEventListener('touchstart', handleGlobalPointerDown, true);
+  }
+  modalityListenerCount += 1;
+  return () => {
+    modalityListenerCount -= 1;
+    if (modalityListenerCount === 0) {
+      window.removeEventListener('keydown', handleGlobalKeyDown, true);
+      window.removeEventListener('pointerdown', handleGlobalPointerDown, true);
+      window.removeEventListener('mousedown', handleGlobalPointerDown, true);
+      window.removeEventListener('touchstart', handleGlobalPointerDown, true);
+      lastInputModality = 'pointer';
+    }
+  };
+};
 
 export type FieldLabelProps = {
   label?: React.ReactNode;
@@ -57,6 +98,12 @@ const FieldLabelFunction: React.ForwardRefRenderFunction<
   const intl = useIntl();
   const clearRef = useRef<HTMLElement>(null);
   const labelRef = useRef<HTMLElement>(null);
+  const [keyboardFocused, setKeyboardFocused] = useState(false);
+
+  useEffect(() => subscribeInputModality(), []);
+  useEffect(() => {
+    if (disabled) setKeyboardFocused(false);
+  }, [disabled]);
 
   useImperativeHandle(ref, () => ({
     labelRef,
@@ -180,6 +227,7 @@ const FieldLabelFunction: React.ForwardRefRenderFunction<
           [`${prefixCls}-active`]:
             (Array.isArray(value) ? value.length > 0 : !!value) || value === 0,
           [`${prefixCls}-disabled`]: disabled,
+          [`${prefixCls}-keyboard-focused`]: !disabled && keyboardFocused,
           [`${prefixCls}-${variant}`]: variant,
           [`${prefixCls}-allow-clear`]: allowClear,
         },
@@ -187,6 +235,35 @@ const FieldLabelFunction: React.ForwardRefRenderFunction<
       )}
       style={style}
       ref={labelRef}
+      onPointerDown={() => {
+        lastInputModality = 'pointer';
+        setKeyboardFocused(false);
+      }}
+      onMouseDown={() => {
+        lastInputModality = 'pointer';
+        setKeyboardFocused(false);
+      }}
+      onFocus={(e) => {
+        if (disabled) return;
+        if (
+          labelRef.current &&
+          e.target instanceof Node &&
+          !labelRef.current.contains(e.target)
+        ) {
+          return;
+        }
+        setKeyboardFocused(lastInputModality === 'keyboard');
+      }}
+      onBlur={(e) => {
+        if (
+          labelRef.current &&
+          e.relatedTarget instanceof Node &&
+          labelRef.current.contains(e.relatedTarget)
+        ) {
+          return;
+        }
+        setKeyboardFocused(false);
+      }}
       onClick={(e) => {
         if (
           labelRef.current &&

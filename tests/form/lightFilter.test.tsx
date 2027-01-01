@@ -801,7 +801,7 @@ describe('LightFilter', () => {
     });
   });
 
-  it(' 🪕 LightFilter embedded date/time pickers stay borderless and retain the FieldLabel focus ring', async () => {
+  it(' 🪕 LightFilter embedded date/time pickers stay borderless without outer FieldLabel focus outline', async () => {
     const { container } = render(
       <LightFilter
         variant="outlined"
@@ -838,12 +838,30 @@ describe('LightFilter', () => {
       expect(picker.className).not.toContain('ant-picker-outlined');
     });
 
-    // 外层 FieldLabel 保留内缩焦点环，内嵌 picker 边框、阴影与焦点环被抑制
+    // 外层 FieldLabel 不通过 :focus-visible / :has(:focus-visible) 添加外框（避免鼠标点击出蓝框），
+    // 改为仅键盘 Tab 导航时通过 -keyboard-focused 类提供内缩焦点指示；内嵌 picker 焦点环继续抑制。
     const injectedCss = Array.from(document.head.querySelectorAll('style'))
       .map((node) => node.textContent || '')
       .join('\n');
+    const fieldLabelFocusOutlineRules = Array.from(
+      injectedCss.matchAll(/([^{}]+)\{([^}]*)\}/g),
+    ).filter(([, selector, body]) => {
+      const normalizedSelector = selector.trim();
+      const targetsFieldLabelRoot =
+        normalizedSelector.includes('.ant-pro-core-field-label') &&
+        !normalizedSelector.includes('.ant-picker') &&
+        !normalizedSelector.includes('.ant-select');
+      return (
+        targetsFieldLabelRoot &&
+        normalizedSelector.includes('focus-visible') &&
+        /(?:^|;)\s*outline(?:-width|-style|-color)?\s*:(?!\s*(?:none|0)\b)/i.test(
+          body,
+        )
+      );
+    });
+    expect(fieldLabelFocusOutlineRules).toHaveLength(0);
     expect(injectedCss).toMatch(
-      /\.ant-pro-core-field-label:not\(\.ant-pro-core-field-label-disabled\):has\(:focus-visible\)\{[^}]*outline:[^;]*solid[^}]*outline-offset:\s*-/,
+      /\.ant-pro-core-field-label\.ant-pro-core-field-label-keyboard-focused:not\(\.ant-pro-core-field-label-disabled\)\{[^}]*outline:[^;]*solid[^}]*outline-offset:\s*-/,
     );
     const pickerFocusMatch = injectedCss.match(
       /\.ant-pro-core-field-label\s+\.ant-picker\.ant-picker:not\(\.ant-picker-disabled\):has\(input:focus-visible\)[^{]*\{([^}]*)\}/,
@@ -2505,7 +2523,8 @@ describe('LightFilter', () => {
       expect(innerSelect?.className).toContain('ant-select-borderless');
     });
 
-    // 抑制内嵌 select/picker 的焦点环，保留 RangePicker 底部激活条和外层 FieldLabel 焦点环
+    // 抑制内嵌 select/picker 的焦点环且外层 FieldLabel 不因 :focus-visible 出外框，
+    // 保留 RangePicker 底部激活条与仅键盘 Tab 聚焦时的外层焦点指示。
     const injectedCss = Array.from(document.head.querySelectorAll('style'))
       .map((node) => node.textContent || '')
       .join('\n');
@@ -2524,8 +2543,25 @@ describe('LightFilter', () => {
     expect(injectedCss).not.toMatch(
       /\.ant-picker-active-bar\{[^}]*display:\s*none/,
     );
+    const fieldLabelFocusOutlineRules = Array.from(
+      injectedCss.matchAll(/([^{}]+)\{([^}]*)\}/g),
+    ).filter(([, selector, body]) => {
+      const normalizedSelector = selector.trim();
+      const targetsFieldLabelRoot =
+        normalizedSelector.includes('.ant-pro-core-field-label') &&
+        !normalizedSelector.includes('.ant-picker') &&
+        !normalizedSelector.includes('.ant-select');
+      return (
+        targetsFieldLabelRoot &&
+        normalizedSelector.includes('focus-visible') &&
+        /(?:^|;)\s*outline(?:-width|-style|-color)?\s*:(?!\s*(?:none|0)\b)/i.test(
+          body,
+        )
+      );
+    });
+    expect(fieldLabelFocusOutlineRules).toHaveLength(0);
     expect(injectedCss).toMatch(
-      /\.ant-pro-core-field-label:not\(\.ant-pro-core-field-label-disabled\):has\(:focus-visible\)\{[^}]*outline:[^;]*solid[^}]*outline-offset:\s*-/,
+      /\.ant-pro-core-field-label\.ant-pro-core-field-label-keyboard-focused:not\(\.ant-pro-core-field-label-disabled\)\{[^}]*outline:[^;]*solid[^}]*outline-offset:\s*-/,
     );
   });
 
@@ -2964,5 +3000,116 @@ describe('LightFilter', () => {
     await waitFor(() => {
       expect(treeOpenChange).toHaveBeenLastCalledWith(true);
     });
+  });
+
+  it(' 🪕 FieldLabel shows focus indicator only on keyboard Tab navigation and never on mouse click', async () => {
+    const renderFilter = (disabled = false) => (
+      <LightFilter
+        initialValues={{
+          tree: 'leaf1',
+          dateRange: [dayjs('2024-01-14'), dayjs('2024-01-15')],
+        }}
+      >
+        <LightFilter.treeSelect
+          name="tree"
+          label="部门"
+          disabled={disabled}
+          fieldProps={{
+            showSearch: false,
+            treeData: [{ title: '研发一组', value: 'leaf1' }],
+          }}
+        />
+        <LightFilter.dateRange name="dateRange" label="日期范围" />
+      </LightFilter>
+    );
+
+    const { container, rerender } = render(renderFilter(false));
+
+    const [treeLabel, rangeLabel] = await waitFor(() => {
+      const labels = Array.from(
+        container.querySelectorAll<HTMLElement>('.ant-pro-core-field-label'),
+      );
+      expect(labels).toHaveLength(2);
+      return labels;
+    });
+    const treeInput = treeLabel.querySelector<HTMLInputElement>('input')!;
+    const rangeInputs = Array.from(
+      rangeLabel.querySelectorAll<HTMLInputElement>('input'),
+    );
+
+    // 1. 鼠标点击内嵌 RangePicker 与不可搜索 TreeSelect：均不添加 keyboard-focused 外框类
+    fireEvent.pointerDown(rangeInputs[0]);
+    fireEvent.mouseDown(rangeInputs[0]);
+    fireEvent.focus(rangeInputs[0]);
+    expect(rangeLabel.className).not.toContain(
+      'ant-pro-core-field-label-keyboard-focused',
+    );
+
+    fireEvent.mouseDown(treeInput);
+    fireEvent.focus(treeInput);
+    expect(treeLabel.className).not.toContain(
+      'ant-pro-core-field-label-keyboard-focused',
+    );
+
+    // 2. 键盘 Tab 聚焦不可搜索 TreeSelect：外层 FieldLabel 显示键盘焦点指示
+    fireEvent.keyDown(window, { key: 'Tab' });
+    fireEvent.focus(treeInput);
+    expect(treeLabel.className).toContain(
+      'ant-pro-core-field-label-keyboard-focused',
+    );
+
+    // 切为 disabled 时立即清除键盘焦点指示，且禁用态键盘 Tab 不会再触发
+    rerender(renderFilter(true));
+    expect(treeLabel.className).not.toContain(
+      'ant-pro-core-field-label-keyboard-focused',
+    );
+    fireEvent.keyDown(window, { key: 'Tab' });
+    fireEvent.focus(treeInput);
+    expect(treeLabel.className).not.toContain(
+      'ant-pro-core-field-label-keyboard-focused',
+    );
+    rerender(renderFilter(false));
+
+    // 3. 键盘 Tab 聚焦 RangePicker，同胶囊内起止输入切换不误清；鼠标点击或失焦外部后立即清除
+    fireEvent.keyDown(window, { key: 'Tab' });
+    fireEvent.focus(rangeInputs[0]);
+    expect(rangeLabel.className).toContain(
+      'ant-pro-core-field-label-keyboard-focused',
+    );
+    fireEvent.blur(rangeInputs[0], { relatedTarget: rangeInputs[1] });
+    expect(rangeLabel.className).toContain(
+      'ant-pro-core-field-label-keyboard-focused',
+    );
+
+    fireEvent.pointerDown(rangeInputs[1]);
+    expect(rangeLabel.className).not.toContain(
+      'ant-pro-core-field-label-keyboard-focused',
+    );
+
+    fireEvent.keyDown(window, { key: 'Tab' });
+    fireEvent.focus(rangeInputs[0]);
+    expect(rangeLabel.className).toContain(
+      'ant-pro-core-field-label-keyboard-focused',
+    );
+    fireEvent.blur(rangeInputs[0], { relatedTarget: document.body });
+    expect(rangeLabel.className).not.toContain(
+      'ant-pro-core-field-label-keyboard-focused',
+    );
+
+    // 4. Portal 弹层内部元素获得焦点不应误触发外层 FieldLabel 键盘焦点指示
+    fireEvent.mouseDown(treeInput);
+    fireEvent.click(treeInput);
+    const treeDropdown = await waitFor(() => {
+      const el = document.querySelector<HTMLElement>(
+        '.ant-select-dropdown:not(.ant-select-dropdown-hidden)',
+      );
+      expect(el).toBeTruthy();
+      return el!;
+    });
+    fireEvent.keyDown(window, { key: 'Tab' });
+    fireEvent.focus(treeDropdown);
+    expect(treeLabel.className).not.toContain(
+      'ant-pro-core-field-label-keyboard-focused',
+    );
   });
 });
