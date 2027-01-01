@@ -28,6 +28,7 @@ import { genUrlSyncParams } from '../../BaseForm/useUrlSync';
 import type { ConvertValueTypeCache } from './builtinRange';
 import {
   isBuiltinRangeType,
+  isLockedRangeDraftReversed,
   normalizeRangeOnConfirm,
   notifyRangeFieldOnChange,
   notifyRangeFieldOnOk,
@@ -365,13 +366,6 @@ const CompactFilterContainer: React.FC<{
   const pendingPropRef = useRef<HTMLSpanElement>(null);
   const [pendingWrapBreak, setPendingWrapBreak] = useState(false);
   const convertValueTypeCacheRef = useRef<ConvertValueTypeCache>(new Map());
-  useEffect(() => {
-    convertValueTypeCacheRef.current.forEach((_entry, key) => {
-      if (!fieldMap.has(key)) {
-        convertValueTypeCacheRef.current.delete(key);
-      }
-    });
-  }, [fieldMap]);
 
   /** 本次通过添加区新插入、尚未确认取值的空标签（非文本字段），放弃编辑时移除 */
   const pendingNewKeyRef = useRef<string | null>(null);
@@ -381,6 +375,29 @@ const CompactFilterContainer: React.FC<{
     value: unknown;
     openingEditor?: boolean;
   } | null>(null);
+
+  // 字段从 fields 移除时，同步清理转换类型缓存与正在进行的编辑会话/草稿/待新增状态，
+  // 避免后续重新挂载同名字段时沿用旧缓存或自动恢复旧草稿覆盖新值。
+  useEffect(() => {
+    convertValueTypeCacheRef.current.forEach((_entry, key) => {
+      if (!fieldMap.has(key)) {
+        convertValueTypeCacheRef.current.delete(key);
+      }
+    });
+    const currentPanel = panelRef.current;
+    if (currentPanel?.mode === 'edit' && !fieldMap.has(currentPanel.key)) {
+      snapshotRef.current = null;
+      updateRangeDraft([undefined, undefined]);
+      setTextEditValue('');
+      setCheckedValues([]);
+      updatePanel(null);
+    }
+    if (pendingNewKeyRef.current && !fieldMap.has(pendingNewKeyRef.current)) {
+      const removedKey = pendingNewKeyRef.current;
+      pendingNewKeyRef.current = null;
+      setActiveKeys((keys) => keys.filter((key) => key !== removedKey));
+    }
+  }, [fieldMap]);
 
   const boxRef = useRef<HTMLDivElement>(null);
   const tailRef = useRef<InputRef>(null);
@@ -1169,6 +1186,16 @@ const CompactFilterContainer: React.FC<{
 
   const confirmRange = (field: FieldMeta) => {
     if (interactiveDisabled) return;
+    if (
+      isLockedRangeDraftReversed(
+        field,
+        rangeDraftRef.current,
+        interactiveDisabled,
+        antdLocale?.DatePicker?.lang?.locale,
+      )
+    ) {
+      return;
+    }
     const rawNextPair = normalizeRangeOnConfirm(
       field,
       rangeDraftRef.current,

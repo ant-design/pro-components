@@ -7138,4 +7138,219 @@ describe('CompactFilter', () => {
     fireEvent.click(screen.getByTestId('compact-filter-cancel'));
     await expectPanelClosed('compact-filter-panel');
   });
+
+  it('🪕 blocks confirming manually reversed locked ranges with inline error and cancels active edit session when field is removed', async () => {
+    // 1. 锁定一端时手动修改为逆序：显示面板内错误提示、阻止确认落库；order:false 仍放行
+    const timeFormRef = React.createRef<ProFormInstance>();
+    const lockedTimeOnChange = vi.fn();
+    const lockedTimeOnOk = vi.fn();
+    const { unmount } = render(
+      <CompactFilter
+        formRef={timeFormRef}
+        defaultActiveFields={['lockedTime', 'unorderedTime', 'lockedDt']}
+        initialValues={{
+          lockedTime: [
+            dayjs('2026-04-10 10:00:00'),
+            dayjs('2026-04-10 12:00:00'),
+          ],
+          unorderedTime: [
+            dayjs('2026-04-10 10:00:00'),
+            dayjs('2026-04-10 12:00:00'),
+          ],
+          lockedDt: [
+            dayjs('2026-04-10 10:00:00'),
+            dayjs('2026-04-10 12:00:00'),
+          ],
+        }}
+      >
+        <CompactFilter.timeRange
+          name="lockedTime"
+          label="锁起时间"
+          fieldProps={{
+            disabled: [true, false],
+            onChange: lockedTimeOnChange,
+            onOk: lockedTimeOnOk,
+          }}
+        />
+        <CompactFilter.timeRange
+          name="unorderedTime"
+          label="不限顺序"
+          fieldProps={{
+            disabled: [true, false],
+            order: false,
+          }}
+        />
+        <CompactFilter.dateTimeRange
+          name="lockedDt"
+          label="锁起日期时间"
+          fieldProps={{
+            disabled: [true, false],
+          }}
+        />
+      </CompactFilter>,
+    );
+
+    const pickTimeHour = async (input: HTMLInputElement, hourText: string) => {
+      fireEvent.mouseDown(input);
+      fireEvent.click(input);
+      const dropdown = await waitFor(() => {
+        const list = Array.from(
+          document.querySelectorAll<HTMLElement>(
+            '.ant-picker-dropdown:not(.ant-picker-dropdown-hidden)',
+          ),
+        );
+        const last = list.at(-1);
+        expect(last).toBeTruthy();
+        return last!;
+      });
+      const hourCell = Array.from(
+        dropdown.querySelectorAll<HTMLElement>(
+          '.ant-picker-time-panel-column:first-child .ant-picker-time-panel-cell-inner',
+        ),
+      ).find((el) => el.textContent === hourText);
+      expect(hourCell).toBeTruthy();
+      fireEvent.click(hourCell!);
+      const okBtn = dropdown.querySelector<HTMLButtonElement>(
+        '.ant-picker-ok button',
+      );
+      expect(okBtn).toBeTruthy();
+      fireEvent.click(okBtn!);
+    };
+
+    // timeRange：将结束端手动改为 09:00 -> 显示错误提示，点确定保留面板且不写入逆序值
+    fireEvent.click(screen.getByTestId('compact-filter-tag-lockedTime'));
+    const timeInputs = Array.from(
+      (
+        await screen.findByTestId('compact-filter-range-fields')
+      ).querySelectorAll<HTMLInputElement>('input'),
+    );
+    await pickTimeHour(timeInputs[1], '09');
+    expect(screen.getByTestId('compact-filter-range-error')).toBeTruthy();
+    fireEvent.click(screen.getByTestId('compact-filter-confirm'));
+    expect(screen.getByTestId('compact-filter-panel')).toBeTruthy();
+    expect(lockedTimeOnChange).not.toHaveBeenCalled();
+    expect(lockedTimeOnOk).not.toHaveBeenCalled();
+    const unchangedTime = timeFormRef.current?.getFieldValue('lockedTime') as [
+      dayjs.Dayjs,
+      dayjs.Dayjs,
+    ];
+    expect(unchangedTime[0].format('HH:mm:ss')).toBe('10:00:00');
+    expect(unchangedTime[1].format('HH:mm:ss')).toBe('12:00:00');
+
+    // 修正为 11:00 -> 错误消失，确认成功保存
+    await pickTimeHour(timeInputs[1], '11');
+    expect(screen.queryByTestId('compact-filter-range-error')).toBeNull();
+    fireEvent.click(screen.getByTestId('compact-filter-confirm'));
+    await expectPanelClosed('compact-filter-panel');
+    const updatedTime = timeFormRef.current?.getFieldValue('lockedTime') as [
+      dayjs.Dayjs,
+      dayjs.Dayjs,
+    ];
+    expect(updatedTime[0].format('HH:mm:ss')).toBe('10:00:00');
+    expect(updatedTime[1].format('HH:mm:ss')).toBe('11:00:00');
+    expect(lockedTimeOnChange).toHaveBeenCalledTimes(1);
+    expect(lockedTimeOnOk).toHaveBeenCalledTimes(1);
+
+    // order:false：手动改结束端为 09:00 仍可正常确认
+    fireEvent.click(screen.getByTestId('compact-filter-tag-unorderedTime'));
+    const unorderedInputs = Array.from(
+      (
+        await screen.findByTestId('compact-filter-range-fields')
+      ).querySelectorAll<HTMLInputElement>('input'),
+    );
+    await pickTimeHour(unorderedInputs[1], '09');
+    expect(screen.queryByTestId('compact-filter-range-error')).toBeNull();
+    fireEvent.click(screen.getByTestId('compact-filter-confirm'));
+    await expectPanelClosed('compact-filter-panel');
+    const unorderedSaved = timeFormRef.current?.getFieldValue(
+      'unorderedTime',
+    ) as [dayjs.Dayjs, dayjs.Dayjs];
+    expect(unorderedSaved[0].format('HH:mm:ss')).toBe('10:00:00');
+    expect(unorderedSaved[1].format('HH:mm:ss')).toBe('09:00:00');
+
+    // dateTimeRange：锁起点 2026-04-10 10:00，同日手动改终点为 09:00 -> 显示提示并阻止确认；改为 11:00 后确认成功
+    fireEvent.click(screen.getByTestId('compact-filter-tag-lockedDt'));
+    const dtInputs = Array.from(
+      (
+        await screen.findByTestId('compact-filter-range-fields')
+      ).querySelectorAll<HTMLInputElement>('input'),
+    );
+    await pickTimeHour(dtInputs[1], '09');
+    expect(screen.getByTestId('compact-filter-range-error')).toBeTruthy();
+    fireEvent.click(screen.getByTestId('compact-filter-confirm'));
+    expect(screen.getByTestId('compact-filter-panel')).toBeTruthy();
+    const unchangedDt = timeFormRef.current?.getFieldValue('lockedDt') as [
+      dayjs.Dayjs,
+      dayjs.Dayjs,
+    ];
+    expect(unchangedDt[1].format('YYYY-MM-DD HH:mm:ss')).toBe(
+      '2026-04-10 12:00:00',
+    );
+
+    await pickTimeHour(dtInputs[1], '11');
+    expect(screen.queryByTestId('compact-filter-range-error')).toBeNull();
+    fireEvent.click(screen.getByTestId('compact-filter-confirm'));
+    await expectPanelClosed('compact-filter-panel');
+    const updatedDt = timeFormRef.current?.getFieldValue('lockedDt') as [
+      dayjs.Dayjs,
+      dayjs.Dayjs,
+    ];
+    expect(updatedDt[0].format('YYYY-MM-DD HH:mm:ss')).toBe(
+      '2026-04-10 10:00:00',
+    );
+    expect(updatedDt[1].format('YYYY-MM-DD HH:mm:ss')).toBe(
+      '2026-04-10 11:00:00',
+    );
+    unmount();
+
+    // 2. 编辑中移除字段（无 convertValue）-> 立即取消编辑会话与草稿，重挂同名字段不恢复旧草稿覆盖新值
+    const remountFormRef = React.createRef<ProFormInstance>();
+    const renderEditable = (includePrice: boolean) => (
+      <CompactFilter
+        formRef={remountFormRef}
+        initialValues={{ price: [10, 20] }}
+      >
+        {includePrice ? (
+          <CompactFilter.digitRange name="price" label="价格" />
+        ) : null}
+        <CompactFilter.input name="other" label="其他" />
+      </CompactFilter>
+    );
+
+    const { rerender } = render(renderEditable(true));
+    fireEvent.click(screen.getByTestId('compact-filter-tag-price'));
+    const editInputs = Array.from(
+      (
+        await screen.findByTestId('compact-filter-range-fields')
+      ).querySelectorAll<HTMLInputElement>('input'),
+    );
+    fireEvent.change(editInputs[0], { target: { value: '15' } });
+    expect(editInputs[0].value).toBe('15');
+
+    // 移除正在编辑的字段 -> 编辑面板应自动关闭
+    rerender(renderEditable(false));
+    await expectPanelClosed('compact-filter-panel');
+
+    // 外部写入新值 [30, 40] 并重挂同名字段 -> 面板保持关闭，重新打开看到 [30, 40] 而非旧草稿 [15, 20]
+    act(() => {
+      remountFormRef.current?.setFieldsValue({ price: [30, 40] });
+    });
+    rerender(renderEditable(true));
+    await expectPanelClosed('compact-filter-panel');
+    expect(
+      screen.getByTestId('compact-filter-tag-price').textContent,
+    ).toContain('30 - 40');
+
+    fireEvent.click(screen.getByTestId('compact-filter-tag-price'));
+    const reopenedInputs = Array.from(
+      (
+        await screen.findByTestId('compact-filter-range-fields')
+      ).querySelectorAll<HTMLInputElement>('input'),
+    );
+    expect(reopenedInputs[0].value).toBe('30');
+    expect(reopenedInputs[1].value).toBe('40');
+    fireEvent.click(screen.getByTestId('compact-filter-confirm'));
+    await expectPanelClosed('compact-filter-panel');
+    expect(remountFormRef.current?.getFieldValue('price')).toEqual([30, 40]);
+  });
 });

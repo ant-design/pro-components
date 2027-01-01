@@ -416,6 +416,38 @@ const isDateTimeRangeReversed = (
   return false;
 };
 
+export const isLockedRangeDraftReversed = (
+  field: FieldMeta,
+  draft: [unknown, unknown],
+  interactiveDisabled: boolean,
+  antdPickerLocale?: string,
+): boolean => {
+  const start = isEmptyValue(draft[0]) ? undefined : draft[0];
+  const end = isEmptyValue(draft[1]) ? undefined : draft[1];
+  if (start === undefined || end === undefined) return false;
+  const fieldProps = getFieldProps(field.element) ?? {};
+  if (fieldProps.order === false) return false;
+  const [startDisabled, endDisabled] = resolveRangeDisabled(
+    fieldProps.disabled,
+    interactiveDisabled,
+  );
+  if (startDisabled === endDisabled) return false;
+  const rawValueType = field.valueType;
+  const valueType = isBuiltinRangeType(rawValueType)
+    ? resolveEffectiveRangeType(rawValueType, fieldProps)
+    : rawValueType;
+  if (valueType === 'digitRange') return false;
+  const startDay = start as Dayjs;
+  const endDay = end as Dayjs;
+  if (
+    typeof startDay?.isBefore !== 'function' ||
+    typeof endDay?.isBefore !== 'function'
+  ) {
+    return false;
+  }
+  return isDateTimeRangeReversed(field, startDay, endDay, antdPickerLocale);
+};
+
 export const normalizeRangeOnConfirm = (
   field: FieldMeta,
   draft: [unknown, unknown],
@@ -764,6 +796,30 @@ export const BuiltinRangeFields: React.FC<BuiltinRangeFieldsProps> = ({
     : typeof rawPlaceholder === 'string'
       ? rawPlaceholder
       : endLabel;
+  const lockedOrderInvalid = isLockedRangeDraftReversed(
+    field,
+    rangeDraft,
+    interactiveDisabled,
+    antdPickerLocale,
+  );
+  const isZh = intl.locale.toLowerCase().startsWith('zh');
+  const lockedOrderErrorNode = lockedOrderInvalid ? (
+    <div
+      role="alert"
+      className={clsx(`${compactFilterClassName}-range-error`, hashId)}
+      data-testid="compact-filter-range-error"
+    >
+      {isZh
+        ? `${endLabel}不能早于${startLabel}`
+        : `${endLabel} cannot be earlier than ${startLabel}`}
+    </div>
+  ) : null;
+  const inheritedStatus = fieldProps.status as
+    React.ComponentProps<typeof InputNumber>['status'] | undefined;
+  const startStatus =
+    lockedOrderInvalid && !startDisabled ? 'error' : inheritedStatus;
+  const endStatus =
+    lockedOrderInvalid && !endDisabled ? 'error' : inheritedStatus;
 
   if (effectiveRangeType === 'digitRange') {
     const numberProps = omit(fieldProps, [
@@ -799,6 +855,7 @@ export const BuiltinRangeFields: React.FC<BuiltinRangeFieldsProps> = ({
             {...(numberProps as React.ComponentProps<typeof InputNumber>)}
             className={clsx(`${compactFilterClassName}-range-control`, hashId)}
             disabled={startDisabled}
+            status={startStatus}
             aria-label={startLabel}
             placeholder={startPlaceholder}
             value={rangeDraft[0] as string | number | null | undefined}
@@ -821,6 +878,7 @@ export const BuiltinRangeFields: React.FC<BuiltinRangeFieldsProps> = ({
             {...(numberProps as React.ComponentProps<typeof InputNumber>)}
             className={clsx(`${compactFilterClassName}-range-control`, hashId)}
             disabled={endDisabled}
+            status={endStatus}
             aria-label={endLabel}
             placeholder={endPlaceholder}
             value={rangeDraft[1] as string | number | null | undefined}
@@ -833,6 +891,7 @@ export const BuiltinRangeFields: React.FC<BuiltinRangeFieldsProps> = ({
             onPressEnter={handleEnter}
           />
         </div>
+        {lockedOrderErrorNode}
       </div>
     );
   }
@@ -1168,14 +1227,10 @@ export const BuiltinRangeFields: React.FC<BuiltinRangeFieldsProps> = ({
               return;
             }
             if (
-              enforceOrder &&
-              nextStart &&
-              nextEnd &&
-              startDisabled !== endDisabled &&
-              isDateTimeRangeReversed(
+              isLockedRangeDraftReversed(
                 field,
-                nextStart,
-                nextEnd,
+                [nextStart, nextEnd],
+                interactiveDisabled,
                 antdPickerLocale,
               )
             ) {
@@ -1212,6 +1267,7 @@ export const BuiltinRangeFields: React.FC<BuiltinRangeFieldsProps> = ({
             {...(sharedPickerProps as React.ComponentProps<typeof TimePicker>)}
             className={clsx(`${compactFilterClassName}-range-control`, hashId)}
             disabled={startDisabled}
+            status={startStatus}
             aria-label={startLabel}
             placeholder={startPlaceholder}
             value={startDay}
@@ -1253,6 +1309,7 @@ export const BuiltinRangeFields: React.FC<BuiltinRangeFieldsProps> = ({
             {...(sharedPickerProps as React.ComponentProps<typeof TimePicker>)}
             className={clsx(`${compactFilterClassName}-range-control`, hashId)}
             disabled={endDisabled}
+            status={endStatus}
             aria-label={endLabel}
             placeholder={endPlaceholder}
             value={endDay}
@@ -1284,6 +1341,7 @@ export const BuiltinRangeFields: React.FC<BuiltinRangeFieldsProps> = ({
             }
           />
         </div>
+        {lockedOrderErrorNode}
       </div>
     );
   }
@@ -1305,6 +1363,7 @@ export const BuiltinRangeFields: React.FC<BuiltinRangeFieldsProps> = ({
           showTime={resolveSideShowTime(rawShowTime, 0)}
           className={clsx(`${compactFilterClassName}-range-control`, hashId)}
           disabled={startDisabled}
+          status={startStatus}
           aria-label={startLabel}
           placeholder={startPlaceholder}
           value={startDay}
@@ -1352,6 +1411,7 @@ export const BuiltinRangeFields: React.FC<BuiltinRangeFieldsProps> = ({
           showTime={resolveSideShowTime(rawShowTime, 1)}
           className={clsx(`${compactFilterClassName}-range-control`, hashId)}
           disabled={endDisabled}
+          status={endStatus}
           aria-label={endLabel}
           placeholder={endPlaceholder}
           value={endDay}
@@ -1388,6 +1448,7 @@ export const BuiltinRangeFields: React.FC<BuiltinRangeFieldsProps> = ({
           }
         />
       </div>
+      {lockedOrderErrorNode}
     </div>
   );
 };

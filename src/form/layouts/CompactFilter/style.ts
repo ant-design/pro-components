@@ -740,6 +740,11 @@ const genCompactFilterStyle: GenerateStyle<CompactFilterToken> = (token) => {
       '&-range-control': {
         width: '100%',
       },
+      '&-range-error': {
+        color: token.colorError,
+        fontSize: token.fontSizeSM,
+        lineHeight: token.lineHeightSM,
+      },
       '&-text-edit-input': {
         width: '100%',
       },
