@@ -194,6 +194,8 @@ const CompactFilterContainer: React.FC<{
   showClear: boolean;
   searchLoading: boolean | { delay?: number };
   isKeyPressSubmit: boolean;
+  preserve?: boolean;
+  formItemPreserve?: boolean;
   /** 用户自定义 submitter.render 的渲染结果（框外保留）；默认形态下为隐藏挂载的 submitter */
   submitterNode?: React.ReactNode;
   submitterOutside: boolean;
@@ -233,6 +235,8 @@ const CompactFilterContainer: React.FC<{
     showClear,
     searchLoading,
     isKeyPressSubmit,
+    preserve,
+    formItemPreserve,
     submitterNode,
     submitterOutside,
     resetSignal,
@@ -391,18 +395,25 @@ const CompactFilterContainer: React.FC<{
     if (currentPanel?.mode === 'edit' && !fieldMap.has(currentPanel.key)) {
       const snapshot = snapshotRef.current;
       if (snapshot && snapshot.key === currentPanel.key) {
-        const rollbackValue =
-          pendingNewKeyRef.current === currentPanel.key
-            ? undefined
-            : snapshot.value;
-        form.setFieldsValue(
-          buildNestedValue(snapshot.field.namePath, rollbackValue),
-        );
-        onFieldChangeRef.current(
-          snapshot.field,
-          rollbackValue,
-          rollbackValue === undefined,
-        );
+        const fieldPreserve =
+          snapshot.field.element.props.formItemProps?.preserve ??
+          (snapshot.field.element.props as { preserve?: boolean }).preserve;
+        const mergedPreserve =
+          fieldPreserve ?? formItemPreserve ?? preserve ?? true;
+        if (mergedPreserve) {
+          const rollbackValue =
+            pendingNewKeyRef.current === currentPanel.key
+              ? undefined
+              : snapshot.value;
+          form.setFieldsValue(
+            buildNestedValue(snapshot.field.namePath, rollbackValue),
+          );
+          onFieldChangeRef.current(
+            snapshot.field,
+            rollbackValue,
+            rollbackValue === undefined,
+          );
+        }
       }
       snapshotRef.current = null;
       updateRangeDraft([undefined, undefined]);
@@ -415,7 +426,7 @@ const CompactFilterContainer: React.FC<{
       pendingNewKeyRef.current = null;
       setActiveKeys((keys) => keys.filter((key) => key !== removedKey));
     }
-  }, [fieldMap, form]);
+  }, [fieldMap, form, formItemPreserve, preserve]);
 
   const boxRef = useRef<HTMLDivElement>(null);
   const tailRef = useRef<InputRef>(null);
@@ -2545,6 +2556,11 @@ function CompactFilterComponent<T = Record<string, unknown>>(
             showClear={showClear}
             searchLoading={searchLoading}
             isKeyPressSubmit={isKeyPressSubmit}
+            preserve={preserve}
+            formItemPreserve={
+              (rest as { formItemProps?: { preserve?: boolean } }).formItemProps
+                ?.preserve
+            }
             submitterNode={renderSubmitter}
             submitterOutside={hasCustomSubmitterRender}
             resetSignal={resetSignal}

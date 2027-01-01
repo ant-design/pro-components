@@ -7426,4 +7426,78 @@ describe('CompactFilter', () => {
     rerender(renderGeneric(true, true));
     expect(screen.queryByTestId('compact-filter-tag-extra')).toBeNull();
   });
+
+  it('🪕 skips snapshot writeback on removed generic fields when merged preserve is false', async () => {
+    // 1. 表单级 preserve=false：编辑中移除字段后不把快照旧值写回 store
+    const formRef = React.createRef<ProFormInstance>();
+    const onValuesChange = vi.fn();
+    const renderNonPreserved = (includeAmount: boolean) => (
+      <CompactFilter
+        formRef={formRef}
+        preserve={false}
+        onValuesChange={onValuesChange}
+      >
+        {includeAmount ? (
+          <CompactFilter.digit name="amount" label="数量" />
+        ) : null}
+        <CompactFilter.input name="other" label="其他" />
+      </CompactFilter>
+    );
+
+    const { rerender, unmount } = render(renderNonPreserved(true));
+    act(() => {
+      formRef.current?.setFieldsValue({ amount: 5 });
+    });
+    const tag = await screen.findByTestId('compact-filter-tag-amount');
+    fireEvent.click(tag);
+    const input = (
+      await screen.findByTestId('compact-filter-panel')
+    ).querySelector<HTMLInputElement>('input')!;
+    fireEvent.change(input, { target: { value: '77' } });
+    await waitFor(() => {
+      expect(formRef.current?.getFieldValue('amount')).toBe(77);
+    });
+
+    onValuesChange.mockClear();
+    rerender(renderNonPreserved(false));
+    await expectPanelClosed('compact-filter-panel');
+    expect(formRef.current?.getFieldValue('amount')).toBeUndefined();
+    expect(onValuesChange).not.toHaveBeenCalled();
+
+    // 重新挂载后不应复活旧值 5
+    rerender(renderNonPreserved(true));
+    expect(formRef.current?.getFieldValue('amount')).toBeUndefined();
+    unmount();
+
+    // 2. 字段级 formItemProps.preserve=false（表单默认 preserve=true）：同样不回写快照
+    const fieldFormRef = React.createRef<ProFormInstance>();
+    const renderFieldNonPreserved = (includeAmount: boolean) => (
+      <CompactFilter formRef={fieldFormRef}>
+        {includeAmount ? (
+          <CompactFilter.digit
+            name="amount"
+            label="数量"
+            formItemProps={{ preserve: false }}
+          />
+        ) : null}
+        <CompactFilter.input name="other" label="其他" />
+      </CompactFilter>
+    );
+
+    const { rerender: rerenderField } = render(renderFieldNonPreserved(true));
+    act(() => {
+      fieldFormRef.current?.setFieldsValue({ amount: 5 });
+    });
+    fireEvent.click(await screen.findByTestId('compact-filter-tag-amount'));
+    const fieldInput = (
+      await screen.findByTestId('compact-filter-panel')
+    ).querySelector<HTMLInputElement>('input')!;
+    fireEvent.change(fieldInput, { target: { value: '88' } });
+    await waitFor(() => {
+      expect(fieldFormRef.current?.getFieldValue('amount')).toBe(88);
+    });
+    rerenderField(renderFieldNonPreserved(false));
+    await expectPanelClosed('compact-filter-panel');
+    expect(fieldFormRef.current?.getFieldValue('amount')).toBeUndefined();
+  });
 });
