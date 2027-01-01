@@ -29,6 +29,7 @@ import type { ConvertValueTypeCache } from './builtinRange';
 import {
   isBuiltinRangeType,
   isLockedRangeDraftReversed,
+  isSameRangeValue,
   normalizeRangeOnConfirm,
   notifyRangeFieldOnChange,
   notifyRangeFieldOnOk,
@@ -1265,6 +1266,15 @@ const CompactFilterContainer: React.FC<{
             form.getFieldsValue(true) as Record<string, unknown>,
           )
         : rawNextPair;
+    // 与 RangePicker 一致：最终值与表单当前值相同（未做修改，或改回了原值）时
+    // 只关闭面板，不写回、不触发 onChange / onOk
+    if (
+      !isEmptyValue(nextValue) &&
+      isSameRangeValue(nextValue, form.getFieldValue(field.namePath))
+    ) {
+      closePanel('confirm');
+      return;
+    }
     const isDateLikeItem = (item: unknown): boolean =>
       item !== null &&
       typeof item === 'object' &&

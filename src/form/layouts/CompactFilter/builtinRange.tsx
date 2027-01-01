@@ -7,6 +7,7 @@ import dayjs from 'dayjs';
 import React from 'react';
 import '../../../field/initDayjs';
 import type { IntlType } from '../../../provider';
+import { isDeepEqualReact } from '../../../utils/isDeepEqualReact';
 import { parseValueToDay } from '../../../utils/parseValueToMoment';
 import type { FieldMeta } from './utils';
 import {
@@ -275,6 +276,30 @@ export const resolveRangeDisabled = (
   }
   const flag = Boolean(disabled);
   return [flag, flag];
+};
+
+/** 范围确认的最终值是否与表单当前值相同：数组逐端点比较（日期按时间戳），其余深比较 */
+export const isSameRangeValue = (a: unknown, b: unknown): boolean => {
+  if (Array.isArray(a) && Array.isArray(b)) {
+    return (
+      a.length === b.length &&
+      a.every((item, index) => {
+        const other = b[index];
+        if (
+          item &&
+          other &&
+          typeof item === 'object' &&
+          typeof other === 'object' &&
+          typeof (item as Dayjs).valueOf === 'function' &&
+          typeof (other as Dayjs).valueOf === 'function'
+        ) {
+          return (item as Dayjs).valueOf() === (other as Dayjs).valueOf();
+        }
+        return item === other;
+      })
+    );
+  }
+  return isDeepEqualReact(a, b);
 };
 
 export type ConvertValueTypeCache = Map<

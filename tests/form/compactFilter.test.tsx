@@ -706,6 +706,34 @@ describe('CompactFilter', () => {
     await expectPanelClosed('compact-filter-panel');
   });
 
+  it('🪕 range panel confirm on newly added empty field removes it and notifies', async () => {
+    const onChange = vi.fn();
+    const onOk = vi.fn();
+    render(
+      <CompactFilter>
+        <CompactFilter.dateRange
+          name="createdAt"
+          label="创建时间"
+          fieldProps={{ onChange, onOk }}
+        />
+        <CompactFilter.input name="name" label="名称" />
+      </CompactFilter>,
+    );
+
+    fireEvent.click(await screen.findByTestId('compact-filter-add'));
+    fireEvent.click(await screen.findByTestId('compact-filter-add-createdAt'));
+    expect(await screen.findByTestId('compact-filter-panel')).toBeTruthy();
+    // 表单值与草稿都为空时不按「未修改」去重：仍走清空分支移除新增字段并通知回调
+    fireEvent.click(screen.getByTestId('compact-filter-confirm'));
+    await waitFor(() => {
+      expect(screen.queryByTestId('compact-filter-tag-createdAt')).toBeFalsy();
+    });
+    await expectPanelClosed('compact-filter-panel');
+    // 日期范围空值按既有契约通知：onChange(null, ['', ''])、onOk([null, null])
+    expect(onChange).toHaveBeenCalledWith(null, ['', '']);
+    expect(onOk).toHaveBeenCalledWith([null, null]);
+  });
+
   it('🪕 Esc closes the field panel', async () => {
     render(
       <CompactFilter>
@@ -3876,11 +3904,43 @@ describe('CompactFilter', () => {
           expect.objectContaining({ from: startVal }),
         ),
       );
+      // 未做修改直接确认：与 RangePicker 一致，不触发 fieldProps.onChange
       fireEvent.click(screen.getByTestId('compact-filter-confirm'));
       await expectPanelClosed('compact-filter-panel');
-      expect(dateOnChange).toHaveBeenCalledWith(
-        [startVal, endVal],
-        ['2026-12-01 08:00:00', '2026-12-05 18:00:00'],
+      expect(dateOnChange).not.toHaveBeenCalled();
+
+      // 修改结束日期后确认：回调收到 Dayjs 元组与按 showTime 格式化的字符串
+      //（showTime 的端点选择器选日期后要再点「确定」才提交，时间部分沿用原值）
+      fireEvent.click(screen.getByTestId('compact-filter-tag-period'));
+      const reopenedFields = await screen.findByTestId(
+        'compact-filter-range-fields',
+      );
+      const [, reopenedEndInput] = Array.from(
+        reopenedFields.querySelectorAll('.ant-picker-input input'),
+      ) as HTMLInputElement[];
+      const nextEnd = dayjs('2026-12-06 18:00:00');
+      fireEvent.mouseDown(reopenedEndInput);
+      fireEvent.click(reopenedEndInput);
+      const endDropdown = await waitFor(() => {
+        const dropdowns = Array.from(
+          document.querySelectorAll<HTMLElement>(
+            '.ant-picker-dropdown:not(.ant-picker-dropdown-hidden)',
+          ),
+        );
+        const last = dropdowns.at(-1);
+        expect(last?.querySelector('td[title="2026-12-06"]')).toBeTruthy();
+        return last!;
+      });
+      fireEvent.click(endDropdown.querySelector('td[title="2026-12-06"]')!);
+      fireEvent.click(endDropdown.querySelector('.ant-picker-ok button')!);
+      await waitFor(() =>
+        expect(reopenedEndInput.value).toBe('2026-12-06 18:00:00'),
+      );
+      fireEvent.click(screen.getByTestId('compact-filter-confirm'));
+      await expectPanelClosed('compact-filter-panel');
+      expect(dateOnChange).toHaveBeenLastCalledWith(
+        [startVal, nextEnd],
+        ['2026-12-01 08:00:00', '2026-12-06 18:00:00'],
       );
 
       // 隐藏挂载的 digitRange 字段本身由 loadableField 异步加载，加载完成时
@@ -4336,11 +4396,33 @@ describe('CompactFilter', () => {
     expect(customTag.textContent).toContain('D:12-01 - D:12-05');
     fireEvent.click(customTag);
     await screen.findByTestId('compact-filter-range-fields');
+    // 未做修改直接确认不触发 onChange；选一个新的结束日期后才通知
     fireEvent.click(screen.getByTestId('compact-filter-confirm'));
     await expectPanelClosed('compact-filter-panel');
-    expect(fnOnChange).toHaveBeenCalledWith(expect.any(Array), [
+    expect(fnOnChange).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByTestId('compact-filter-tag-customFmt'));
+    const customFields = await screen.findByTestId(
+      'compact-filter-range-fields',
+    );
+    const [, customEndInput] = Array.from(
+      customFields.querySelectorAll('.ant-picker-input input'),
+    ) as HTMLInputElement[];
+    fireEvent.mouseDown(customEndInput);
+    fireEvent.click(customEndInput);
+    const customEndCell = await waitFor(() => {
+      const cell = document.querySelector<HTMLElement>(
+        '.ant-picker-dropdown:not(.ant-picker-dropdown-hidden) td[title="2026-12-06"]',
+      );
+      expect(cell).toBeTruthy();
+      return cell!;
+    });
+    fireEvent.click(customEndCell);
+    await waitFor(() => expect(customEndInput.value).toBe('D:12-06'));
+    fireEvent.click(screen.getByTestId('compact-filter-confirm'));
+    await expectPanelClosed('compact-filter-panel');
+    expect(fnOnChange).toHaveBeenLastCalledWith(expect.any(Array), [
       'D:12-01',
-      'D:12-05',
+      'D:12-06',
     ]);
 
     // 数组格式解析并展示首格式
@@ -5636,6 +5718,68 @@ describe('CompactFilter', () => {
     expect(cellEnabled(otherEndDropdown, '2026-03-05')).toBe(true);
   });
 
+  it('🪕 confirming a builtin range without edits neither rewrites the value nor fires onChange/onOk', async () => {
+    const formRef = React.createRef<ProFormInstance>();
+    const onChange = vi.fn();
+    const onOk = vi.fn();
+    render(
+      <CompactFilter
+        formRef={formRef}
+        defaultActiveFields={['span']}
+        initialValues={{
+          span: [dayjs('2026-05-10'), dayjs('2026-05-20')],
+        }}
+      >
+        <CompactFilter.dateRange
+          name="span"
+          label="范围"
+          fieldProps={{ onChange, onOk }}
+        />
+      </CompactFilter>,
+    );
+    const before = formRef.current?.getFieldValue('span');
+    fireEvent.click(await screen.findByTestId('compact-filter-tag-span'));
+    await screen.findByTestId('compact-filter-range-fields');
+    fireEvent.click(screen.getByTestId('compact-filter-confirm'));
+    await expectPanelClosed('compact-filter-panel');
+    // 表单值没有被重写（仍是同一个引用），两个回调都未触发
+    expect(formRef.current?.getFieldValue('span')).toBe(before);
+    expect(onChange).not.toHaveBeenCalled();
+    expect(onOk).not.toHaveBeenCalled();
+
+    // 选择新的起始日期后确认：各触发一次，表单写入新范围
+    fireEvent.click(screen.getByTestId('compact-filter-tag-span'));
+    const fields = await screen.findByTestId('compact-filter-range-fields');
+    const [startInput] = Array.from(
+      fields.querySelectorAll('.ant-picker-input input'),
+    ) as HTMLInputElement[];
+    fireEvent.mouseDown(startInput);
+    fireEvent.click(startInput);
+    const startCell = await waitFor(() => {
+      const cell = document.querySelector<HTMLElement>(
+        '.ant-picker-dropdown:not(.ant-picker-dropdown-hidden) td[title="2026-05-05"]',
+      );
+      expect(cell).toBeTruthy();
+      return cell!;
+    });
+    fireEvent.click(startCell);
+    await waitFor(() => expect(startInput.value).toBe('2026-05-05'));
+    fireEvent.click(screen.getByTestId('compact-filter-confirm'));
+    await expectPanelClosed('compact-filter-panel');
+    expect(onChange).toHaveBeenCalledTimes(1);
+    expect(
+      (onChange.mock.calls[0][0] as dayjs.Dayjs[]).map((d) =>
+        d.format('YYYY-MM-DD'),
+      ),
+    ).toEqual(['2026-05-05', '2026-05-20']);
+    expect(onOk).toHaveBeenCalledTimes(1);
+    expect(
+      (formRef.current?.getFieldValue('span') as dayjs.Dayjs[]).map((d) =>
+        d.format('YYYY-MM-DD'),
+      ),
+    ).toEqual(['2026-05-05', '2026-05-20']);
+  });
+
   it('🪕 wrap suffix spacing follows the clear icon that is actually rendered under disabled/readonly', () => {
     const ui = (disabled: boolean, readonly: boolean, hideSearch: boolean) => (
       <CompactFilter
@@ -6684,7 +6828,8 @@ describe('CompactFilter', () => {
       min: 10,
       max: 20,
     });
-    expect(onChangeSpy).toHaveBeenLastCalledWith([10, 20]);
+    // 最终值与表单当前值相同：不写回，也不触发 onChange
+    expect(onChangeSpy).not.toHaveBeenCalled();
     expect(
       screen.getByTestId('compact-filter-tag-price').textContent,
     ).toContain('10 - 20');
