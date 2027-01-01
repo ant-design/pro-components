@@ -6571,8 +6571,22 @@ describe('CompactFilter', () => {
   it('🪕 builtin range runs convertValue before getValueProps and reuses converted array across direct confirm and reopen', async () => {
     const formRef = React.createRef<ProFormInstance>();
     const convertCsvSpy = vi.fn(
-      (value: unknown, _name: unknown, _allValues?: Record<string, unknown>) =>
-        (value as string).split(',').map(Number),
+      (
+        value: unknown,
+        namePath: unknown,
+        allValues?: Record<string, unknown>,
+      ) => {
+        const resolved = (namePath as (string | number)[]).reduce<unknown>(
+          (acc, seg) =>
+            acc && typeof acc === 'object'
+              ? (acc as Record<string | number, unknown>)[seg]
+              : undefined,
+          allValues,
+        );
+        return String(resolved ?? value)
+          .split(',')
+          .map(Number);
+      },
     );
     const convertObjSpy = vi.fn((value: unknown) => {
       const obj = value as { min: string; max: string };
@@ -6621,7 +6635,7 @@ describe('CompactFilter', () => {
     ).toContain('10 - 20');
     expect(convertCsvSpy).toHaveBeenCalledWith(
       '10,20',
-      'csvPrice',
+      ['csvPrice'],
       expect.objectContaining({ csvPrice: '10,20' }),
     );
 
@@ -6915,5 +6929,213 @@ describe('CompactFilter', () => {
     expect(
       screen.getByTestId('compact-filter-tag-dtSpan').textContent,
     ).toContain('2026-04-01 08:00:00 - 2026-04-02 18:00:00');
+  });
+
+  it('🪕 evicts convertValue type cache on field removal and validates locked-endpoint time precision on presets', async () => {
+    const formRef = React.createRef<ProFormInstance>();
+    const convertCsv = vi.fn((value: unknown) =>
+      String(value).split(',').map(Number),
+    );
+    const convertObjArr = vi.fn((value: unknown) =>
+      (value as { amount: number }[]).map((item) => item.amount),
+    );
+
+    const renderDynamic = (mode: 'csv' | 'none' | 'objArr') => (
+      <CompactFilter
+        formRef={formRef}
+        initialValues={{
+          price: '10,20',
+        }}
+      >
+        {mode === 'csv' ? (
+          <CompactFilter.digitRange
+            name="price"
+            label="价格"
+            convertValue={convertCsv}
+          />
+        ) : null}
+        {mode === 'objArr' ? (
+          <CompactFilter.digitRange
+            name="price"
+            label="价格"
+            convertValue={convertObjArr}
+          />
+        ) : null}
+      </CompactFilter>
+    );
+
+    // 1. 同名字段 price 先以 string->array 挂载，移除后再以 object[]->number[] 挂载，新转换器不得被旧缓存跳过
+    const { rerender, unmount } = render(renderDynamic('csv'));
+    expect(
+      screen.getByTestId('compact-filter-tag-price').textContent,
+    ).toContain('10 - 20');
+
+    rerender(renderDynamic('none'));
+    act(() => {
+      formRef.current?.setFieldsValue({
+        price: [{ amount: 30 }, { amount: 40 }],
+      });
+    });
+    rerender(renderDynamic('objArr'));
+
+    await waitFor(() => {
+      expect(
+        screen.getByTestId('compact-filter-tag-price').textContent,
+      ).toContain('30 - 40');
+    });
+    fireEvent.click(screen.getByTestId('compact-filter-tag-price'));
+    const remountInputs = Array.from(
+      (
+        await screen.findByTestId('compact-filter-range-fields')
+      ).querySelectorAll<HTMLInputElement>('input'),
+    );
+    expect(remountInputs[0].value).toBe('30');
+    expect(remountInputs[1].value).toBe('40');
+    expect(convertObjArr).toHaveBeenCalled();
+    unmount();
+
+    // 2. 锁定端点的时间精度顺序校验（timeRange、同日 dateTimeRange、以及 order=false 放行）
+    const lockedTimeCal = vi.fn();
+    const unorderedTimeCal = vi.fn();
+    const lockedDtCal = vi.fn();
+    render(
+      <CompactFilter
+        defaultActiveFields={['lockedTime', 'unorderedTime', 'lockedDt']}
+        initialValues={{
+          lockedTime: [
+            dayjs('2026-04-10 10:00:00'),
+            dayjs('2026-04-10 12:00:00'),
+          ],
+          unorderedTime: [
+            dayjs('2026-04-10 10:00:00'),
+            dayjs('2026-04-10 12:00:00'),
+          ],
+          lockedDt: [
+            dayjs('2026-04-10 10:00:00'),
+            dayjs('2026-04-10 12:00:00'),
+          ],
+        }}
+      >
+        <CompactFilter.timeRange
+          name="lockedTime"
+          label="锁起时间"
+          fieldProps={{
+            disabled: [true, false],
+            presets: [
+              {
+                label: '逆序时间',
+                value: [
+                  dayjs('2026-04-10 08:00:00'),
+                  dayjs('2026-04-10 09:00:00'),
+                ],
+              },
+              {
+                label: '合法结束时间',
+                value: [
+                  dayjs('2026-04-10 08:00:00'),
+                  dayjs('2026-04-10 11:00:00'),
+                ],
+              },
+            ],
+            onCalendarChange: lockedTimeCal,
+          }}
+        />
+        <CompactFilter.timeRange
+          name="unorderedTime"
+          label="不限顺序时间"
+          fieldProps={{
+            disabled: [true, false],
+            order: false,
+            presets: [
+              {
+                label: '允许早于起点',
+                value: [
+                  dayjs('2026-04-10 08:00:00'),
+                  dayjs('2026-04-10 09:00:00'),
+                ],
+              },
+            ],
+            onCalendarChange: unorderedTimeCal,
+          }}
+        />
+        <CompactFilter.dateTimeRange
+          name="lockedDt"
+          label="锁起日期时间"
+          fieldProps={{
+            disabled: [true, false],
+            presets: [
+              {
+                label: '同日逆序',
+                value: [
+                  dayjs('2026-04-10 08:00:00'),
+                  dayjs('2026-04-10 09:00:00'),
+                ],
+              },
+              {
+                label: '同日合法',
+                value: [
+                  dayjs('2026-04-10 08:00:00'),
+                  dayjs('2026-04-10 11:00:00'),
+                ],
+              },
+            ],
+            onCalendarChange: lockedDtCal,
+          }}
+        />
+      </CompactFilter>,
+    );
+
+    // timeRange：拒绝 09:00，接受 11:00
+    fireEvent.click(screen.getByTestId('compact-filter-tag-lockedTime'));
+    await screen.findByTestId('compact-filter-range-presets');
+    const tInputs = Array.from(
+      screen
+        .getByTestId('compact-filter-range-fields')
+        .querySelectorAll<HTMLInputElement>('input'),
+    );
+    fireEvent.click(screen.getByRole('button', { name: '逆序时间' }));
+    expect(tInputs[1].value).toBe('12:00:00');
+    expect(lockedTimeCal).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole('button', { name: '合法结束时间' }));
+    expect(tInputs[0].value).toBe('10:00:00');
+    expect(tInputs[1].value).toBe('11:00:00');
+    expect(lockedTimeCal).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByTestId('compact-filter-cancel'));
+    await expectPanelClosed('compact-filter-panel');
+
+    // timeRange + order:false：允许 09:00
+    fireEvent.click(screen.getByTestId('compact-filter-tag-unorderedTime'));
+    await screen.findByTestId('compact-filter-range-presets');
+    const uInputs = Array.from(
+      screen
+        .getByTestId('compact-filter-range-fields')
+        .querySelectorAll<HTMLInputElement>('input'),
+    );
+    fireEvent.click(screen.getByRole('button', { name: '允许早于起点' }));
+    expect(uInputs[0].value).toBe('10:00:00');
+    expect(uInputs[1].value).toBe('09:00:00');
+    expect(unorderedTimeCal).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByTestId('compact-filter-cancel'));
+    await expectPanelClosed('compact-filter-panel');
+
+    // dateTimeRange 同日：拒绝 09:00，接受 11:00
+    fireEvent.click(screen.getByTestId('compact-filter-tag-lockedDt'));
+    await screen.findByTestId('compact-filter-range-presets');
+    const dtInputs = Array.from(
+      screen
+        .getByTestId('compact-filter-range-fields')
+        .querySelectorAll<HTMLInputElement>('input'),
+    );
+    fireEvent.click(screen.getByRole('button', { name: '同日逆序' }));
+    expect(dtInputs[1].value).toBe('2026-04-10 12:00:00');
+    expect(lockedDtCal).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole('button', { name: '同日合法' }));
+    expect(dtInputs[0].value).toBe('2026-04-10 10:00:00');
+    expect(dtInputs[1].value).toBe('2026-04-10 11:00:00');
+    expect(lockedDtCal).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByTestId('compact-filter-cancel'));
+    await expectPanelClosed('compact-filter-panel');
   });
 });

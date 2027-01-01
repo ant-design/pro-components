@@ -314,11 +314,7 @@ export const resolveRangeControlValue = (
       valueType === cachedTypes.target,
     );
     if (!shouldReuseComponentValue) {
-      const converted = convertValue(
-        rawValue,
-        field.element.props.name ?? field.namePath,
-        allValues,
-      );
+      const converted = convertValue(rawValue, field.namePath, allValues);
       nextValue = converted ?? rawValue;
       const targetType = getControlValueType(nextValue);
       if (convertValueTypeCache && (valueType !== targetType || !cachedTypes)) {
@@ -381,6 +377,45 @@ export const toRangeDraft = (
   return [parse(pair[0]), parse(pair[1])];
 };
 
+const isDateTimeRangeReversed = (
+  field: FieldMeta,
+  startDay: Dayjs,
+  endDay: Dayjs,
+  antdPickerLocale?: string,
+): boolean => {
+  const fieldProps = getFieldProps(field.element) ?? {};
+  const rawValueType = field.valueType;
+  const valueType = isBuiltinRangeType(rawValueType)
+    ? resolveEffectiveRangeType(rawValueType, fieldProps)
+    : rawValueType;
+  if (valueType === 'timeRange') {
+    const format = resolveDateFormat(field.element, valueType);
+    const precision = resolveTimePrecision(format);
+    return compareTimeOfDay(endDay, startDay, precision) < 0;
+  }
+  if (
+    isBuiltinRangeType(valueType) &&
+    valueType !== 'digitRange' &&
+    valueType !== 'timeRange'
+  ) {
+    if (hasRangeShowTime(valueType, fieldProps)) {
+      const showTimeObj =
+        fieldProps.showTime && typeof fieldProps.showTime === 'object'
+          ? (fieldProps.showTime as { format?: unknown })
+          : undefined;
+      const timeFormat =
+        typeof showTimeObj?.format === 'string'
+          ? showTimeObj.format
+          : resolveDateFormat(field.element, valueType);
+      const precision = resolveTimePrecision(timeFormat);
+      return endDay.isBefore(startDay, precision);
+    }
+    const unit = dateRangeUnit[valueType];
+    return compareDateByUnit(endDay, startDay, unit, antdPickerLocale) < 0;
+  }
+  return false;
+};
+
 export const normalizeRangeOnConfirm = (
   field: FieldMeta,
   draft: [unknown, unknown],
@@ -427,39 +462,8 @@ export const normalizeRangeOnConfirm = (
     return [start, end];
   }
 
-  if (valueType === 'timeRange') {
-    const format = resolveDateFormat(field.element, valueType);
-    const precision = resolveTimePrecision(format);
-    if (compareTimeOfDay(endDay, startDay, precision) < 0) {
-      return [endDay, startDay];
-    }
-    return [startDay, endDay];
-  }
-
-  if (
-    isBuiltinRangeType(valueType) &&
-    valueType !== 'digitRange' &&
-    valueType !== 'timeRange'
-  ) {
-    if (hasRangeShowTime(valueType, fieldProps)) {
-      const showTimeObj =
-        fieldProps.showTime && typeof fieldProps.showTime === 'object'
-          ? (fieldProps.showTime as { format?: unknown })
-          : undefined;
-      const timeFormat =
-        typeof showTimeObj?.format === 'string'
-          ? showTimeObj.format
-          : resolveDateFormat(field.element, valueType);
-      const precision = resolveTimePrecision(timeFormat);
-      if (endDay.isBefore(startDay, precision)) {
-        return [endDay, startDay];
-      }
-      return [startDay, endDay];
-    }
-    const unit = dateRangeUnit[valueType];
-    if (compareDateByUnit(endDay, startDay, unit, antdPickerLocale) < 0) {
-      return [endDay, startDay];
-    }
+  if (isDateTimeRangeReversed(field, startDay, endDay, antdPickerLocale)) {
+    return [endDay, startDay];
   }
   return [startDay, endDay];
 };
@@ -1164,12 +1168,16 @@ export const BuiltinRangeFields: React.FC<BuiltinRangeFieldsProps> = ({
               return;
             }
             if (
-              unit &&
               enforceOrder &&
               nextStart &&
               nextEnd &&
               startDisabled !== endDisabled &&
-              compareDateByUnit(nextStart, nextEnd, unit, antdPickerLocale) > 0
+              isDateTimeRangeReversed(
+                field,
+                nextStart,
+                nextEnd,
+                antdPickerLocale,
+              )
             ) {
               return;
             }

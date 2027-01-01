@@ -365,6 +365,13 @@ const CompactFilterContainer: React.FC<{
   const pendingPropRef = useRef<HTMLSpanElement>(null);
   const [pendingWrapBreak, setPendingWrapBreak] = useState(false);
   const convertValueTypeCacheRef = useRef<ConvertValueTypeCache>(new Map());
+  useEffect(() => {
+    convertValueTypeCacheRef.current.forEach((_entry, key) => {
+      if (!fieldMap.has(key)) {
+        convertValueTypeCacheRef.current.delete(key);
+      }
+    });
+  }, [fieldMap]);
 
   /** 本次通过添加区新插入、尚未确认取值的空标签（非文本字段），放弃编辑时移除 */
   const pendingNewKeyRef = useRef<string | null>(null);
@@ -1267,7 +1274,7 @@ const CompactFilterContainer: React.FC<{
       panel.key === field.key &&
       snapshotRef.current?.key === field.key
         ? snapshotRef.current.value
-        : storeValue === undefined && !initializedFieldKeys.has(field.key)
+        : storeValue === undefined
           ? form.getFieldValue(field.namePath)
           : storeValue;
     const formatInputValue = isBuiltinRangeType(field.valueType)
