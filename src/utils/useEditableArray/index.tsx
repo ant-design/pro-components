@@ -1,6 +1,12 @@
 import { useControlledState } from '@rc-component/util';
 import { message } from 'antd';
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
 import { useIntl } from '../../provider/useIntl';
 import type { AnyObject } from '../antdTypes';
 import { conversionMomentValue } from '../conversionMomentValue';
@@ -93,7 +99,6 @@ export function useEditableArray<RecordType extends AnyObject>(
   const editableType = props.type || 'single';
 
   const dataSourceRef = useRef(props.dataSource);
-  dataSourceRef.current = props.dataSource;
   const setDataSource = useRefFunction((dataSource: RecordType[]) => {
     // 同一个 tick 内可能连续写入多行，不能等到下一次渲染才更新
     dataSourceRef.current = dataSource;
@@ -111,7 +116,11 @@ export function useEditableArray<RecordType extends AnyObject>(
   >([], useDeepCompareMemoize(props.editableKeys));
   // 与 dataSourceRef 同理：同一个 tick 内可能连续退出多行的编辑状态
   const latestEditableKeysRef = useRef(editableKeys);
-  latestEditableKeysRef.current = editableKeys;
+  // 只同步已经提交的数据，挂起或被丢弃的渲染不能影响正在进行的保存
+  useLayoutEffect(() => {
+    dataSourceRef.current = props.dataSource;
+    latestEditableKeysRef.current = editableKeys;
+  });
   const setEditableRowKeys = useCallback(
     (
       updater:

@@ -98,6 +98,18 @@ export function useSaveRecord<RecordType>(
         originRow,
         recordKey,
       );
+      // 编辑状态用的 key 在请求前确定：name 模式下等待期间下标和别名表都可能变化
+      const isEditing = (key?: RecordKey) =>
+        (editableKeys ?? []).some((item) => isSameRecordKey(item, key));
+      const aliasKey = props.tableName
+        ? dataSourceKeyIndexMapRef.current.get(
+            String(recordKeyToString(recordKey)),
+          )
+        : undefined;
+      const sessionKey =
+        aliasKey != null && !isEditing(recordKey) && isEditing(aliasKey)
+          ? aliasKey
+          : recordKey;
       const res = await props?.onSave?.(recordKey, editRow, originRow, newLine);
 
       // 如果 onSave 返回 false，阻止保存：不更新 dataSource，不触发 onChange
@@ -158,9 +170,10 @@ export function useSaveRecord<RecordType>(
 
       // 保存时解除编辑模式，统一在这里调用一次
       // 新增行的缓存和快照都以业务 key 存储，不能用 name 模式的数组下标清理
-      const editingKey = options?.recordKey ?? currentKey ?? recordKey;
-      await finishSave(editingKey);
-      const recordKeyStr = recordKeyToString(editingKey)?.toString();
+      await finishSave(options?.recordKey ?? sessionKey);
+      const recordKeyStr = recordKeyToString(
+        options?.recordKey ?? currentKey ?? recordKey,
+      )?.toString();
       if (recordKeyStr != null) {
         preEditRowRefs.current.delete(recordKeyStr);
       }

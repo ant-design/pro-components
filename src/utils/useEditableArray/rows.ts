@@ -140,10 +140,14 @@ export function trackRowKey<RecordType>(
           childrenColumnName,
           rowKey,
         );
+  const originalKey = String(recordKeyToString(recordKey));
   // 新增行还不在 dataSource 中，没有业务 key 的行也无法重新定位，沿用原来的 key
-  return locate() === String(recordKeyToString(recordKey))
-    ? locate
-    : () => recordKey;
+  if (locate() !== originalKey) return () => recordKey;
+  return () => {
+    const currentKey = locate();
+    // 位置没变时返回原来的 key，保留 number 类型
+    return currentKey === originalKey ? recordKey : currentKey;
+  };
 }
 
 // Newly inserted rows can carry a subtree that was never in the flat map.

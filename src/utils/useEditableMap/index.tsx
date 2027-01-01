@@ -2,7 +2,13 @@ import { get, useControlledState } from '@rc-component/util';
 import { message } from 'antd';
 import set from 'es-toolkit/compat/set';
 import type React from 'react';
-import { useCallback, useEffect, useMemo, useRef } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+} from 'react';
 import { useIntl } from '../../provider/useIntl';
 import { useRefFunction } from '../hooks/useRefFunction';
 import type {
@@ -102,7 +108,10 @@ export function useEditableMap<
   const preEditRowRefs = useRef<Map<string, RecordType | null>>(new Map());
 
   const dataSourceRef = useRef(props.dataSource);
-  dataSourceRef.current = props.dataSource;
+  // 只同步已经提交的数据，挂起或被丢弃的渲染不能影响正在进行的保存
+  useLayoutEffect(() => {
+    dataSourceRef.current = props.dataSource;
+  });
 
   // 用 ?? 而非 ||，更准确表达"undefined 时取默认"的语义（type 不会传 falsy 但合法的值）
   const editableType = props.type ?? 'single';

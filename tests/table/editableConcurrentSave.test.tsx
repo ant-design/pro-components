@@ -11,7 +11,7 @@ import {
   render,
   waitFor,
 } from '@testing-library/react';
-import React, { useState } from 'react';
+import React, { startTransition, Suspense, useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 type RecordKey = React.Key | React.Key[];
@@ -286,5 +286,154 @@ describe('EditableProTable with overlapping requests', () => {
     await server.respond('second');
 
     expect(onRows).toHaveBeenLastCalledWith({ first: 'A', second: 'B' });
+  });
+
+  it('leaves editing when the row moves in the same commit', async () => {
+    const server = createServer();
+    const formRef = { current: undefined as ProFormInstance | undefined };
+    const { container, getAllByText, findByText } = render(
+      <FormTable server={server} formRef={formRef} />,
+    );
+    type(container, 1, 'TWO');
+    fireEvent.click(getAllByText('保存')[1]);
+    await waitFor(() => expect(server.pending.size).toBe(1));
+    fireEvent.click(getAllByText('删除')[0]);
+    fireEvent.click(await findByText('确 定'));
+    await waitFor(() => expect(server.pending.size).toBe(2));
+    // 删除先写入数据，但在保存返回之前 React 还没有提交
+    await act(async () => {
+      server.pending.get('delete a')?.();
+      for (let i = 0; i < 20; i++) await Promise.resolve();
+      server.pending.get('save b')?.();
+    });
+
+    await waitFor(() =>
+      expect(formRef.current?.getFieldValue('table')).toMatchObject([
+        { id: 'b', title: 'TWO' },
+        { id: 'c', title: 'three' },
+      ]),
+    );
+    const inputs = container.querySelectorAll<HTMLInputElement>(
+      '.ant-table-tbody input',
+    );
+    expect(Array.from(inputs, (input) => input.value)).toEqual(['three']);
+  });
+
+  it('passes the original key type to onCancel when a row is deleted', async () => {
+    const onCancel = vi.fn(async () => {});
+    const { getAllByText, findByText } = render(
+      <EditableProTable<Row>
+        rowKey="id"
+        columns={columns}
+        value={[{ id: 1, title: 'one' }]}
+        recordCreatorProps={false}
+        editable={{ type: 'multiple', editableKeys: [1], onCancel }}
+      />,
+    );
+    fireEvent.click(getAllByText('删除')[0]);
+    fireEvent.click(await findByText('确 定'));
+    await waitFor(() => expect(onCancel).toHaveBeenCalled());
+    expect((onCancel.mock.lastCall as unknown[])[0]).toBe(1);
+  });
+
+  describe('while a transition is suspended', () => {
+    const never = new Promise<void>(() => {});
+    const Suspended = ({ active }: { active: boolean }) => {
+      if (active) throw never;
+      return null;
+    };
+    let replace: () => void;
+    const Transition = <T,>(props: {
+      before: T;
+      after: T;
+      children: (value: T) => React.ReactNode;
+    }) => {
+      const [replaced, setReplaced] = useState(false);
+      replace = () => startTransition(() => setReplaced(true));
+      return (
+        <Suspense fallback={null}>
+          {props.children(replaced ? props.after : props.before)}
+          <Suspended active={replaced} />
+        </Suspense>
+      );
+    };
+
+    it('saves a table row into the visible rows', async () => {
+      const server = createServer();
+      const onRows = vi.fn();
+      const { container, getAllByText } = render(
+        <Transition<Row[]>
+          before={[
+            { id: 1, title: 'one' },
+            { id: 2, title: 'two' },
+          ]}
+          after={[
+            { id: 1, title: 'one' },
+            { id: 3, title: 'three' },
+          ]}
+        >
+          {(value) => (
+            <EditableProTable<Row>
+              rowKey="id"
+              columns={columns}
+              value={value}
+              onChange={onRows}
+              recordCreatorProps={false}
+              editable={{
+                type: 'multiple',
+                editableKeys: [1],
+                onSave: server.request,
+              }}
+            />
+          )}
+        </Transition>,
+      );
+      type(container, 0, 'ONE');
+      fireEvent.click(getAllByText('保存')[0]);
+      await waitFor(() => expect(server.pending.size).toBe(1));
+      await act(async () => replace());
+      await server.respond('1');
+
+      expect(onRows.mock.lastCall?.[0]).toMatchObject([
+        { id: 1, title: 'ONE' },
+        { id: 2, title: 'two' },
+      ]);
+    });
+
+    it('saves a ProDescriptions field into the visible data', async () => {
+      const server = createServer();
+      const onRows = vi.fn();
+      const { container } = render(
+        <Transition<Record<string, string>>
+          before={{ first: 'a', second: 'b' }}
+          after={{ first: 'x', second: 'y' }}
+        >
+          {(value) => (
+            <ProDescriptions
+              dataSource={value}
+              onDataSourceChange={onRows}
+              columns={[
+                { title: 'first', dataIndex: 'first' },
+                { title: 'second', dataIndex: 'second' },
+              ]}
+              editable={{
+                type: 'multiple',
+                editableKeys: ['first'],
+                onSave: server.request,
+              }}
+            />
+          )}
+        </Transition>,
+      );
+      fireEvent.change(container.querySelectorAll('input')[0], {
+        target: { value: 'A' },
+      });
+      fireEvent.click(container.querySelectorAll('.anticon-check')[0]);
+      await waitFor(() => expect(server.pending.size).toBe(1));
+      await act(async () => replace());
+      await server.respond('first');
+
+      expect(onRows).toHaveBeenLastCalledWith({ first: 'A', second: 'b' });
+    });
   });
 });
