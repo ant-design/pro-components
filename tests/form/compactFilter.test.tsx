@@ -7499,5 +7499,42 @@ describe('CompactFilter', () => {
     rerenderField(renderFieldNonPreserved(false));
     await expectPanelClosed('compact-filter-panel');
     expect(fieldFormRef.current?.getFieldValue('amount')).toBeUndefined();
+
+    // 3. 面板打开期间将字段从 preserve=false 动态切为 preserve=true 再移除：应按最新 preserve=true 回滚为 5
+    const toggleFormRef = React.createRef<ProFormInstance>();
+    const renderTogglePreserve = (
+      includeAmount: boolean,
+      fieldPreserve: boolean,
+    ) => (
+      <CompactFilter formRef={toggleFormRef}>
+        {includeAmount ? (
+          <CompactFilter.digit
+            name="amount"
+            label="数量"
+            formItemProps={{ preserve: fieldPreserve }}
+          />
+        ) : null}
+        <CompactFilter.input name="other" label="其他" />
+      </CompactFilter>
+    );
+
+    const { rerender: rerenderToggle } = render(
+      renderTogglePreserve(true, false),
+    );
+    act(() => {
+      toggleFormRef.current?.setFieldsValue({ amount: 5 });
+    });
+    fireEvent.click(await screen.findByTestId('compact-filter-tag-amount'));
+    const toggleInput = (
+      await screen.findByTestId('compact-filter-panel')
+    ).querySelector<HTMLInputElement>('input')!;
+    fireEvent.change(toggleInput, { target: { value: '77' } });
+    await waitFor(() => {
+      expect(toggleFormRef.current?.getFieldValue('amount')).toBe(77);
+    });
+    rerenderToggle(renderTogglePreserve(true, true));
+    rerenderToggle(renderTogglePreserve(false, true));
+    await expectPanelClosed('compact-filter-panel');
+    expect(toggleFormRef.current?.getFieldValue('amount')).toBe(5);
   });
 });

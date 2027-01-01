@@ -384,13 +384,21 @@ const CompactFilterContainer: React.FC<{
   onFieldChangeRef.current = onFieldChange;
 
   // 字段从 fields 移除时，同步清理转换类型缓存与正在进行的编辑会话/草稿/待新增状态；
-  // 通用/自定义范围编辑器直接写入表单，丢弃快照前须按旧字段元数据先回滚未确认草稿。
+  // 通用/自定义范围编辑器直接写入表单，丢弃快照前须按移除前最后一次挂载的字段元数据
+  // 判断合并 preserve，决定是否回滚未确认草稿。
   useEffect(() => {
     convertValueTypeCacheRef.current.forEach((_entry, key) => {
       if (!fieldMap.has(key)) {
         convertValueTypeCacheRef.current.delete(key);
       }
     });
+    const activeSnapshot = snapshotRef.current;
+    if (activeSnapshot) {
+      const latestField = fieldMap.get(activeSnapshot.key);
+      if (latestField) {
+        activeSnapshot.field = latestField;
+      }
+    }
     const currentPanel = panelRef.current;
     if (currentPanel?.mode === 'edit' && !fieldMap.has(currentPanel.key)) {
       const snapshot = snapshotRef.current;
