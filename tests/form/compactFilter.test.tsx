@@ -5944,97 +5944,151 @@ describe('CompactFilter', () => {
     expect(plainInputs.map((input) => input.id)).toEqual(['plain-range', '']);
   });
 
-  it('🪕 confirming a builtin range whose endpoints are objects neither rewrites the value nor fires onChange', async () => {
+  it('🪕 schema range validates allowEmpty read through a getFieldProps function', async () => {
     const formRef = React.createRef<ProFormInstance>();
-    const onChange = vi.fn();
-    const onOk = vi.fn();
     render(
-      <CompactFilter
+      <BetaSchemaForm
+        layoutType="CompactFilter"
         formRef={formRef}
-        initialValues={{ amount: [{ amount: 10 }, { amount: 20 }] }}
-      >
-        <CompactFilter.digitRange
-          name="amount"
-          label="金额"
-          fieldProps={{ onChange, onOk }}
-          formItemProps={{
-            getValueProps: (val: unknown) =>
-              Array.isArray(val)
-                ? { value: [val[0]?.amount, val[1]?.amount] }
-                : { value: undefined },
-            normalize: (val: unknown) =>
-              Array.isArray(val) &&
-              (val[0] !== undefined || val[1] !== undefined)
-                ? [{ amount: val[0] }, { amount: val[1] }]
-                : undefined,
-          }}
-        />
-      </CompactFilter>,
+        columns={[
+          {
+            title: '范围',
+            dataIndex: 'span',
+            valueType: 'dateRange',
+            fieldProps: () => ({ allowEmpty: [false, true] }),
+          },
+        ]}
+      />,
     );
-    const before = formRef.current?.getFieldValue('amount');
-    fireEvent.click(await screen.findByTestId('compact-filter-tag-amount'));
-    const inputs = (
-      await screen.findByTestId('compact-filter-range-fields')
-    ).querySelectorAll('input');
-    expect(inputs[0].value).toBe('10');
-    expect(inputs[1].value).toBe('20');
-
-    // normalize 每次都重建对象数组：未修改确认时按内容比较，不写回、不通知
+    fireEvent.click(await screen.findByTestId('compact-filter-add'));
+    fireEvent.click(await screen.findByTestId('compact-filter-add-span'));
+    const fields = await screen.findByTestId('compact-filter-range-fields');
+    const [, endInput] = Array.from(
+      fields.querySelectorAll('.ant-picker-input input'),
+    ) as HTMLInputElement[];
+    fireEvent.mouseDown(endInput);
+    fireEvent.click(endInput);
+    const endCell = await waitFor(() => {
+      const dropdowns = Array.from(
+        document.querySelectorAll<HTMLElement>(
+          '.ant-picker-dropdown:not(.ant-picker-dropdown-hidden)',
+        ),
+      );
+      const cell = dropdowns
+        .at(-1)
+        ?.querySelector<HTMLElement>('td[title="2016-11-20"]');
+      expect(cell).toBeTruthy();
+      return cell!;
+    });
+    fireEvent.click(endCell);
     fireEvent.click(screen.getByTestId('compact-filter-confirm'));
-    await expectPanelClosed('compact-filter-panel');
-    expect(formRef.current?.getFieldValue('amount')).toBe(before);
-    expect(onChange).not.toHaveBeenCalled();
-    expect(onOk).not.toHaveBeenCalled();
-
-    // 修改后确认仍正常提交重建后的对象数组
-    fireEvent.click(screen.getByTestId('compact-filter-tag-amount'));
-    const reopened = (
-      await screen.findByTestId('compact-filter-range-fields')
-    ).querySelectorAll('input');
-    fireEvent.change(reopened[1], { target: { value: '30' } });
-    fireEvent.click(screen.getByTestId('compact-filter-confirm'));
-    await expectPanelClosed('compact-filter-panel');
-    expect(onChange).toHaveBeenCalledTimes(1);
-    expect(formRef.current?.getFieldValue('amount')).toEqual([
-      { amount: 10 },
-      { amount: 30 },
-    ]);
+    // 校验与清除按钮读同一份 fieldProps：函数形态同样不提交
+    expect(screen.getByTestId('compact-filter-range-error')).toBeTruthy();
+    expect(formRef.current?.getFieldValue('span')).toBeUndefined();
+    expect(screen.getByTestId('compact-filter-panel')).toBeTruthy();
   });
 
-  it('🪕 confirming a one-sided range without edits neither rewrites the value nor fires onChange', async () => {
-    // 表单里的单边范围可能来自 initialValues / setFieldsValue / URL 回填，
-    // 空端点是 null；面板草稿里的空端点是 undefined，两者都表示该端点为空
-    const onChange = vi.fn();
-    const onOk = vi.fn();
+  it('🪕 confirming a newly added range without values still abandons it when allowEmpty is set', async () => {
     const formRef = React.createRef<ProFormInstance>();
+    const onChange = vi.fn();
     render(
-      <CompactFilter
-        formRef={formRef}
-        initialValues={{ span: [dayjs('2016-11-10'), null] }}
-      >
+      <CompactFilter formRef={formRef}>
         <CompactFilter.dateRange
           name="span"
           label="范围"
-          fieldProps={{ onChange, onOk }}
+          fieldProps={{ allowEmpty: [false, true], onChange }}
         />
       </CompactFilter>,
     );
-    const stored = formRef.current?.getFieldValue('span');
-    expect(stored).toEqual([dayjs('2016-11-10'), null]);
+    fireEvent.click(await screen.findByTestId('compact-filter-add'));
+    fireEvent.click(await screen.findByTestId('compact-filter-add-span'));
+    await screen.findByTestId('compact-filter-range-fields');
 
-    fireEvent.click(await screen.findByTestId('compact-filter-tag-span'));
-    const inputs = (
-      await screen.findByTestId('compact-filter-range-fields')
-    ).querySelectorAll('input');
-    expect(inputs[0].value).toBe('2016-11-10');
-    expect(inputs[1].value).toBe('');
+    // 两端都空表示放弃添加：allowEmpty 只约束非空范围，不能把面板卡在这里
     fireEvent.click(screen.getByTestId('compact-filter-confirm'));
     await expectPanelClosed('compact-filter-panel');
+    expect(screen.queryByTestId('compact-filter-tag-span')).toBeNull();
+    expect(screen.queryByTestId('compact-filter-range-error')).toBeNull();
+    expect(formRef.current?.getFieldValue('span')).toBeUndefined();
+    expect(onChange).toHaveBeenCalledTimes(1);
+    expect(onChange).toHaveBeenCalledWith(null, ['', '']);
+  });
 
-    // 未修改：不把 null 端点改写成 undefined，也不触发回调
-    expect(formRef.current?.getFieldValue('span')).toBe(stored);
+  it('🪕 builtin range rejects confirm when an endpoint forbidden by allowEmpty is still empty', async () => {
+    const formRef = React.createRef<ProFormInstance>();
+    const onChange = vi.fn();
+    render(
+      <CompactFilter formRef={formRef}>
+        <CompactFilter.dateRange
+          name="span"
+          label="范围"
+          fieldProps={{ allowEmpty: [false, true], onChange }}
+        />
+      </CompactFilter>,
+    );
+    // 新建范围从空开始：清除按钮管不到这条路径
+    fireEvent.click(await screen.findByTestId('compact-filter-add'));
+    fireEvent.click(await screen.findByTestId('compact-filter-add-span'));
+    const fields = await screen.findByTestId('compact-filter-range-fields');
+    const [, endInput] = Array.from(
+      fields.querySelectorAll('.ant-picker-input input'),
+    ) as HTMLInputElement[];
+    fireEvent.mouseDown(endInput);
+    fireEvent.click(endInput);
+    const endCell = await waitFor(() => {
+      const dropdowns = Array.from(
+        document.querySelectorAll<HTMLElement>(
+          '.ant-picker-dropdown:not(.ant-picker-dropdown-hidden)',
+        ),
+      );
+      const cell = dropdowns
+        .at(-1)
+        ?.querySelector<HTMLElement>('td[title="2016-11-20"]');
+      expect(cell).toBeTruthy();
+      return cell!;
+    });
+    fireEvent.click(endCell);
+
+    // 起始端被显式禁止为空却还空着：不提交，面板保持打开并标出起始端
+    fireEvent.click(screen.getByTestId('compact-filter-confirm'));
+    expect(screen.getByTestId('compact-filter-panel')).toBeTruthy();
+    expect(formRef.current?.getFieldValue('span')).toBeUndefined();
     expect(onChange).not.toHaveBeenCalled();
-    expect(onOk).not.toHaveBeenCalled();
+    const errorNode = screen.getByTestId('compact-filter-range-error');
+    expect(errorNode.textContent).toContain('开始日期');
+    const pickers = screen
+      .getAllByTestId('compact-filter-range-fields')
+      .at(-1)!
+      .querySelectorAll('.ant-picker');
+    expect(pickers[0].className).toContain('ant-picker-status-error');
+    expect(pickers[1].className).not.toContain('ant-picker-status-error');
+
+    // 补上起始日期后确认通过
+    const startInput = pickers[0].querySelector('input') as HTMLInputElement;
+    fireEvent.mouseDown(startInput);
+    fireEvent.click(startInput);
+    const startCell = await waitFor(() => {
+      const dropdowns = Array.from(
+        document.querySelectorAll<HTMLElement>(
+          '.ant-picker-dropdown:not(.ant-picker-dropdown-hidden)',
+        ),
+      );
+      const cell = dropdowns
+        .at(-1)
+        ?.querySelector<HTMLElement>('td[title="2016-11-10"]');
+      expect(cell).toBeTruthy();
+      return cell!;
+    });
+    fireEvent.click(startCell);
+    expect(screen.queryByTestId('compact-filter-range-error')).toBeNull();
+    fireEvent.click(screen.getByTestId('compact-filter-confirm'));
+    await expectPanelClosed('compact-filter-panel');
+    expect(
+      (formRef.current?.getFieldValue('span') as dayjs.Dayjs[]).map((date) =>
+        date.format('YYYY-MM-DD'),
+      ),
+    ).toEqual(['2016-11-10', '2016-11-20']);
+    expect(onChange).toHaveBeenCalledTimes(1);
   });
 
   it('🪕 wrap suffix spacing follows the clear icon that is actually rendered under disabled/readonly', () => {

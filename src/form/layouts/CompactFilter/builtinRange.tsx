@@ -9,6 +9,7 @@ import '../../../field/initDayjs';
 import type { IntlType } from '../../../provider';
 import { isDeepEqualReact } from '../../../utils/isDeepEqualReact';
 import { parseValueToDay } from '../../../utils/parseValueToMoment';
+import stringify from '../../../utils/stringify';
 import type { FieldMeta } from './utils';
 import {
   formatDateLike,
@@ -288,6 +289,30 @@ export const resolveRangeAllowEmpty = (
   }
   const flag = allowEmpty !== false;
   return [flag, flag];
+};
+
+export type RejectedEmptySides = {
+  key: string;
+  sides: [boolean, boolean];
+  /** 被拒绝时两端的草稿序列化值，用来判断端点之后是否被改动过 */
+  draftKeys: [string, string];
+};
+
+/** 非空范围里被 allowEmpty 显式禁止、却还空着的端点；未配置 allowEmpty 时不会命中 */
+export const getForbiddenEmptySides = (
+  draft: [unknown, unknown],
+  allowEmpty: unknown,
+): [boolean, boolean] | null => {
+  const sides = resolveRangeAllowEmpty(allowEmpty);
+  if (!sides) return null;
+  const startEmpty = isEmptyValue(draft[0]);
+  const endEmpty = isEmptyValue(draft[1]);
+  if (startEmpty && endEmpty) return null;
+  const violated: [boolean, boolean] = [
+    sides[0] === false && startEmpty,
+    sides[1] === false && endEmpty,
+  ];
+  return violated[0] || violated[1] ? violated : null;
 };
 
 /** 与 RangePicker 一致：字符串 id 落在起始端，{ start, end } 分别落到两端 */
@@ -773,6 +798,8 @@ export type BuiltinRangeFieldsProps = {
   hashId: string;
   intl: IntlType;
   antdLocale?: ConfigProviderProps['locale'];
+  /** 最近一次确认被拒绝的端点及其当时的草稿，用于标红与提示 */
+  rejectedEmptySides?: RejectedEmptySides | null;
 };
 
 export const BuiltinRangeFields: React.FC<BuiltinRangeFieldsProps> = ({
@@ -787,6 +814,7 @@ export const BuiltinRangeFields: React.FC<BuiltinRangeFieldsProps> = ({
   hashId,
   intl,
   antdLocale,
+  rejectedEmptySides = null,
 }) => {
   const fieldProps = getFieldProps(field.element) ?? {};
   const effectiveRangeType = resolveEffectiveRangeType(rangeType, fieldProps);
@@ -846,6 +874,14 @@ export const BuiltinRangeFields: React.FC<BuiltinRangeFieldsProps> = ({
   const endAllowClear = endClearable
     ? (fieldProps.allowClear as boolean | undefined)
     : false;
+  // 确认被拒绝的端点由容器记录（confirmRange 校验），这里只负责标红与提示；
+  // 用户改动了被拒绝的端点后，即使新值仍为空也不再标红
+  const rejected =
+    rejectedEmptySides?.key === field.key ? rejectedEmptySides : null;
+  const startRejected =
+    !!rejected?.sides[0] && stringify(rangeDraft[0]) === rejected.draftKeys[0];
+  const endRejected =
+    !!rejected?.sides[1] && stringify(rangeDraft[1]) === rejected.draftKeys[1];
   // RangePicker 是单个控件，其 className / style 落在两端点的容器上，id 分到两端输入框
   const wrapperClassName = fieldProps.className as string | undefined;
   const wrapperStyle = fieldProps.style as React.CSSProperties | undefined;
@@ -874,7 +910,11 @@ export const BuiltinRangeFields: React.FC<BuiltinRangeFieldsProps> = ({
     antdPickerLocale,
   );
   const isZh = intl.locale.toLowerCase().startsWith('zh');
-  const lockedOrderErrorNode = lockedOrderInvalid ? (
+  const missingLabels = [
+    startRejected && startLabel,
+    endRejected && endLabel,
+  ].filter(Boolean) as string[];
+  const rangeErrorNode = lockedOrderInvalid ? (
     <div
       role="alert"
       className={clsx(`${compactFilterClassName}-range-error`, hashId)}
@@ -884,13 +924,27 @@ export const BuiltinRangeFields: React.FC<BuiltinRangeFieldsProps> = ({
         ? `${endLabel}不能早于${startLabel}`
         : `${endLabel} cannot be earlier than ${startLabel}`}
     </div>
+  ) : missingLabels.length ? (
+    <div
+      role="alert"
+      className={clsx(`${compactFilterClassName}-range-error`, hashId)}
+      data-testid="compact-filter-range-error"
+    >
+      {isZh
+        ? `${missingLabels.join('、')}不能为空`
+        : `${missingLabels.join(' and ')} cannot be empty`}
+    </div>
   ) : null;
   const inheritedStatus = fieldProps.status as
     React.ComponentProps<typeof InputNumber>['status'] | undefined;
   const startStatus =
-    lockedOrderInvalid && !startDisabled ? 'error' : inheritedStatus;
+    (lockedOrderInvalid && !startDisabled) || startRejected
+      ? 'error'
+      : inheritedStatus;
   const endStatus =
-    lockedOrderInvalid && !endDisabled ? 'error' : inheritedStatus;
+    (lockedOrderInvalid && !endDisabled) || endRejected
+      ? 'error'
+      : inheritedStatus;
 
   if (effectiveRangeType === 'digitRange') {
     const numberProps = omit(fieldProps, [
@@ -973,7 +1027,7 @@ export const BuiltinRangeFields: React.FC<BuiltinRangeFieldsProps> = ({
             onPressEnter={handleEnter}
           />
         </div>
-        {lockedOrderErrorNode}
+        {rangeErrorNode}
       </div>
     );
   }
@@ -1471,7 +1525,7 @@ export const BuiltinRangeFields: React.FC<BuiltinRangeFieldsProps> = ({
             }
           />
         </div>
-        {lockedOrderErrorNode}
+        {rangeErrorNode}
       </div>
     );
   }
@@ -1599,7 +1653,7 @@ export const BuiltinRangeFields: React.FC<BuiltinRangeFieldsProps> = ({
           }
         />
       </div>
-      {lockedOrderErrorNode}
+      {rangeErrorNode}
     </div>
   );
 };

@@ -21,12 +21,14 @@ import { useIntl } from '../../../provider';
 import type { SizeType, TooltipPlacement } from '../../../utils/antdTypes';
 import { useUrlSearchParams } from '../../../utils/hooks/useUrlSearchParams';
 import { isDeepEqualReact } from '../../../utils/isDeepEqualReact';
+import stringify from '../../../utils/stringify';
 import type { CommonFormProps, ProFormInstance } from '../../BaseForm';
 import { BaseForm } from '../../BaseForm';
 import type { SubmitterProps } from '../../BaseForm/Submitter';
 import { genUrlSyncParams } from '../../BaseForm/useUrlSync';
-import type { ConvertValueTypeCache } from './builtinRange';
+import type { ConvertValueTypeCache, RejectedEmptySides } from './builtinRange';
 import {
+  getForbiddenEmptySides,
   isBuiltinRangeType,
   isLockedRangeDraftReversed,
   isSameRangeValue,
@@ -384,6 +386,9 @@ const CompactFilterContainer: React.FC<{
     value: unknown;
     openingEditor?: boolean;
   } | null>(null);
+  /** 最近一次确认被拒绝的范围端点（allowEmpty 显式禁止的端点还空着） */
+  const [rejectedEmptySides, setRejectedEmptySides] =
+    useState<RejectedEmptySides | null>(null);
   /** 关闭面板时待执行的回滚：延后到本次提交之后写入 */
   const pendingRollbackRef = useRef<{
     field: FieldMeta;
@@ -860,6 +865,7 @@ const CompactFilterContainer: React.FC<{
       pendingNewKeyRef.current = null;
     }
     snapshotRef.current = null;
+    setRejectedEmptySides(null);
     updatePanel(null);
   };
   const closePanelRef = useRef(closePanel);
@@ -1261,6 +1267,25 @@ const CompactFilterContainer: React.FC<{
     ) {
       return;
     }
+    // 与 RangePicker 的 allowEmpty 校验一致：非空范围里被显式禁止为空的端点
+    // 必须已填写，否则不提交、面板保持打开并标出缺失的端点。
+    // 清除按钮只能防止把已填的端点清空，防不住「从空范围只填另一端」
+    const forbiddenEmpty = getForbiddenEmptySides(
+      rangeDraftRef.current,
+      getFieldProps(field.element)?.allowEmpty,
+    );
+    if (forbiddenEmpty) {
+      setRejectedEmptySides({
+        key: field.key,
+        sides: forbiddenEmpty,
+        draftKeys: [
+          stringify(rangeDraftRef.current[0]) ?? '',
+          stringify(rangeDraftRef.current[1]) ?? '',
+        ],
+      });
+      return;
+    }
+    setRejectedEmptySides(null);
     const rawNextPair = normalizeRangeOnConfirm(
       field,
       rangeDraftRef.current,
@@ -2003,6 +2028,7 @@ const CompactFilterContainer: React.FC<{
               rangeDraftRef={rangeDraftRef}
               updateRangeDraft={updateRangeDraft}
               rangeEditSession={rangeEditSession}
+              rejectedEmptySides={rejectedEmptySides}
               isFieldLocked={isFieldLocked}
               stripInitialValue={stripInitialValue}
               onAddField={addField}

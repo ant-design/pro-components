@@ -4,6 +4,7 @@ import { Button, Checkbox, ConfigProvider, Input } from 'antd';
 import { clsx } from 'clsx';
 import React, { useContext, useMemo } from 'react';
 import type { IntlType } from '../../../provider';
+import type { RejectedEmptySides } from './builtinRange';
 import {
   BuiltinRangeFields,
   hasRangeShowTime,
@@ -48,6 +49,8 @@ export type FilterPanelContentProps = {
   onConfirmMultiple: (field: FieldMeta) => void;
   onCommitTextEdit: (field: FieldMeta) => void;
   onConfirmRange: (field: FieldMeta) => void;
+  /** 最近一次确认被拒绝的范围端点，用于标红与提示 */
+  rejectedEmptySides?: RejectedEmptySides | null;
   onConfirmEditor: (field: FieldMeta) => void;
 };
 
@@ -125,6 +128,7 @@ export const FilterPanelContent: React.FC<FilterPanelContentProps> = ({
   onConfirmMultiple,
   onCommitTextEdit,
   onConfirmRange,
+  rejectedEmptySides,
   onConfirmEditor,
 }) => {
   const parentConfigContext = useContext(ConfigProvider.ConfigContext);
@@ -478,6 +482,7 @@ export const FilterPanelContent: React.FC<FilterPanelContentProps> = ({
             rangeDraftRef={rangeDraftRef}
             updateRangeDraft={updateRangeDraft}
             onConfirm={() => onConfirmRange(field)}
+            rejectedEmptySides={rejectedEmptySides}
             interactiveDisabled={interactiveDisabled}
             compactFilterClassName={compactFilterClassName}
             hashId={hashId}
