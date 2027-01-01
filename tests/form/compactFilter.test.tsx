@@ -5944,6 +5944,171 @@ describe('CompactFilter', () => {
     expect(plainInputs.map((input) => input.id)).toEqual(['plain-range', '']);
   });
 
+  it('🪕 confirming a builtin range whose endpoints are objects neither rewrites the value nor fires onChange', async () => {
+    const formRef = React.createRef<ProFormInstance>();
+    const onChange = vi.fn();
+    const onOk = vi.fn();
+    render(
+      <CompactFilter
+        formRef={formRef}
+        initialValues={{ amount: [{ amount: 10 }, { amount: 20 }] }}
+      >
+        <CompactFilter.digitRange
+          name="amount"
+          label="金额"
+          fieldProps={{ onChange, onOk }}
+          formItemProps={{
+            getValueProps: (val: unknown) =>
+              Array.isArray(val)
+                ? { value: [val[0]?.amount, val[1]?.amount] }
+                : { value: undefined },
+            normalize: (val: unknown) =>
+              Array.isArray(val) &&
+              (val[0] !== undefined || val[1] !== undefined)
+                ? [{ amount: val[0] }, { amount: val[1] }]
+                : undefined,
+          }}
+        />
+      </CompactFilter>,
+    );
+    const before = formRef.current?.getFieldValue('amount');
+    fireEvent.click(await screen.findByTestId('compact-filter-tag-amount'));
+    const inputs = (
+      await screen.findByTestId('compact-filter-range-fields')
+    ).querySelectorAll('input');
+    expect(inputs[0].value).toBe('10');
+    expect(inputs[1].value).toBe('20');
+
+    // normalize 每次都重建对象数组：未修改确认时按内容比较，不写回、不通知
+    fireEvent.click(screen.getByTestId('compact-filter-confirm'));
+    await expectPanelClosed('compact-filter-panel');
+    expect(formRef.current?.getFieldValue('amount')).toBe(before);
+    expect(onChange).not.toHaveBeenCalled();
+    expect(onOk).not.toHaveBeenCalled();
+
+    // 修改后确认仍正常提交重建后的对象数组
+    fireEvent.click(screen.getByTestId('compact-filter-tag-amount'));
+    const reopened = (
+      await screen.findByTestId('compact-filter-range-fields')
+    ).querySelectorAll('input');
+    fireEvent.change(reopened[1], { target: { value: '30' } });
+    fireEvent.click(screen.getByTestId('compact-filter-confirm'));
+    await expectPanelClosed('compact-filter-panel');
+    expect(onChange).toHaveBeenCalledTimes(1);
+    expect(formRef.current?.getFieldValue('amount')).toEqual([
+      { amount: 10 },
+      { amount: 30 },
+    ]);
+  });
+
+  it('🪕 confirming a one-sided range without edits neither rewrites the value nor fires onChange', async () => {
+    // 表单里的单边范围可能来自 initialValues / setFieldsValue / URL 回填，
+    // 空端点是 null；面板草稿里的空端点是 undefined，两者都表示该端点为空
+    const onChange = vi.fn();
+    const onOk = vi.fn();
+    const formRef = React.createRef<ProFormInstance>();
+    render(
+      <CompactFilter
+        formRef={formRef}
+        initialValues={{ span: [dayjs('2016-11-10'), null] }}
+      >
+        <CompactFilter.dateRange
+          name="span"
+          label="范围"
+          fieldProps={{ onChange, onOk }}
+        />
+      </CompactFilter>,
+    );
+    const stored = formRef.current?.getFieldValue('span');
+    expect(stored).toEqual([dayjs('2016-11-10'), null]);
+
+    fireEvent.click(await screen.findByTestId('compact-filter-tag-span'));
+    const inputs = (
+      await screen.findByTestId('compact-filter-range-fields')
+    ).querySelectorAll('input');
+    expect(inputs[0].value).toBe('2016-11-10');
+    expect(inputs[1].value).toBe('');
+    fireEvent.click(screen.getByTestId('compact-filter-confirm'));
+    await expectPanelClosed('compact-filter-panel');
+
+    // 未修改：不把 null 端点改写成 undefined，也不触发回调
+    expect(formRef.current?.getFieldValue('span')).toBe(stored);
+    expect(onChange).not.toHaveBeenCalled();
+    expect(onOk).not.toHaveBeenCalled();
+  });
+
+  it('🪕 removing the field being edited wins over its queued rollback', async () => {
+    const formRef = React.createRef<ProFormInstance>();
+    const onValuesChange = vi.fn();
+    const { container } = render(
+      <CompactFilter
+        formRef={formRef}
+        preserve={false}
+        initialValues={{ a: 5 }}
+        onValuesChange={onValuesChange}
+      >
+        <CompactFilter.digit name="a" label="A" />
+      </CompactFilter>,
+    );
+    // 等隐藏区 light 字段的懒加载换装完成（换装会重置 preserve=false 的值）
+    await waitFor(() =>
+      expect(
+        container.querySelectorAll(
+          '[data-testid="compact-filter-hidden-fields"] .ant-pro-core-field-label',
+        ).length,
+      ).toBe(1),
+    );
+    const tail = container.querySelector(
+      '.ant-pro-form-compact-filter-search input.ant-input',
+    ) as HTMLInputElement;
+    const value = () => formRef.current?.getFieldValue('a');
+
+    // 1. 编辑期间 Tab 到空的尾部输入框按退格：字段被删除，排队的回滚不得把它写回来
+    fireEvent.click(screen.getByTestId('compact-filter-tag-a'));
+    const editor = (
+      await screen.findByTestId('compact-filter-panel')
+    ).querySelector('input') as HTMLInputElement;
+    fireEvent.change(editor, { target: { value: '7' } });
+    expect(value()).toBe(7);
+    act(() => {
+      tail.focus();
+    });
+    fireEvent.keyDown(tail, { key: 'Backspace' });
+    await waitFor(() =>
+      expect(screen.queryByTestId('compact-filter-tag-a')).toBeNull(),
+    );
+    await expectPanelClosed('compact-filter-panel');
+    expect(value()).toBeUndefined();
+    expect(onValuesChange).toHaveBeenLastCalledWith(
+      expect.anything(),
+      expect.objectContaining({ a: undefined }),
+    );
+
+    // 2. 仍在编辑时字段被移除（preserve 默认 true）：按移除逻辑保留原值，不受排队回滚影响
+    const formRef2 = React.createRef<ProFormInstance>();
+    const ui = (withA: boolean) => (
+      <CompactFilter formRef={formRef2} initialValues={{ a: 5 }}>
+        {withA ? <CompactFilter.digit name="a" label="A" /> : null}
+      </CompactFilter>
+    );
+    const { rerender, container: container2 } = render(ui(true));
+    await waitFor(() =>
+      expect(
+        container2.querySelectorAll(
+          '[data-testid="compact-filter-hidden-fields"] .ant-pro-core-field-label',
+        ).length,
+      ).toBe(1),
+    );
+    fireEvent.click(screen.getByTestId('compact-filter-tag-a'));
+    const editor2 = (
+      await screen.findByTestId('compact-filter-panel')
+    ).querySelector('input') as HTMLInputElement;
+    fireEvent.change(editor2, { target: { value: '8' } });
+    rerender(ui(false));
+    await expectPanelClosed('compact-filter-panel');
+    expect(formRef2.current?.getFieldValue('a')).toBe(5);
+  });
+
   it('🪕 schema range validates allowEmpty read through a getFieldProps function', async () => {
     const formRef = React.createRef<ProFormInstance>();
     render(

@@ -397,6 +397,13 @@ const CompactFilterContainer: React.FC<{
   const onFieldChangeRef = useRef(onFieldChange);
   onFieldChangeRef.current = onFieldChange;
 
+  /** 字段的值被明确清空时，丢弃它排队中的回滚 */
+  const discardPendingRollback = (field: FieldMeta) => {
+    if (pendingRollbackRef.current?.field.key === field.key) {
+      pendingRollbackRef.current = null;
+    }
+  };
+
   // 面板原地切换到别的字段或添加列表时，当前编辑器随同一次提交卸载；
   // preserve=false 下这次卸载会把字段重置为初始值，而接手的字段要等这次
   // 提交之后的渲染才注册。回滚延后到提交之后写入，才不会被重置覆盖。
@@ -824,6 +831,7 @@ const CompactFilterContainer: React.FC<{
 
   const removeField = (field: FieldMeta, force = false) => {
     if (!force && isFieldLocked(field)) return;
+    discardPendingRollback(field);
     setActiveKeys((keys) => keys.filter((key) => key !== field.key));
     if (pendingTextKeyRef.current === field.key) {
       updatePendingTextKey(null);
