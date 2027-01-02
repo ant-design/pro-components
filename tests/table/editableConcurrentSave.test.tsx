@@ -925,6 +925,79 @@ describe('EditableProTable with overlapping requests', () => {
     expect(utils.editableKeys).toEqual(['a']);
   });
 
+  it('does not bring back a cleared row when another starts in the same batch', async () => {
+    let utils!: ReturnType<typeof useEditableArray<Row>>;
+    const Demo = () => {
+      utils = useEditableArray<Row>({
+        getRowKey: (row) => row.id,
+        dataSource: [],
+        setDataSource: () => {},
+        type: 'single',
+      });
+      return null;
+    };
+    render(<Demo />);
+    await act(async () => utils.setEditableRowKeys(['a']));
+    let started: boolean | undefined;
+    await act(async () => {
+      utils.setEditableRowKeys([]);
+      started = utils.startEditable('b');
+    });
+
+    expect(started).toBe(true);
+    expect(utils.editableKeys).toEqual(['b']);
+  });
+
+  it('cancels a row started in the same batch in name mode', async () => {
+    let utils!: ReturnType<typeof useEditableArray<Row>>;
+    const Demo = () => {
+      utils = useEditableArray<Row>({
+        getRowKey: (row) => row.id,
+        dataSource: [{ id: 'b', title: 'b' }],
+        setDataSource: () => {},
+        tableName: 'table',
+        type: 'multiple',
+      });
+      return null;
+    };
+    render(<Demo />);
+    await act(async () => {
+      utils.startEditable('b');
+      await utils.cancelEditable('b');
+    });
+
+    expect(utils.editableKeys).toEqual([]);
+  });
+
+  it('ignores a repeated cancel instead of cancelling another row', async () => {
+    const onCancel = vi.fn(async (_key: RecordKey) => {});
+    let utils!: ReturnType<typeof useEditableArray<Row>>;
+    const Demo = () => {
+      utils = useEditableArray<Row>({
+        getRowKey: (row) => row.id,
+        dataSource: [
+          { id: '1', title: 'one' },
+          { id: 'a', title: 'a' },
+        ],
+        setDataSource: () => {},
+        tableName: 'table',
+        type: 'multiple',
+        onCancel,
+      });
+      return null;
+    };
+    render(<Demo />);
+    await act(async () => utils.setEditableRowKeys(['1', 'a']));
+    onCancel.mockClear();
+    await act(async () => {
+      await utils.cancelEditable('a');
+      await utils.cancelEditable('a');
+    });
+
+    expect(onCancel.mock.calls.map((call) => call[0])).toEqual(['a', 'a']);
+    expect(utils.editableKeys).toEqual(['1']);
+  });
+
   it('leaves editing when the row moves in the same commit', async () => {
     const server = createServer();
     const formRef = { current: undefined as ProFormInstance | undefined };

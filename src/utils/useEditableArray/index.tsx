@@ -258,15 +258,15 @@ export function useEditableArray<RecordType extends AnyObject>(
         return false;
       }
 
-      const isAlreadyEditable = editableKeys?.some(
+      // 按最新的编辑键查重和追加：同一个批次里刚被清空的行不能再从已提交的值里带回来，
+      // 校验已经按最新的键放行，这里要和它一致
+      const latestKeys = latestEditableKeysRef.current ?? [];
+      const isAlreadyEditable = latestKeys.some(
         (key) => key === recordKey || key?.toString() === recordKey?.toString(),
       );
 
       if (!isAlreadyEditable) {
-        const newKeys = editableKeys
-          ? [...editableKeys, recordKey]
-          : [recordKey];
-        setEditableRowKeys(newKeys);
+        setEditableRowKeys([...latestKeys, recordKey]);
       }
 
       preEditRowRef.current = record ?? findRecordByKey(recordKey) ?? null;

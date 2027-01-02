@@ -219,9 +219,16 @@ export function useCancelEdit<RecordType extends AnyObject>(
         relayKeyStr != null
           ? dataSourceKeyIndexMapRef.current.get(relayKeyStr)
           : undefined;
-      const isInEditableSet = (editableKeys ?? []).some((key) =>
-        isSameRecordKey(key, recordKey),
-      );
+      // 渲染时的键和最新的键任一包含即视为在编辑：同一个批次里刚 startEditable 的行还没
+      // 提交，只看渲染时的键会误走别名重试；只看最新的键，同批次重复取消同一行时又会误走
+      // 别名重试而取消另一行
+      const isInEditableSet = (editableKeys ?? []).some((item) =>
+        isSameRecordKey(item, recordKey),
+      )
+        ? true
+        : (latestEditableKeysRef.current ?? []).some((item) =>
+            isSameRecordKey(item, recordKey),
+          );
 
       // ① 当传入的 key 不在 editableKeys 内但能在 indexKey↔realKey 映射里找到对应项时，
       // 用映射后的 key 再试一次（避免 name 模式下用户传错维度的 key 导致取消失败）
