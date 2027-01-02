@@ -19,6 +19,7 @@ import {
 import React, { startTransition, Suspense, useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { useEditableArray } from '../../src/utils/useEditableArray';
+import { useEditableMap } from '../../src/utils/useEditableMap';
 
 type RecordKey = React.Key | React.Key[];
 
@@ -714,6 +715,75 @@ describe('EditableProTable with overlapping requests', () => {
 
     expect(onRows.mock.lastCall?.[0]).toEqual({ first: 'A', second: 'B' });
     expect(container.querySelectorAll('input')).toHaveLength(0);
+  });
+
+  it('keeps the other ProDescriptions field editing after one controlled save', async () => {
+    const server = createServer();
+    const onKeys = vi.fn();
+    const Demo = () => {
+      const [value, setValue] = useState<Record<string, string>>({
+        first: 'a',
+        second: 'b',
+      });
+      const [keys, setKeys] = useState<React.Key[]>(['first', 'second']);
+      return (
+        <ProDescriptions
+          dataSource={value}
+          onDataSourceChange={(next) => setValue(next ?? {})}
+          columns={[
+            { title: 'first', dataIndex: 'first' },
+            { title: 'second', dataIndex: 'second' },
+          ]}
+          editable={{
+            type: 'multiple',
+            editableKeys: keys,
+            onChange: (next) => {
+              onKeys(next);
+              setKeys(next);
+            },
+            onSave: server.request,
+          }}
+        />
+      );
+    };
+    const { container } = render(<Demo />);
+    const inputs = container.querySelectorAll('input');
+    fireEvent.change(inputs[1], { target: { value: 'B' } });
+    fireEvent.click(container.querySelectorAll('.anticon-check')[0]);
+    await waitFor(() => expect(server.pending.size).toBe(1));
+    await server.respond('first');
+
+    // Only the first field left editing; the second keeps its unsaved input.
+    await waitFor(() => expect(onKeys.mock.lastCall?.[0]).toEqual(['second']));
+    const remaining = container.querySelectorAll<HTMLInputElement>('input');
+    expect(Array.from(remaining, (input) => input.value)).toEqual(['B']);
+  });
+
+  it('forgets a rejected ProDescriptions edit key before the next start', async () => {
+    let utils!: ReturnType<typeof useEditableMap>;
+    // The parent never changes the keys, so every change is rejected.
+    const keys: React.Key[] = ['first'];
+    const Demo = () => {
+      utils = useEditableMap({
+        dataSource: {},
+        setDataSource: () => {},
+        type: 'single',
+        editableKeys: keys,
+        onChange: () => {},
+      });
+      return null;
+    };
+    render(<Demo />);
+    await act(async () => {
+      utils.cancelEditable('first');
+    });
+    let started: boolean | undefined;
+    await act(async () => {
+      started = utils.startEditable('second');
+    });
+
+    // first is still editing for the parent, so single mode must refuse.
+    expect(started).toBe(false);
   });
 
   it('does not bring back the last child deleted while its parent is saved', async () => {

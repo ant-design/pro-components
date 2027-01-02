@@ -2,13 +2,7 @@ import { get, useControlledState } from '@rc-component/util';
 import { message } from 'antd';
 import set from 'es-toolkit/compat/set';
 import type React from 'react';
-import {
-  useCallback,
-  useEffect,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-} from 'react';
+import { useCallback, useLayoutEffect, useMemo, useRef } from 'react';
 import { useIntl } from '../../provider/useIntl';
 import { useRefFunction } from '../hooks/useRefFunction';
 import type {
@@ -130,9 +124,10 @@ export function useEditableMap<
    *       所以用 ref 保留同步影子。
    */
   const editableKeysRef = useRef<React.Key[]>(editableKeys);
-  useEffect(() => {
+  // 每次提交后都用已提交的值校正：父级拒绝变更时引用不变，按依赖同步会留下写入的旧值
+  useLayoutEffect(() => {
     editableKeysRef.current = editableKeys;
-  }, [editableKeys]);
+  });
 
   /**
    * 把 onChange/dataSource 锁进 ref，避免每次 prop 变化都让 setEditableRowKeys 重建引用。
@@ -242,9 +237,13 @@ export function useEditableMap<
       return true;
     }
 
-    // 用函数式更新交给 React 基于队列里最新的状态过滤：editableKeysRef 只在 effect 里同步，
-    // 同一个 tick 内连续保存多个字段时它还是旧值
-    setEditableRowKeys((keys) => keys.filter((key) => String(key) !== keyStr));
+    // 从 ref 计算并立即写回：受控时 useControlledState 的内部值不是父级的键，函数式更新会
+    // 基于内部值算出错误结果；同一个 tick 内连续保存多个字段时，后一次也要看到前一次的移除
+    const newKeys = editableKeysRef.current.filter(
+      (key) => String(key) !== keyStr,
+    );
+    editableKeysRef.current = newKeys;
+    setEditableRowKeys(newKeys);
     return true;
   });
 
