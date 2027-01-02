@@ -998,6 +998,105 @@ describe('EditableProTable with overlapping requests', () => {
     expect(utils.editableKeys).toEqual(['1']);
   });
 
+  /** 没有业务 key 的表（按位置寻址），等待期间删行会让位置错位 */
+  const KeylessTable = ({
+    server,
+    onRows,
+  }: {
+    server: ReturnType<typeof createServer>;
+    onRows: (rows: readonly Row[]) => void;
+  }) => {
+    const [value, setValue] = useState<readonly Row[]>(
+      // The rows carry no id, so every row is addressed by its position.
+      [{ title: 'a' }, { title: 'b' }, { title: 'c' }] as Row[],
+    );
+    const [keys, setKeys] = useState<React.Key[]>(['0', '1']);
+    return (
+      <EditableProTable<Row>
+        rowKey="id"
+        columns={columns}
+        value={value}
+        onChange={(rows) => {
+          onRows(rows);
+          setValue(rows);
+        }}
+        recordCreatorProps={false}
+        editable={{
+          type: 'multiple',
+          editableKeys: keys,
+          onChange: setKeys,
+          onSave: (key) => server.request(`save ${key}`),
+          onDelete: (key) => server.request(`delete ${key}`),
+        }}
+      />
+    );
+  };
+
+  it.each([
+    ['save', 'save 1', ['delete 0', 'save 1']],
+    ['delete', 'delete 1', ['delete 0', 'delete 1']],
+  ])(
+    'does not apply a keyless row %s to the row that takes its position',
+    async (_, first, responses) => {
+      const server = createServer();
+      const onRows = vi.fn();
+      const { container, getAllByText, findByText } = render(
+        <KeylessTable server={server} onRows={onRows} />,
+      );
+      type(container, 1, 'B');
+      if (first === 'save 1') {
+        fireEvent.click(getAllByText('保存')[1]);
+      } else {
+        fireEvent.click(getAllByText('删除')[1]);
+        fireEvent.click(await findByText('确 定'));
+      }
+      await waitFor(() => expect(server.pending.size).toBe(1));
+      fireEvent.click(getAllByText('删除')[0]);
+      // A popconfirm opened earlier stays in the document, so take the last.
+      const confirms = getAllByText('确 定');
+      await waitFor(() =>
+        expect(confirms.length).toBe(first === 'save 1' ? 1 : 2),
+      );
+      fireEvent.click(confirms[confirms.length - 1]);
+      await waitFor(() => expect(server.pending.size).toBe(2));
+      // Row a goes first, so b moves from position 1 to 0 and c takes 1.
+      for (const key of responses) await server.respond(key);
+
+      // The request for b can no longer be placed on a row: c must stay c.
+      await waitFor(() =>
+        expect(onRows.mock.lastCall?.[0]).toMatchObject([
+          { title: 'b' },
+          { title: 'c' },
+        ]),
+      );
+    },
+  );
+
+  it('still saves a keyless row that kept its position', async () => {
+    const server = createServer();
+    const onRows = vi.fn();
+    const { container, getAllByText } = render(
+      <KeylessTable server={server} onRows={onRows} />,
+    );
+    type(container, 1, 'B');
+    fireEvent.click(getAllByText('保存')[1]);
+    await waitFor(() => expect(server.pending.size).toBe(1));
+    type(container, 0, 'A');
+    fireEvent.click(getAllByText('保存')[0]);
+    await waitFor(() => expect(server.pending.size).toBe(2));
+    // Saving a does not move b, so b's save still lands on b.
+    await server.respond('save 0');
+    await server.respond('save 1');
+
+    await waitFor(() =>
+      expect(onRows.mock.lastCall?.[0]).toMatchObject([
+        { title: 'A' },
+        { title: 'B' },
+        { title: 'c' },
+      ]),
+    );
+  });
+
   it('leaves editing when the row moves in the same commit', async () => {
     const server = createServer();
     const formRef = { current: undefined as ProFormInstance | undefined };

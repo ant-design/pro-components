@@ -1,3 +1,4 @@
+import { isEqual } from '@rc-component/util';
 import type React from 'react';
 import type { GetRowKey } from '../antdTypes';
 import { isSameRecordKey, recordKeyToString } from './keys';
@@ -121,7 +122,7 @@ export function resolveFlattenParentKey<RecordType>(
  *
  * name 模式下 key 是数组下标，等待 `onSave` / `onDelete` 期间删除其他行会让下标错位，
  * 直接使用调用时的 key 会改到别的行。返回的函数按业务 rowKey 重新定位该行，
- * 行已经不存在时返回 undefined。
+ * 行已经不存在、或者没有业务 key 而无法确认位置上还是同一行时，返回 undefined。
  */
 export function trackRowKey<RecordType>(
   dataSourceRef: React.MutableRefObject<RecordType[]>,
@@ -141,8 +142,32 @@ export function trackRowKey<RecordType>(
           rowKey,
         );
   const originalKey = String(recordKeyToString(recordKey));
-  // 新增行还不在 dataSource 中，没有业务 key 的行也无法重新定位，沿用原来的 key
-  if (locate() !== originalKey) return () => recordKey;
+  if (locate() !== originalKey) {
+    // 有业务 key 但还不在 dataSource 中（新增行）：key 是稳定的，沿用
+    if (rowKey != null && rowKey !== -1) return () => recordKey;
+    // 没有业务 key 的行只能按位置写。等待期间数据变了，就无法确认这个位置上还是不是
+    // 同一行：按内容核对一次，对不上就返回 undefined，调用方不写最新数据——
+    // 宁可这次不落地，也不能写到别的行上
+    const dataAtRequest = dataSourceRef.current;
+    return () => {
+      if (dataSourceRef.current === dataAtRequest) return recordKey;
+      const entry = flattenRecordsToMap(
+        dataSourceRef.current,
+        getRowKey,
+        childrenColumnName,
+      ).get(originalKey);
+      if (!entry) return undefined;
+      const fields = { ...entry } as Record<string, unknown>;
+      delete fields.map_row_key;
+      delete fields.map_row_parentKey;
+      delete fields.isNewRecord;
+      const requestRow = row as Record<string, unknown>;
+      const sameRow = Object.keys(fields).every((field) =>
+        isEqual(fields[field], requestRow[field]),
+      );
+      return sameRow ? recordKey : undefined;
+    };
+  }
   return () => {
     const currentKey = locate();
     // 位置没变时返回原来的 key，保留 number 类型
