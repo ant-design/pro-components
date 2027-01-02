@@ -144,11 +144,17 @@ export function useSaveRecord<RecordType>(
           setDataSource([...dataSourceRef.current, mergedRow]);
         }
       } else if (currentKey !== undefined) {
-        // 更新已有行时不带走编辑行上的子节点：等待期间子行可能已经被删除，
-        // 而最新数据里这一行没有子节点时，rebuildTreeStructure 会回退到这里的 children
+        // 这一行编辑前有子节点时，不带走编辑行上的子节点：等待期间子行可能已经被删除，
+        // 而最新数据里这一行没有子节点时，rebuildTreeStructure 会回退到这里的 children。
+        // 编辑前没有子节点的行，编辑过程中新产生的子节点要原样写回
         const editFields = { ...editRow } as RecordType &
           Record<string, unknown>;
-        delete editFields[childrenColumnName];
+        const originChildren = (originRow as Record<string, unknown>)[
+          childrenColumnName
+        ];
+        if (Array.isArray(originChildren) && originChildren.length > 0) {
+          delete editFields[childrenColumnName];
+        }
         const actionProps = {
           data: dataSourceRef.current,
           getRowKey: props.getRowKey,

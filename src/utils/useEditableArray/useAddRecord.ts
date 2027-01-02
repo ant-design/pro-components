@@ -30,7 +30,7 @@ export function useAddRecord<RecordType>(
     dataSourceKeyIndexMapRef,
     newLineRecordRef,
     preEditRowRefs,
-    editableKeys,
+    latestEditableKeysRef,
     validateCanStartEdit,
     setEditableRowKeys,
     setNewLineRecordCache,
@@ -105,15 +105,14 @@ export function useAddRecord<RecordType>(
         preEditRowRefs.current.set(recordKeyStr, null);
       }
 
-      const isAlreadyEditable = editableKeys?.some(
+      // 按最新的编辑键去重和追加：同一个批次里前一次新增写入的键还没提交
+      const latestKeys = latestEditableKeysRef.current ?? [];
+      const isAlreadyEditable = latestKeys.some(
         (key) => key === recordKey || key?.toString() === recordKey?.toString(),
       );
 
       if (!isAlreadyEditable) {
-        const newKeys = editableKeys
-          ? [...editableKeys, recordKey]
-          : [recordKey];
-        setEditableRowKeys(newKeys);
+        setEditableRowKeys([...latestKeys, recordKey]);
       }
 
       // 处理 parentKey：如果是函数，调用它

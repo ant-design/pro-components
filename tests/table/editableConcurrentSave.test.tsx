@@ -786,6 +786,46 @@ describe('EditableProTable with overlapping requests', () => {
     expect(started).toBe(false);
   });
 
+  it('keeps children produced by the edit when the row had none', async () => {
+    const server = createServer();
+    const onRows = vi.fn();
+    const Demo = () => {
+      const [value, setValue] = useState<Row[]>([{ id: 'p', title: 'P' }]);
+      return (
+        <EditableProTable<Row>
+          rowKey="id"
+          columns={columns}
+          value={value}
+          onChange={(rows) => {
+            onRows(rows);
+            setValue(rows as Row[]);
+          }}
+          recordCreatorProps={false}
+          editable={{
+            type: 'multiple',
+            editableKeys: ['p'],
+            onSave: async (_key, row) => {
+              // The edit itself produced a child, e.g. through a transform.
+              row.children = [{ id: 'c', title: 'C' }];
+              await server.request('save p');
+            },
+          }}
+        />
+      );
+    };
+    const { container, getAllByText } = render(<Demo />);
+    type(container, 0, 'P-EDIT');
+    fireEvent.click(getAllByText('保存')[0]);
+    await waitFor(() => expect(server.pending.size).toBe(1));
+    await server.respond('save p');
+
+    await waitFor(() =>
+      expect(onRows.mock.lastCall?.[0]).toMatchObject([
+        { id: 'p', title: 'P-EDIT', children: [{ id: 'c', title: 'C' }] },
+      ]),
+    );
+  });
+
   it('does not bring back the last child deleted while its parent is saved', async () => {
     const server = createServer();
     const onRows = vi.fn();
@@ -852,11 +892,37 @@ describe('EditableProTable with overlapping requests', () => {
       utils.addEditRecord({ id: 'b', title: 'B' });
     });
 
-    // The second add must see the row written by the first one.
+    // The second add must see the row written by the first one, and both
+    // rows end up editing.
     expect(setDataSource).toHaveBeenLastCalledWith([
       { id: 'a', title: 'A' },
       { id: 'b', title: 'B' },
     ]);
+    expect(utils.editableKeys).toEqual(['a', 'b']);
+  });
+
+  it('rejects a second row added in the same batch in single mode', async () => {
+    const setDataSource = vi.fn();
+    let utils!: ReturnType<typeof useEditableArray<Row>>;
+    const Demo = () => {
+      utils = useEditableArray<Row>({
+        getRowKey: (row) => row.id,
+        dataSource: [],
+        setDataSource,
+        tableName: 'table',
+        type: 'single',
+      });
+      return null;
+    };
+    render(<Demo />);
+    let second: boolean | undefined;
+    await act(async () => {
+      utils.addEditRecord({ id: 'a', title: 'A' });
+      second = utils.addEditRecord({ id: 'b', title: 'B' });
+    });
+
+    expect(second).toBe(false);
+    expect(utils.editableKeys).toEqual(['a']);
   });
 
   it('leaves editing when the row moves in the same commit', async () => {

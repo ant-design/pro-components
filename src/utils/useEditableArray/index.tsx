@@ -192,7 +192,9 @@ export function useEditableArray<RecordType extends AnyObject>(
    * 验证是否可以开始编辑
    */
   const validateCanStartEdit = useRefFunction((): boolean => {
-    const hasEditableKeys = editableKeys && editableKeys.length > 0;
+    // 按最新的编辑键判断：同一个批次里刚新增的行还没提交，single 模式下不能同时编辑两行
+    const latestKeys = latestEditableKeysRef.current;
+    const hasEditableKeys = latestKeys && latestKeys.length > 0;
     if (
       hasEditableKeys &&
       editableType === 'single' &&
@@ -284,6 +286,7 @@ export function useEditableArray<RecordType extends AnyObject>(
     newLineRecordRef,
     preEditRowRefs,
     editableKeys,
+    latestEditableKeysRef,
   };
 
   const { cancelEditable, finishSave, resolveFormInstance } = useCancelEdit(
