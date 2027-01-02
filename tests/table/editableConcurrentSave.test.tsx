@@ -582,6 +582,7 @@ describe('EditableProTable with overlapping requests', () => {
   it.each([
     ['a missing key field', 'id'],
     ['an index rowKey', (_row: Row, index?: number) => index!],
+    ['a string index rowKey', (_row: Row, index?: number) => String(index!)],
   ])(
     'releases only the deleted row snapshot when rows have %s',
     async (_, rowKey) => {
@@ -1120,6 +1121,57 @@ describe('EditableProTable with overlapping requests', () => {
       ]),
     );
   });
+
+  it.each([
+    ['its own row first', 0, ['delete 0', 'save 0'], ['0']],
+    ['the row before it first', 1, ['delete 0', 'save 1'], ['0', '1']],
+  ])(
+    'does not move a request with a string index rowKey when %s is deleted',
+    async (_, saved, responses, editing) => {
+      const server = createServer();
+      const onRows = vi.fn();
+      const Demo = () => {
+        const [value, setValue] = useState<readonly Row[]>([
+          { title: 'a' },
+          { title: 'b' },
+          { title: 'c' },
+        ] as Row[]);
+        return (
+          <EditableProTable<Row>
+            rowKey={(_row, index) => String(index!)}
+            columns={columns}
+            value={value}
+            onChange={(rows) => {
+              onRows(rows);
+              setValue(rows);
+            }}
+            recordCreatorProps={false}
+            editable={{
+              type: 'multiple',
+              editableKeys: editing,
+              onSave: (key) => server.request(`save ${key}`),
+              onDelete: (key) => server.request(`delete ${key}`),
+            }}
+          />
+        );
+      };
+      const { container, getAllByText, findByText } = render(<Demo />);
+      type(container, saved === 0 ? 0 : 1, 'SAVED');
+      fireEvent.click(getAllByText('保存')[saved === 0 ? 0 : 1]);
+      await waitFor(() => expect(server.pending.size).toBe(1));
+      fireEvent.click(getAllByText('删除')[0]);
+      fireEvent.click(await findByText('确 定'));
+      await waitFor(() => expect(server.pending.size).toBe(2));
+      // Deleting a shifts every later row up by one position.
+      for (const key of responses) await server.respond(key);
+
+      await waitFor(() => expect(onRows).toHaveBeenCalled());
+      expect(onRows.mock.lastCall?.[0]).toMatchObject([
+        { title: 'b' },
+        { title: 'c' },
+      ]);
+    },
+  );
 
   it('compares the whole row before placing a keyless request', async () => {
     const server = createServer();

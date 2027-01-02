@@ -69,11 +69,16 @@ export function useRemoveRecord<RecordType>(
               'delete',
             ),
       );
-      releaseRowSnapshot(preEditRowRefs.current, props, {
-        row: editRow,
-        requestKey: recordKey,
-        currentKey,
-      });
+      releaseRowSnapshot(
+        preEditRowRefs.current,
+        {
+          getRowKey: props.getRowKey,
+          tableName: props.tableName,
+          data: dataSourceRef.current,
+          childrenColumnName,
+        },
+        { row: editRow, requestKey: recordKey, currentKey },
+      );
 
       return res;
     },

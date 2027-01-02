@@ -182,11 +182,20 @@ export function useSaveRecord<RecordType>(
       // 保存时解除编辑模式，统一在这里调用一次
       // 新增行的缓存和快照都以业务 key 存储，不能用 name 模式的数组下标清理
       await finishSave(options?.recordKey ?? sessionKey);
-      releaseRowSnapshot(preEditRowRefs.current, props, {
-        row: originRow,
-        requestKey: options?.recordKey ?? recordKey,
-        currentKey: options?.recordKey ?? currentKey,
-      });
+      releaseRowSnapshot(
+        preEditRowRefs.current,
+        {
+          getRowKey: props.getRowKey,
+          tableName: props.tableName,
+          data: dataSourceRef.current,
+          childrenColumnName,
+        },
+        {
+          row: originRow,
+          requestKey: options?.recordKey ?? recordKey,
+          currentKey: options?.recordKey ?? currentKey,
+        },
+      );
       return res;
     },
   );

@@ -118,6 +118,34 @@ export function resolveFlattenParentKey<RecordType>(
 }
 
 /**
+ * 数据里以 `rowKey` 为业务 key 的行数。
+ *
+ * 从下标派生的 rowKey（如 `(_, index) => index` 或 `String(index)`）在问到业务 key 时对每一行
+ * 都返回同一个值，按它定位只会匹配到第一行。一个值只有恰好属于一行时才能代表这一行。
+ */
+function countRowsByKey<RecordType>(
+  data: RecordType[],
+  getRowKey: GetRowKey<RecordType>,
+  childrenColumnName: string,
+  rowKey: React.Key | undefined,
+): number {
+  if (rowKey == null) return 0;
+  const target = String(rowKey);
+  let count = 0;
+  const walk = (list: RecordType[]) => {
+    for (const record of list) {
+      if (String(getRowKey(record, -1)) === target) count += 1;
+      const children = (record as Record<string, unknown> | undefined)?.[
+        childrenColumnName
+      ];
+      if (Array.isArray(children)) walk(children as RecordType[]);
+    }
+  };
+  walk(data);
+  return count;
+}
+
+/**
  * 跟踪一行在异步等待前后的 key。
  *
  * name 模式下 key 是数组下标，等待 `onSave` / `onDelete` 期间删除其他行会让下标错位，
@@ -133,9 +161,16 @@ export function trackRowKey<RecordType>(
 ): () => RecordKey | undefined {
   const rowKey = getRowKey(row, -1);
   const originalKey = String(recordKeyToString(recordKey));
-  // -1 与 null 一样表示没有业务 key。按业务 key 定位对它没有意义：每行都会得到同一个值，
-  // 只会匹配到第一行
-  const keyless = rowKey == null || rowKey === -1;
+  // 没有业务 key，或者这个值被多行共用（从下标派生的 rowKey 对每行返回同一个值，
+  // 按它定位只会匹配到第一行）：都按没有业务 key 处理
+  const keyless =
+    rowKey == null ||
+    countRowsByKey(
+      dataSourceRef.current,
+      getRowKey,
+      childrenColumnName,
+      rowKey,
+    ) > 1;
   if (keyless) {
     // 没有业务 key 的行只能按位置写。等待期间数据变了，就无法确认这个位置上还是不是
     // 同一行：请求前后各取一次这个位置上的行（同一套归一化）完整比较，对不上就返回
@@ -198,7 +233,12 @@ export function releaseRowSnapshot<RecordType>(
   {
     getRowKey,
     tableName,
-  }: Pick<EditableArrayProps<RecordType>, 'getRowKey' | 'tableName'>,
+    data,
+    childrenColumnName,
+  }: Pick<EditableArrayProps<RecordType>, 'getRowKey' | 'tableName'> & {
+    data: RecordType[];
+    childrenColumnName: string;
+  },
   {
     row,
     requestKey,
@@ -216,8 +256,12 @@ export function releaseRowSnapshot<RecordType>(
   // 只有 name 模式的快照会以位置别名存在
   if (!tableName) return;
   const rowKey = getRowKey(row, -1);
+  // 值被多行共用的业务 key（从下标派生的 rowKey 对每行返回同一个值）不能按值识别
   const rowKeyStr =
-    rowKey == null || rowKey === -1 ? undefined : String(rowKey);
+    rowKey != null &&
+    countRowsByKey(data, getRowKey, childrenColumnName, rowKey) <= 1
+      ? String(rowKey)
+      : undefined;
   const currentKeyStr =
     currentKey === undefined
       ? undefined
@@ -230,7 +274,7 @@ export function releaseRowSnapshot<RecordType>(
       preEditRowRefs.delete(key);
     }
   }
-  // 没有业务 key 的行无法按值区分
+  // 没有可用业务 key 的行无法按值区分
   if (rowKeyStr == null) return;
   preEditRowRefs.forEach((snapshot, key) => {
     if (snapshot != null && isSameRecordKey(getRowKey(snapshot, -1), rowKey)) {
