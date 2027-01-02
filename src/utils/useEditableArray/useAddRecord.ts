@@ -25,6 +25,8 @@ const warning = (messageStr: React.ReactNode) => {
 export function useAddRecord<RecordType>(
   props: EditableArrayProps<RecordType>,
   {
+    dataSourceRef,
+    setDataSource,
     dataSourceKeyIndexMapRef,
     newLineRecordRef,
     preEditRowRefs,
@@ -133,16 +135,17 @@ export function useAddRecord<RecordType>(
         const flattenParentKey =
           parentKeyValue !== undefined &&
           parentKeyValue !== null &&
-          props.dataSource?.length
+          // 与保存、删除一样读最新的数据：同一个 tick 里前面的写入可能还没提交
+          dataSourceRef.current.length
             ? resolveFlattenParentKey(
-                props.dataSource,
+                dataSourceRef.current,
                 props.getRowKey,
                 props.childrenColumnName || 'children',
                 parentKeyValue as React.Key,
               )
             : undefined;
         const actionProps = {
-          data: props.dataSource,
+          data: dataSourceRef.current,
           getRowKey: props.getRowKey,
           row: {
             ...row,
@@ -155,7 +158,7 @@ export function useAddRecord<RecordType>(
           key: recordKey,
           childrenColumnName: props.childrenColumnName || 'children',
         };
-        props.setDataSource(
+        setDataSource(
           editableRowByKey(
             actionProps,
             options?.position === 'top' ? 'top' : 'update',

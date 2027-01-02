@@ -18,11 +18,12 @@ import {
 } from '@testing-library/react';
 import React, { startTransition, Suspense, useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { useEditableArray } from '../../src/utils/useEditableArray';
 
 type RecordKey = React.Key | React.Key[];
 
 /** name 模式下表格以数组位置为 key，业务 key 用字符串 */
-type Row = { id: number | string; title: string };
+type Row = { id: number | string; title: string; children?: Row[] };
 
 const columns: ProColumns<Row>[] = [
   { title: '标题', dataIndex: 'title' },
@@ -713,6 +714,79 @@ describe('EditableProTable with overlapping requests', () => {
 
     expect(onRows.mock.lastCall?.[0]).toEqual({ first: 'A', second: 'B' });
     expect(container.querySelectorAll('input')).toHaveLength(0);
+  });
+
+  it('does not bring back the last child deleted while its parent is saved', async () => {
+    const server = createServer();
+    const onRows = vi.fn();
+    const Demo = () => {
+      const [value, setValue] = useState<Row[]>([
+        { id: 'p', title: 'P', children: [{ id: 'c1', title: 'C' }] },
+      ]);
+      return (
+        <EditableProTable<Row>
+          rowKey="id"
+          columns={columns}
+          expandable={{ defaultExpandAllRows: true }}
+          value={value}
+          onChange={(rows) => {
+            onRows(rows);
+            setValue(rows as Row[]);
+          }}
+          recordCreatorProps={false}
+          editable={{
+            type: 'multiple',
+            editableKeys: ['p', 'c1'],
+            onSave: (key) => server.request(`save ${key}`),
+            onDelete: (key) => server.request(`delete ${key}`),
+          }}
+        />
+      );
+    };
+    const { container, getAllByText, findByText } = render(<Demo />);
+    type(container, 0, 'P-EDIT');
+    fireEvent.click(getAllByText('保存')[0]);
+    await waitFor(() => expect(server.pending.size).toBe(1));
+    fireEvent.click(getAllByText('删除')[1]);
+    fireEvent.click(await findByText('确 定'));
+    await waitFor(() => expect(server.pending.size).toBe(2));
+    // The child is deleted before the parent's save returns.
+    await server.respond('delete c1');
+    await server.respond('save p');
+
+    await waitFor(() =>
+      expect(onRows.mock.lastCall?.[0]).toMatchObject([
+        { id: 'p', title: 'P-EDIT' },
+      ]),
+    );
+    const rows = onRows.mock.lastCall?.[0] as Row[];
+    expect(rows[0].children ?? []).toEqual([]);
+  });
+
+  it('adds two rows in one batch on top of each other', async () => {
+    const setDataSource = vi.fn();
+    let utils!: ReturnType<typeof useEditableArray<Row>>;
+    const Demo = () => {
+      utils = useEditableArray<Row>({
+        getRowKey: (row) => row.id,
+        dataSource: [],
+        setDataSource,
+        tableName: 'table',
+        type: 'multiple',
+      });
+      return null;
+    };
+    render(<Demo />);
+    await act(async () => {
+      utils.addEditRecord({ id: 'a', title: 'A' });
+      utils.addEditRecord({ id: 'b', title: 'B' });
+    });
+
+    // The second add must see the row written by the first one.
+    expect(setDataSource).toHaveBeenLastCalledWith([
+      { id: 'a', title: 'A' },
+      { id: 'b', title: 'B' },
+    ]);
   });
 
   it('leaves editing when the row moves in the same commit', async () => {

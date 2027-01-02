@@ -144,6 +144,11 @@ export function useSaveRecord<RecordType>(
           setDataSource([...dataSourceRef.current, mergedRow]);
         }
       } else if (currentKey !== undefined) {
+        // 更新已有行时不带走编辑行上的子节点：等待期间子行可能已经被删除，
+        // 而最新数据里这一行没有子节点时，rebuildTreeStructure 会回退到这里的 children
+        const editFields = { ...editRow } as RecordType &
+          Record<string, unknown>;
+        delete editFields[childrenColumnName];
         const actionProps = {
           data: dataSourceRef.current,
           getRowKey: props.getRowKey,
@@ -155,7 +160,7 @@ export function useSaveRecord<RecordType>(
                     options.parentKey!,
                   ).toString(),
                 }
-              : editRow,
+              : editFields,
           ),
           key: currentKey,
           childrenColumnName,
