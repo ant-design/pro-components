@@ -1173,6 +1173,170 @@ describe('EditableProTable with overlapping requests', () => {
     },
   );
 
+  it.each([
+    ['an index rowKey', (_row: Row, index?: number) => index!, 0],
+    [
+      'a string index rowKey',
+      (_row: Row, index?: number) => String(index!),
+      '0',
+    ],
+    [
+      'a prefixed index rowKey',
+      (_row: Row, index?: number) => `row-${index!}`,
+      'row-0',
+    ],
+  ] as const)(
+    'does not apply a saved single row onto a replacement with %s',
+    async (_, rowKey, editingKey) => {
+      const server = createServer();
+      const onRows = vi.fn();
+      const Demo = () => {
+        const [value, setValue] = useState<readonly Row[]>([
+          { title: 'a' },
+        ] as Row[]);
+        return (
+          <>
+            <button
+              type="button"
+              onClick={() => setValue([{ title: 'replacement' }] as Row[])}
+            >
+              replace
+            </button>
+            <EditableProTable<Row>
+              rowKey={rowKey}
+              columns={columns}
+              value={value}
+              onChange={(rows) => {
+                onRows(rows);
+                setValue(rows);
+              }}
+              recordCreatorProps={false}
+              editable={{
+                type: 'multiple',
+                editableKeys: [editingKey],
+                onSave: (key) => server.request(`save ${key}`),
+              }}
+            />
+          </>
+        );
+      };
+      const { container, getAllByText, getByText } = render(<Demo />);
+      type(container, 0, 'A');
+      fireEvent.click(getAllByText('保存')[0]);
+      await waitFor(() => expect(server.pending.size).toBe(1));
+      // The parent replaces the only row while the save is in flight.
+      await act(async () => {
+        fireEvent.click(getByText('replace'));
+      });
+      await waitFor(() => expect(getByText('replace')).toBeTruthy());
+      // The request key differs per rowKey, so answer whatever is pending.
+      expect(server.pending.size).toBe(1);
+      await server.respond(...[...server.pending.keys()]);
+      // Let the finished save run through.
+      await act(async () => {
+        for (let i = 0; i < 10; i++) await Promise.resolve();
+      });
+
+      // The row the request was for is gone: nothing is written over the
+      // replacement.
+      expect(onRows).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([
+    ['an index rowKey', (_row: Row, index?: number) => index!],
+    ['a string index rowKey', (_row: Row, index?: number) => String(index!)],
+  ])(
+    'keeps the surviving row snapshot after %s rows shrink to one',
+    async (_, rowKey) => {
+      const server = createServer();
+      const onCancel = vi.fn(
+        async (_key: RecordKey, _row: Row, _origin: Row) => {},
+      );
+      const actionRef = React.createRef<ActionType>();
+      const formRef = { current: undefined as ProFormInstance | undefined };
+      const { container, getAllByText, findByText } = render(
+        <FormTable
+          server={server}
+          formRef={formRef}
+          actionRef={actionRef}
+          rowKey={rowKey}
+          keys={['0', '1']}
+          onCancel={onCancel}
+          onDelete={(key) => server.request(`delete ${key}`)}
+          rows={[{ title: 'one' }, { title: 'two' }] as Row[]}
+        />,
+      );
+      // Row 0 has a pre-edit snapshot that differs from what it shows now.
+      await act(async () => {
+        actionRef.current?.startEditable?.('0', { title: 'original' });
+      });
+      fireEvent.click(getAllByText('删除')[1]);
+      fireEvent.click(await findByText('确 定'));
+      await waitFor(() => expect(server.pending.size).toBe(1));
+      await server.respond('delete 1');
+      await waitFor(() => expect(getAllByText('删除')).toHaveLength(1));
+
+      onCancel.mockClear();
+      fireEvent.click(getAllByText('取消')[0]);
+      await waitFor(() => expect(onCancel).toHaveBeenCalledTimes(2));
+      // The action reports the current row first; the pre-edit row comes
+      // from the snapshot when the editing state is cleared.
+      expect(onCancel.mock.lastCall?.[2]).toMatchObject({ title: 'original' });
+    },
+  );
+
+  it('does not trust a business key that two rows share', async () => {
+    const server = createServer();
+    const onRows = vi.fn();
+    const Demo = () => {
+      const [value, setValue] = useState<readonly Row[]>([
+        { id: 'x', title: 'a' },
+        { id: 'x', title: 'b' },
+        { id: 'y', title: 'c' },
+      ]);
+      const [keys, setKeys] = useState<React.Key[]>(['x']);
+      return (
+        <EditableProTable<Row>
+          rowKey="id"
+          columns={columns}
+          value={value}
+          onChange={(rows) => {
+            onRows(rows);
+            setValue(rows);
+          }}
+          recordCreatorProps={false}
+          editable={{
+            type: 'multiple',
+            editableKeys: keys,
+            onChange: setKeys,
+            onSave: (_key, row) => server.request(`save ${row.title}`),
+            onDelete: (_key, row) => server.request(`delete ${row.title}`),
+          }}
+        />
+      );
+    };
+    const { container, getAllByText, findByText } = render(<Demo />);
+    // Both rows share the key, so both render as editing.
+    type(container, 1, 'B');
+    fireEvent.click(getAllByText('保存')[1]);
+    await waitFor(() => expect(server.pending.size).toBe(1));
+    fireEvent.click(getAllByText('删除')[0]);
+    fireEvent.click(await findByText('确 定'));
+    await waitFor(() => expect(server.pending.size).toBe(2));
+    // The delete finishes first; the save is answered by whatever key it
+    // registered (the request carries the typed title).
+    await server.respond('delete a');
+    await server.respond(...[...server.pending.keys()]);
+
+    // The key cannot tell the two rows apart: nothing is written anywhere.
+    await waitFor(() => expect(onRows).toHaveBeenCalled());
+    expect(onRows.mock.lastCall?.[0]).toMatchObject([
+      { id: 'x', title: 'b' },
+      { id: 'y', title: 'c' },
+    ]);
+  });
+
   it('compares the whole row before placing a keyless request', async () => {
     const server = createServer();
     const onRows = vi.fn();

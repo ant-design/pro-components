@@ -119,9 +119,6 @@ export function resolveFlattenParentKey<RecordType>(
 
 /**
  * 数据里以 `rowKey` 为业务 key 的行数。
- *
- * 从下标派生的 rowKey（如 `(_, index) => index` 或 `String(index)`）在问到业务 key 时对每一行
- * 都返回同一个值，按它定位只会匹配到第一行。一个值只有恰好属于一行时才能代表这一行。
  */
 function countRowsByKey<RecordType>(
   data: RecordType[],
@@ -146,6 +143,32 @@ function countRowsByKey<RecordType>(
 }
 
 /**
+ * `getRowKey(row, -1)` 返回的值能否代表这一行。
+ *
+ * 从下标派生的 rowKey（`(_, index) => index`、`String(index)`、`` `row-${index}`` ……）不看记录
+ * 本身，问到业务 key 时对每一行都返回同一个值（-1、"-1" 之类），按它定位只会匹配到第一行。
+ * 单行表里这个值只出现一次，所以不能只靠计数：给 getRowKey 一个空记录，返回值不变就说明它
+ * 不依赖记录。再看这个值是否被多行共用。
+ */
+function isStableRowKey<RecordType>(
+  row: RecordType,
+  data: RecordType[],
+  getRowKey: GetRowKey<RecordType>,
+  childrenColumnName: string,
+  rowKey: React.Key | undefined,
+): boolean {
+  if (rowKey == null || rowKey === -1 || rowKey === '-1') return false;
+  let ignoresRecord = false;
+  try {
+    ignoresRecord = String(getRowKey({} as RecordType, -1)) === String(rowKey);
+  } catch {
+    // 读了记录上的字段：这个 key 依赖记录
+  }
+  if (ignoresRecord) return false;
+  return countRowsByKey(data, getRowKey, childrenColumnName, rowKey) <= 1;
+}
+
+/**
  * 跟踪一行在异步等待前后的 key。
  *
  * name 模式下 key 是数组下标，等待 `onSave` / `onDelete` 期间删除其他行会让下标错位，
@@ -161,16 +184,14 @@ export function trackRowKey<RecordType>(
 ): () => RecordKey | undefined {
   const rowKey = getRowKey(row, -1);
   const originalKey = String(recordKeyToString(recordKey));
-  // 没有业务 key，或者这个值被多行共用（从下标派生的 rowKey 对每行返回同一个值，
-  // 按它定位只会匹配到第一行）：都按没有业务 key 处理
-  const keyless =
-    rowKey == null ||
-    countRowsByKey(
-      dataSourceRef.current,
-      getRowKey,
-      childrenColumnName,
-      rowKey,
-    ) > 1;
+  // 没有可用的业务 key（没有、从下标派生、或被多行共用）：都按没有业务 key 处理
+  const keyless = !isStableRowKey(
+    row,
+    dataSourceRef.current,
+    getRowKey,
+    childrenColumnName,
+    rowKey,
+  );
   if (keyless) {
     // 没有业务 key 的行只能按位置写。等待期间数据变了，就无法确认这个位置上还是不是
     // 同一行：请求前后各取一次这个位置上的行（同一套归一化）完整比较，对不上就返回
@@ -256,12 +277,16 @@ export function releaseRowSnapshot<RecordType>(
   // 只有 name 模式的快照会以位置别名存在
   if (!tableName) return;
   const rowKey = getRowKey(row, -1);
-  // 值被多行共用的业务 key（从下标派生的 rowKey 对每行返回同一个值）不能按值识别
-  const rowKeyStr =
-    rowKey != null &&
-    countRowsByKey(data, getRowKey, childrenColumnName, rowKey) <= 1
-      ? String(rowKey)
-      : undefined;
+  // 按值识别快照同样只在业务 key 可用时成立
+  const rowKeyStr = isStableRowKey(
+    row,
+    data,
+    getRowKey,
+    childrenColumnName,
+    rowKey,
+  )
+    ? String(rowKey)
+    : undefined;
   const currentKeyStr =
     currentKey === undefined
       ? undefined
