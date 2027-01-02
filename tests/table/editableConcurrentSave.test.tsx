@@ -1072,6 +1072,102 @@ describe('EditableProTable with overlapping requests', () => {
     },
   );
 
+  it('does not treat the first row as a saved row with an index rowKey', async () => {
+    const server = createServer();
+    const onRows = vi.fn();
+    const Demo = () => {
+      const [value, setValue] = useState<readonly Row[]>([
+        { title: 'a' },
+        { title: 'b' },
+        { title: 'c' },
+      ] as Row[]);
+      return (
+        <EditableProTable<Row>
+          rowKey={(_row, index) => index!}
+          columns={columns}
+          value={value}
+          onChange={(rows) => {
+            onRows(rows);
+            setValue(rows);
+          }}
+          recordCreatorProps={false}
+          editable={{
+            type: 'multiple',
+            editableKeys: [0],
+            onSave: (key) => server.request(`save ${key}`),
+            onDelete: (key) => server.request(`delete ${key}`),
+          }}
+        />
+      );
+    };
+    const { container, getAllByText, findByText } = render(<Demo />);
+    type(container, 0, 'A');
+    fireEvent.click(getAllByText('保存')[0]);
+    await waitFor(() => expect(server.pending.size).toBe(1));
+    // The same row is deleted and the delete finishes first.
+    fireEvent.click(getAllByText('删除')[0]);
+    fireEvent.click(await findByText('确 定'));
+    await waitFor(() => expect(server.pending.size).toBe(2));
+    await server.respond('delete 0');
+    await server.respond('save 0');
+
+    // The saved row is gone: its edit must not land on the row that took
+    // its index.
+    await waitFor(() =>
+      expect(onRows.mock.lastCall?.[0]).toMatchObject([
+        { title: 'b' },
+        { title: 'c' },
+      ]),
+    );
+  });
+
+  it('compares the whole row before placing a keyless request', async () => {
+    const server = createServer();
+    const onRows = vi.fn();
+    const Demo = () => {
+      const [value, setValue] = useState<readonly Row[]>([
+        { title: 'a' },
+        { title: 'same', note: 'original' },
+        { title: 'same' },
+      ] as Row[]);
+      return (
+        <EditableProTable<Row>
+          rowKey="id"
+          columns={[{ title: '标题', dataIndex: 'title' }, ...columns.slice(1)]}
+          value={value}
+          onChange={(rows) => {
+            onRows(rows);
+            setValue(rows);
+          }}
+          recordCreatorProps={false}
+          editable={{
+            type: 'multiple',
+            editableKeys: ['0', '1'],
+            onSave: (key) => server.request(`save ${key}`),
+            onDelete: (key) => server.request(`delete ${key}`),
+          }}
+        />
+      );
+    };
+    const { container, getAllByText, findByText } = render(<Demo />);
+    type(container, 1, 'SAVED');
+    fireEvent.click(getAllByText('保存')[1]);
+    await waitFor(() => expect(server.pending.size).toBe(1));
+    fireEvent.click(getAllByText('删除')[0]);
+    fireEvent.click(await findByText('确 定'));
+    await waitFor(() => expect(server.pending.size).toBe(2));
+    // The last row moves to position 1. It shares the title but not the
+    // rest of its content, so it is a different row.
+    await server.respond('delete 0');
+    await server.respond('save 1');
+
+    await waitFor(() => expect(onRows).toHaveBeenCalled());
+    expect(onRows.mock.lastCall?.[0]).toMatchObject([
+      { title: 'same', note: 'original' },
+      { title: 'same' },
+    ]);
+  });
+
   it('still saves a keyless row that kept its position', async () => {
     const server = createServer();
     const onRows = vi.fn();

@@ -132,42 +132,47 @@ export function trackRowKey<RecordType>(
   recordKey: RecordKey,
 ): () => RecordKey | undefined {
   const rowKey = getRowKey(row, -1);
-  const locate = () =>
-    rowKey == null
-      ? undefined
-      : resolveFlattenParentKey(
-          dataSourceRef.current,
-          getRowKey,
-          childrenColumnName,
-          rowKey,
-        );
   const originalKey = String(recordKeyToString(recordKey));
-  if (locate() !== originalKey) {
-    // 有业务 key 但还不在 dataSource 中（新增行）：key 是稳定的，沿用
-    if (rowKey != null && rowKey !== -1) return () => recordKey;
+  // -1 与 null 一样表示没有业务 key。按业务 key 定位对它没有意义：每行都会得到同一个值，
+  // 只会匹配到第一行
+  const keyless = rowKey == null || rowKey === -1;
+  if (keyless) {
     // 没有业务 key 的行只能按位置写。等待期间数据变了，就无法确认这个位置上还是不是
-    // 同一行：按内容核对一次，对不上就返回 undefined，调用方不写最新数据——
-    // 宁可这次不落地，也不能写到别的行上
+    // 同一行：请求前后各取一次这个位置上的行（同一套归一化）完整比较，对不上就返回
+    // undefined，调用方不写最新数据——宁可这次不落地，也不能写到别的行上
     const dataAtRequest = dataSourceRef.current;
-    return () => {
-      if (dataSourceRef.current === dataAtRequest) return recordKey;
+    // 两边都走同一套归一化，只比较行自身的字段
+    const rowAt = (data: RecordType[], key: string) => {
       const entry = flattenRecordsToMap(
-        dataSourceRef.current,
+        data,
         getRowKey,
         childrenColumnName,
-      ).get(originalKey);
+      ).get(key);
       if (!entry) return undefined;
       const fields = { ...entry } as Record<string, unknown>;
       delete fields.map_row_key;
       delete fields.map_row_parentKey;
       delete fields.isNewRecord;
-      const requestRow = row as Record<string, unknown>;
-      const sameRow = Object.keys(fields).every((field) =>
-        isEqual(fields[field], requestRow[field]),
-      );
-      return sameRow ? recordKey : undefined;
+      return fields;
+    };
+    return () => {
+      if (dataSourceRef.current === dataAtRequest) return recordKey;
+      const before = rowAt(dataAtRequest, originalKey);
+      const after = rowAt(dataSourceRef.current, originalKey);
+      return before !== undefined && isEqual(before, after)
+        ? recordKey
+        : undefined;
     };
   }
+  const locate = () =>
+    resolveFlattenParentKey(
+      dataSourceRef.current,
+      getRowKey,
+      childrenColumnName,
+      rowKey,
+    );
+  // 有业务 key 但还不在 dataSource 中（新增行）：key 是稳定的，沿用
+  if (locate() !== originalKey) return () => recordKey;
   return () => {
     const currentKey = locate();
     // 位置没变时返回原来的 key，保留 number 类型
