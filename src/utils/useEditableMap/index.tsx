@@ -2,7 +2,7 @@ import { get, useControlledState } from '@rc-component/util';
 import { message } from 'antd';
 import set from 'es-toolkit/compat/set';
 import type React from 'react';
-import { useCallback, useEffect, useMemo, useRef } from 'react';
+import { useCallback, useLayoutEffect, useMemo, useRef } from 'react';
 import { useIntl } from '../../provider/useIntl';
 import { useRefFunction } from '../hooks/useRefFunction';
 import type {
@@ -101,6 +101,12 @@ export function useEditableMap<
    */
   const preEditRowRefs = useRef<Map<string, RecordType | null>>(new Map());
 
+  const dataSourceRef = useRef(props.dataSource);
+  // 只同步已经提交的数据，挂起或被丢弃的渲染不能影响正在进行的保存
+  useLayoutEffect(() => {
+    dataSourceRef.current = props.dataSource;
+  });
+
   // 用 ?? 而非 ||，更准确表达"undefined 时取默认"的语义（type 不会传 falsy 但合法的值）
   const editableType = props.type ?? 'single';
 
@@ -118,9 +124,10 @@ export function useEditableMap<
    *       所以用 ref 保留同步影子。
    */
   const editableKeysRef = useRef<React.Key[]>(editableKeys);
-  useEffect(() => {
+  // 每次提交后都用已提交的值校正：父级拒绝变更时引用不变，按依赖同步会留下写入的旧值
+  useLayoutEffect(() => {
     editableKeysRef.current = editableKeys;
-  }, [editableKeys]);
+  });
 
   /**
    * 把 onChange/dataSource 锁进 ref，避免每次 prop 变化都让 setEditableRowKeys 重建引用。
@@ -230,11 +237,12 @@ export function useEditableMap<
       return true;
     }
 
-    // 用 editableKeysRef 读最新值，避免快速连续调用时基于陈旧 editableKeys 计算
-    const newKeys = (editableKeysRef.current || []).filter(
+    // 从 ref 计算并立即写回：受控时 useControlledState 的内部值不是父级的键，函数式更新会
+    // 基于内部值算出错误结果；同一个 tick 内连续保存多个字段时，后一次也要看到前一次的移除
+    const newKeys = editableKeysRef.current.filter(
       (key) => String(key) !== keyStr,
     );
-
+    editableKeysRef.current = newKeys;
     setEditableRowKeys(newKeys);
     return true;
   });
@@ -281,13 +289,13 @@ export function useEditableMap<
       preEditRowRefs.current.delete(normalizeKeyToString(recordKey));
 
       // 按 key 路径深度合并到 dataSource，避免顶层合并把兄弟字段冲掉
-      props.setDataSource(
-        editableRowByKey({
-          data: props.dataSource,
-          row: editRow,
-          key: recordKey,
-        }),
-      );
+      // onSave 等待期间其他字段可能已经保存，必须基于最新的 dataSource 合并
+      dataSourceRef.current = editableRowByKey({
+        data: dataSourceRef.current,
+        row: editRow,
+        key: recordKey,
+      });
+      props.setDataSource(dataSourceRef.current);
       return true;
     },
   );

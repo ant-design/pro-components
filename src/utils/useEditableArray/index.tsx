@@ -1,6 +1,12 @@
 import { useControlledState } from '@rc-component/util';
 import { message } from 'antd';
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
 import { useIntl } from '../../provider/useIntl';
 import type { AnyObject } from '../antdTypes';
 import { conversionMomentValue } from '../conversionMomentValue';
@@ -91,6 +97,14 @@ export function useEditableArray<RecordType extends AnyObject>(
   const { aliases, dataSourceKeyIndexMapRef, defaultGetRealIndex } =
     useRowIndex(props, preEditRowRefs);
   const editableType = props.type || 'single';
+
+  const dataSourceRef = useRef(props.dataSource);
+  const setDataSource = useRefFunction((dataSource: RecordType[]) => {
+    // 同一个 tick 内可能连续写入多行，不能等到下一次渲染才更新
+    dataSourceRef.current = dataSource;
+    props.setDataSource(dataSource);
+  });
+
   const [getRecordByKey] = useLazyKVMap(
     props.dataSource,
     props.childrenColumnName || 'children',
@@ -100,6 +114,13 @@ export function useEditableArray<RecordType extends AnyObject>(
   const [editableKeys, setEditableRowKeysInner] = useControlledState<
     React.Key[] | undefined
   >([], useDeepCompareMemoize(props.editableKeys));
+  // 与 dataSourceRef 同理：同一个 tick 内可能连续退出多行的编辑状态
+  const latestEditableKeysRef = useRef(editableKeys);
+  // 只同步已经提交的数据，挂起或被丢弃的渲染不能影响正在进行的保存
+  useLayoutEffect(() => {
+    dataSourceRef.current = props.dataSource;
+    latestEditableKeysRef.current = editableKeys;
+  });
   const setEditableRowKeys = useCallback(
     (
       updater:
@@ -107,6 +128,8 @@ export function useEditableArray<RecordType extends AnyObject>(
         | undefined
         | ((prev: React.Key[] | undefined) => React.Key[] | undefined),
     ) => {
+      if (typeof updater !== 'function')
+        latestEditableKeysRef.current = updater;
       setEditableRowKeysInner((prev) => {
         const next =
           typeof updater === 'function'
@@ -169,7 +192,9 @@ export function useEditableArray<RecordType extends AnyObject>(
    * 验证是否可以开始编辑
    */
   const validateCanStartEdit = useRefFunction((): boolean => {
-    const hasEditableKeys = editableKeys && editableKeys.length > 0;
+    // 按最新的编辑键判断：同一个批次里刚新增的行还没提交，single 模式下不能同时编辑两行
+    const latestKeys = latestEditableKeysRef.current;
+    const hasEditableKeys = latestKeys && latestKeys.length > 0;
     if (
       hasEditableKeys &&
       editableType === 'single' &&
@@ -233,15 +258,15 @@ export function useEditableArray<RecordType extends AnyObject>(
         return false;
       }
 
-      const isAlreadyEditable = editableKeys?.some(
+      // 按最新的编辑键查重和追加：同一个批次里刚被清空的行不能再从已提交的值里带回来，
+      // 校验已经按最新的键放行，这里要和它一致
+      const latestKeys = latestEditableKeysRef.current ?? [];
+      const isAlreadyEditable = latestKeys.some(
         (key) => key === recordKey || key?.toString() === recordKey?.toString(),
       );
 
       if (!isAlreadyEditable) {
-        const newKeys = editableKeys
-          ? [...editableKeys, recordKey]
-          : [recordKey];
-        setEditableRowKeys(newKeys);
+        setEditableRowKeys([...latestKeys, recordKey]);
       }
 
       preEditRowRef.current = record ?? findRecordByKey(recordKey) ?? null;
@@ -255,16 +280,20 @@ export function useEditableArray<RecordType extends AnyObject>(
   );
 
   const session = {
+    dataSourceRef,
+    setDataSource,
     dataSourceKeyIndexMapRef,
     newLineRecordRef,
     preEditRowRefs,
     editableKeys,
+    latestEditableKeysRef,
   };
 
   const { cancelEditable, finishSave, resolveFormInstance } = useCancelEdit(
     props,
     {
       ...session,
+      latestEditableKeysRef,
       setEditableRowKeys,
       newLineRecordCache,
       setNewLineRecordCache,
@@ -294,7 +323,7 @@ export function useEditableArray<RecordType extends AnyObject>(
     props,
     cancelEditable,
     resolveFormInstance,
-    preEditRowRefs,
+    session,
   );
   const saveText =
     props?.saveText || intl.getMessage('editableTable.action.save', '保存');

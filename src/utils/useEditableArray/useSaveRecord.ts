@@ -3,7 +3,7 @@ import { useRefFunction } from '../hooks/useRefFunction';
 import { merge } from '../merge';
 import { type SaveEditableActionRef } from './actions';
 import { isSameRecordKey, recordKeyToString } from './keys';
-import { editableRowByKey } from './rows';
+import { editableRowByKey, releaseRowSnapshot, trackRowKey } from './rows';
 import type {
   EditableArrayProps,
   EditSession,
@@ -14,6 +14,8 @@ import type {
 export function useSaveRecord<RecordType>(
   props: EditableArrayProps<RecordType>,
   {
+    dataSourceRef,
+    setDataSource,
     dataSourceKeyIndexMapRef,
     newLineRecordRef,
     preEditRowRefs,
@@ -88,6 +90,42 @@ export function useSaveRecord<RecordType>(
       },
       newLine?: NewLineConfig<RecordType>,
     ) => {
+      const childrenColumnName = props.childrenColumnName || 'children';
+      // 正在新增一行时也可以保存其他行，只有保存的就是新增行时才能使用它的 options，
+      // 否则被保存的行会挂到不存在的父节点下，从 dataSource 中丢失。
+      // name 模式下 recordKey 是数组下标，所以用业务 rowKey 比较；
+      // isSameRecordKey 可以容忍 number/string 混用
+      const newLineOptions = (newLine || newLineRecordRef.current)?.options;
+      const options = isSameRecordKey(
+        newLineOptions?.recordKey,
+        props.getRowKey(originRow, -1),
+      )
+        ? newLineOptions
+        : undefined;
+      // 新增行的身份是确定的：它还不在 dataSource 里，无法也不需要按内容重新定位，
+      // 直接以新增配置里的 key 写入。其他行才需要在请求后重新定位
+      const getCurrentKey =
+        options != null
+          ? () => options.recordKey ?? recordKey
+          : trackRowKey(
+              dataSourceRef,
+              props.getRowKey,
+              childrenColumnName,
+              originRow,
+              recordKey,
+            );
+      // 编辑状态用的 key 在请求前确定：name 模式下等待期间下标和别名表都可能变化
+      const isEditing = (key?: RecordKey) =>
+        (editableKeys ?? []).some((item) => isSameRecordKey(item, key));
+      const aliasKey = props.tableName
+        ? dataSourceKeyIndexMapRef.current.get(
+            String(recordKeyToString(recordKey)),
+          )
+        : undefined;
+      const sessionKey =
+        aliasKey != null && !isEditing(recordKey) && isEditing(aliasKey)
+          ? aliasKey
+          : recordKey;
       const res = await props?.onSave?.(recordKey, editRow, originRow, newLine);
 
       // 如果 onSave 返回 false，阻止保存：不更新 dataSource，不触发 onChange
@@ -95,17 +133,7 @@ export function useSaveRecord<RecordType>(
         return res;
       }
 
-      const newLineOptions = (newLine || newLineRecordRef.current)?.options;
-      // 正在新增一行时也可以保存其他行，只有保存的就是新增行时才能使用它的 options，
-      // 否则被保存的行会挂到不存在的父节点下，从 dataSource 中丢失。
-      // name 模式下 recordKey 是数组下标，所以用业务 rowKey 比较；
-      // isSameRecordKey 可以容忍 number/string 混用
-      const options = isSameRecordKey(
-        newLineOptions?.recordKey,
-        props.getRowKey(originRow, -1),
-      )
-        ? newLineOptions
-        : undefined;
+      const currentKey = getCurrentKey();
       const isNewLine = options != null && options.parentKey == null;
 
       if (isNewLine) {
@@ -116,13 +144,24 @@ export function useSaveRecord<RecordType>(
           merge<RecordType & { index?: number }>({}, originRow, editRow),
         );
         if (options?.position === 'top') {
-          props.setDataSource([mergedRow, ...props.dataSource]);
+          setDataSource([mergedRow, ...dataSourceRef.current]);
         } else {
-          props.setDataSource([...props.dataSource, mergedRow]);
+          setDataSource([...dataSourceRef.current, mergedRow]);
         }
-      } else {
+      } else if (currentKey !== undefined) {
+        // 这一行编辑前有子节点时，不带走编辑行上的子节点：等待期间子行可能已经被删除，
+        // 而最新数据里这一行没有子节点时，rebuildTreeStructure 会回退到这里的 children。
+        // 编辑前没有子节点的行，编辑过程中新产生的子节点要原样写回
+        const editFields = { ...editRow } as RecordType &
+          Record<string, unknown>;
+        const originChildren = (originRow as Record<string, unknown>)[
+          childrenColumnName
+        ];
+        if (Array.isArray(originChildren) && originChildren.length > 0) {
+          delete editFields[childrenColumnName];
+        }
         const actionProps = {
-          data: props.dataSource,
+          data: dataSourceRef.current,
           getRowKey: props.getRowKey,
           row: normalizeRowDateValues(
             options
@@ -132,12 +171,12 @@ export function useSaveRecord<RecordType>(
                     options.parentKey!,
                   ).toString(),
                 }
-              : editRow,
+              : editFields,
           ),
-          key: recordKey,
-          childrenColumnName: props.childrenColumnName || 'children',
+          key: currentKey,
+          childrenColumnName,
         };
-        props.setDataSource(
+        setDataSource(
           editableRowByKey(
             actionProps,
             options?.position === 'top' ? 'top' : 'update',
@@ -147,12 +186,21 @@ export function useSaveRecord<RecordType>(
 
       // 保存时解除编辑模式，统一在这里调用一次
       // 新增行的缓存和快照都以业务 key 存储，不能用 name 模式的数组下标清理
-      const editingKey = options?.recordKey ?? recordKey;
-      await finishSave(editingKey);
-      const recordKeyStr = recordKeyToString(editingKey)?.toString();
-      if (recordKeyStr != null) {
-        preEditRowRefs.current.delete(recordKeyStr);
-      }
+      await finishSave(options?.recordKey ?? sessionKey);
+      releaseRowSnapshot(
+        preEditRowRefs.current,
+        {
+          getRowKey: props.getRowKey,
+          tableName: props.tableName,
+          data: dataSourceRef.current,
+          childrenColumnName,
+        },
+        {
+          row: originRow,
+          requestKey: options?.recordKey ?? recordKey,
+          currentKey: options?.recordKey ?? currentKey,
+        },
+      );
       return res;
     },
   );

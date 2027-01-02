@@ -1,7 +1,8 @@
+import { isEqual } from '@rc-component/util';
 import type React from 'react';
 import type { GetRowKey } from '../antdTypes';
-import { recordKeyToString } from './keys';
-import type { RecordKey } from './types';
+import { isSameRecordKey, recordKeyToString } from './keys';
+import type { EditableArrayProps, RecordKey } from './types';
 
 type Entry<T> = T & {
   map_row_key: string;
@@ -114,6 +115,205 @@ export function resolveFlattenParentKey<RecordType>(
     return undefined;
   };
   return walk(records);
+}
+
+/**
+ * 数据里以 `rowKey` 为业务 key 的行数。
+ */
+function countRowsByKey<RecordType>(
+  data: RecordType[],
+  getRowKey: GetRowKey<RecordType>,
+  childrenColumnName: string,
+  rowKey: React.Key,
+): number {
+  const target = String(rowKey);
+  let count = 0;
+  const walk = (list: RecordType[]) => {
+    for (const record of list) {
+      if (String(getRowKey(record, -1)) === target) count += 1;
+      const children = (record as Record<string, unknown> | undefined)?.[
+        childrenColumnName
+      ];
+      if (Array.isArray(children)) walk(children as RecordType[]);
+    }
+  };
+  walk(data);
+  return count;
+}
+
+/**
+ * `getRowKey(row, -1)` 返回的值能否代表这一行。
+ *
+ * 从下标派生的 rowKey（`(_, index) => index`、`String(index)`、`` `row-${index}`` ……）不看记录
+ * 本身，问到业务 key 时对每一行都返回同一个值（-1、"-1" 之类），按它定位只会匹配到第一行。
+ * 单行表里这个值只出现一次，所以不能只靠计数：给 getRowKey 一个空记录，返回值不变就说明它
+ * 不依赖记录。再看这个值是否被多行共用。
+ */
+function isStableRowKey<RecordType>(
+  row: RecordType,
+  data: RecordType[],
+  getRowKey: GetRowKey<RecordType>,
+  childrenColumnName: string,
+  rowKey: React.Key | undefined,
+): boolean {
+  if (rowKey == null || rowKey === -1 || rowKey === '-1') return false;
+  // 用一个任何字段都读得出独特值的假记录试探：依赖记录的 rowKey 会读出与真实记录不同的值
+  // （带常量兜底的 `row => row.id ?? 0` 也是如此，所以不能拿空记录去试）；
+  // 从下标派生的 rowKey 只看下标，对任何记录都返回同一个值
+  const probe = new Proxy(
+    {},
+    {
+      get: (_target, property) => `__probe__${String(property)}`,
+    },
+  ) as RecordType;
+  let ignoresRecord = false;
+  try {
+    ignoresRecord = String(getRowKey(probe, -1)) === String(rowKey);
+  } catch {
+    // 读了记录上不存在的字段：这个 key 依赖记录
+  }
+  if (ignoresRecord) return false;
+  return countRowsByKey(data, getRowKey, childrenColumnName, rowKey) <= 1;
+}
+
+/**
+ * 跟踪一行在异步等待前后的 key。
+ *
+ * name 模式下 key 是数组下标，等待 `onSave` / `onDelete` 期间删除其他行会让下标错位，
+ * 直接使用调用时的 key 会改到别的行。返回的函数按业务 rowKey 重新定位该行，
+ * 行已经不存在、或者没有业务 key 而无法确认位置上还是同一行时，返回 undefined。
+ */
+export function trackRowKey<RecordType>(
+  dataSourceRef: React.MutableRefObject<RecordType[]>,
+  getRowKey: GetRowKey<RecordType>,
+  childrenColumnName: string,
+  row: RecordType,
+  recordKey: RecordKey,
+): () => RecordKey | undefined {
+  const rowKey = getRowKey(row, -1);
+  const originalKey = String(recordKeyToString(recordKey));
+  // 没有可用的业务 key（没有、从下标派生、或被多行共用）：都按没有业务 key 处理
+  const keyless = !isStableRowKey(
+    row,
+    dataSourceRef.current,
+    getRowKey,
+    childrenColumnName,
+    rowKey,
+  );
+  if (keyless) {
+    // 没有业务 key 的行只能按位置写。等待期间数据变了，就无法确认这个位置上还是不是
+    // 同一行：请求前后各取一次这个位置上的行（同一套归一化）完整比较，对不上就返回
+    // undefined，调用方不写最新数据——宁可这次不落地，也不能写到别的行上
+    const dataAtRequest = dataSourceRef.current;
+    // 两边都走同一套归一化，只比较行自身的字段
+    const rowAt = (data: RecordType[], key: string) => {
+      const entry = flattenRecordsToMap(
+        data,
+        getRowKey,
+        childrenColumnName,
+      ).get(key);
+      if (!entry) return undefined;
+      const fields = { ...entry } as Record<string, unknown>;
+      delete fields.map_row_key;
+      delete fields.map_row_parentKey;
+      delete fields.isNewRecord;
+      return fields;
+    };
+    return () => {
+      if (dataSourceRef.current === dataAtRequest) return recordKey;
+      const before = rowAt(dataAtRequest, originalKey);
+      const after = rowAt(dataSourceRef.current, originalKey);
+      return before !== undefined && isEqual(before, after)
+        ? recordKey
+        : undefined;
+    };
+  }
+  const locate = () =>
+    resolveFlattenParentKey(
+      dataSourceRef.current,
+      getRowKey,
+      childrenColumnName,
+      rowKey,
+    );
+  // 有业务 key 但还不在 dataSource 中（新增行）：key 是稳定的，沿用
+  if (locate() !== originalKey) return () => recordKey;
+  return () => {
+    const currentKey = locate();
+    // 位置没变时返回原来的 key，保留 number 类型
+    return currentKey === originalKey ? recordKey : currentKey;
+  };
+}
+
+/**
+ * 释放一行在请求结束后不再需要的编辑前快照。
+ *
+ * `preEditRowRefs` 以字符串 key 存快照，name 模式下位置 key 与业务 key 共用一个命名空间：
+ * 等待期间其他行增删后，这一行现在的位置 key 可能恰好是别的行的业务 key，它原来的位置
+ * key 也可能已经属于别的行。所以位置没变时才按请求前的 key 删；位置变了就只碰能确认属于
+ * 这一行的条目：
+ *  - 新增行的快照是 null 标记，无法按值识别，只在它自己的键下删——业务 key、请求前的位置、
+ *    现在的位置。别的未保存的新行不会挂在这些键下。
+ *  - 其余条目按值识别：值确实是这一行的编辑前数据才删。
+ * `getRowKey(row, -1)` 返回 -1 与返回 null 一样表示没有业务 key（同 defaultGetRealIndex），
+ * 这类行之间无法按值区分，只按位置清理。
+ */
+export function releaseRowSnapshot<RecordType>(
+  preEditRowRefs: Map<string, RecordType | null>,
+  {
+    getRowKey,
+    tableName,
+    data,
+    childrenColumnName,
+  }: Pick<EditableArrayProps<RecordType>, 'getRowKey' | 'tableName'> & {
+    data: RecordType[];
+    childrenColumnName: string;
+  },
+  {
+    row,
+    requestKey,
+    currentKey,
+  }: {
+    row: RecordType;
+    requestKey: RecordKey;
+    currentKey: RecordKey | undefined;
+  },
+) {
+  const requestKeyStr = recordKeyToString(requestKey)?.toString();
+  if (requestKeyStr != null && isSameRecordKey(currentKey, requestKey)) {
+    preEditRowRefs.delete(requestKeyStr);
+  }
+  // 只有 name 模式的快照会以位置别名存在
+  if (!tableName) return;
+  const rowKey = getRowKey(row, -1);
+  // 按值识别快照同样只在业务 key 可用时成立
+  const rowKeyStr = isStableRowKey(
+    row,
+    data,
+    getRowKey,
+    childrenColumnName,
+    rowKey,
+  )
+    ? String(rowKey)
+    : undefined;
+  const currentKeyStr =
+    currentKey === undefined
+      ? undefined
+      : recordKeyToString(currentKey)?.toString();
+  const ownKeys = [rowKeyStr, currentKeyStr];
+  // 行还在时这次保存或删除会写入数据，别名表随之重建，被旧标记占住的位置会补回真正的新行标记
+  if (currentKey !== undefined) ownKeys.push(requestKeyStr);
+  for (const key of ownKeys) {
+    if (key != null && preEditRowRefs.get(key) === null) {
+      preEditRowRefs.delete(key);
+    }
+  }
+  // 没有可用业务 key 的行无法按值区分
+  if (rowKeyStr == null) return;
+  preEditRowRefs.forEach((snapshot, key) => {
+    if (snapshot != null && isSameRecordKey(getRowKey(snapshot, -1), rowKey)) {
+      preEditRowRefs.delete(key);
+    }
+  });
 }
 
 // Newly inserted rows can carry a subtree that was never in the flat map.

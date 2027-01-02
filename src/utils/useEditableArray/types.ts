@@ -1,6 +1,6 @@
 import type { FormInstance, FormProps } from 'antd';
-import type { CommonFormProps } from '../../form/BaseForm/BaseForm';
 import type React from 'react';
+import type { CommonFormProps } from '../../form/BaseForm/BaseForm';
 import type { GetRowKey, NamePath } from '../antdTypes';
 import type { conversionMomentValue } from '../conversionMomentValue';
 export type RowEditableType = 'single' | 'multiple';
@@ -153,7 +153,15 @@ export type EditableArrayProps<T> = RowEditableConfig<T> & {
 };
 
 export type EditSession<T> = {
+  /**
+   * 最新的 dataSource。`onSave` / `onDelete` 是异步的，等待期间其他行可能已经保存或删除，
+   * 所以 await 之后必须读这里，不能读调用时闭包里的 `props.dataSource`。
+   */
+  dataSourceRef: React.MutableRefObject<T[]>;
+  setDataSource: (dataSource: T[]) => void;
   editableKeys?: React.Key[];
+  /** 最新的编辑键：同一个批次里前面的调用只写入了这里，还没提交 */
+  latestEditableKeysRef: React.MutableRefObject<React.Key[] | undefined>;
   preEditRowRefs: React.MutableRefObject<Map<string, T | null>>;
   newLineRecordRef: React.MutableRefObject<NewLineConfig<T> | undefined>;
   dataSourceKeyIndexMapRef: React.MutableRefObject<Map<React.Key, React.Key>>;
