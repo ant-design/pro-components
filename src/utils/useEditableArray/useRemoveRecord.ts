@@ -1,7 +1,7 @@
 import type { FormInstance } from 'antd';
 import { useRefFunction } from '../hooks/useRefFunction';
-import { normalizeNamePath, recordKeyToString } from './keys';
-import { editableRowByKey, trackRowKey } from './rows';
+import { normalizeNamePath } from './keys';
+import { editableRowByKey, releaseRowSnapshot, trackRowKey } from './rows';
 import type {
   CancelEdit,
   EditableArrayProps,
@@ -69,12 +69,11 @@ export function useRemoveRecord<RecordType>(
               'delete',
             ),
       );
-      const recordKeyStr = recordKeyToString(
-        currentKey ?? recordKey,
-      )?.toString();
-      if (recordKeyStr != null) {
-        preEditRowRefs.current.delete(recordKeyStr);
-      }
+      releaseRowSnapshot(preEditRowRefs.current, props, {
+        row: editRow,
+        requestKey: recordKey,
+        currentKey,
+      });
 
       return res;
     },

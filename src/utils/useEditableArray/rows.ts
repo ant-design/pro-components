@@ -1,7 +1,7 @@
 import type React from 'react';
 import type { GetRowKey } from '../antdTypes';
-import { recordKeyToString } from './keys';
-import type { RecordKey } from './types';
+import { isSameRecordKey, recordKeyToString } from './keys';
+import type { EditableArrayProps, RecordKey } from './types';
 
 type Entry<T> = T & {
   map_row_key: string;
@@ -148,6 +148,46 @@ export function trackRowKey<RecordType>(
     // 位置没变时返回原来的 key，保留 number 类型
     return currentKey === originalKey ? recordKey : currentKey;
   };
+}
+
+/**
+ * 释放一行在请求结束后不再需要的编辑前快照。
+ *
+ * `preEditRowRefs` 以字符串 key 存快照，name 模式下位置 key 与业务 key 共用一个命名空间：
+ * 等待期间其他行增删后，这一行现在的位置 key 可能恰好是别的行的业务 key，它原来的位置
+ * key 也可能已经属于别的行。所以位置没变时才按请求前的 key 删（新增行的快照是 null，
+ * 只能这样识别），其余条目只按值删：值确实是这一行的编辑前数据才删。
+ */
+export function releaseRowSnapshot<RecordType>(
+  preEditRowRefs: Map<string, RecordType | null>,
+  {
+    getRowKey,
+    tableName,
+  }: Pick<EditableArrayProps<RecordType>, 'getRowKey' | 'tableName'>,
+  {
+    row,
+    requestKey,
+    currentKey,
+  }: {
+    row: RecordType;
+    requestKey: RecordKey;
+    currentKey: RecordKey | undefined;
+  },
+) {
+  const requestKeyStr = recordKeyToString(requestKey)?.toString();
+  if (requestKeyStr != null && isSameRecordKey(currentKey, requestKey)) {
+    preEditRowRefs.delete(requestKeyStr);
+  }
+  // 只有 name 模式的快照会以位置别名存在
+  if (!tableName) return;
+  const rowKey = getRowKey(row, -1);
+  // 没有业务 key 的行无法按值区分
+  if (rowKey == null) return;
+  preEditRowRefs.forEach((snapshot, key) => {
+    if (snapshot != null && isSameRecordKey(getRowKey(snapshot, -1), rowKey)) {
+      preEditRowRefs.delete(key);
+    }
+  });
 }
 
 // Newly inserted rows can carry a subtree that was never in the flat map.

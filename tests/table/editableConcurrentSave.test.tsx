@@ -1,4 +1,8 @@
-import type { ProColumns, ProFormInstance } from '@ant-design/pro-components';
+import type {
+  ActionType,
+  ProColumns,
+  ProFormInstance,
+} from '@ant-design/pro-components';
 import {
   EditableProTable,
   ProDescriptions,
@@ -10,6 +14,7 @@ import {
   fireEvent,
   render,
   waitFor,
+  within,
 } from '@testing-library/react';
 import React, { startTransition, Suspense, useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -87,6 +92,18 @@ describe('EditableProTable with overlapping requests', () => {
       container.querySelectorAll('.ant-table-tbody input')[index],
       { target: { value } },
     );
+  const inputValues = (container: HTMLElement) =>
+    Array.from(
+      container.querySelectorAll<HTMLInputElement>('.ant-table-tbody input'),
+      (input) => input.value,
+    );
+  /** 按输入框当前值找到所在行的操作按钮 */
+  const actionOf = (container: HTMLElement, value: string, text: string) => {
+    const input = Array.from(
+      container.querySelectorAll<HTMLInputElement>('.ant-table-tbody input'),
+    ).find((element) => element.value === value);
+    return within(input!.closest('tr')!).getByText(text);
+  };
 
   it.each([
     ['one after the other', [['1'], ['2']]],
@@ -155,14 +172,29 @@ describe('EditableProTable with overlapping requests', () => {
       { id: 'b', title: 'two' },
       { id: 'c', title: 'three' },
     ],
+    keys: initialKeys,
     onCancel,
+    onDelete,
+    actionRef,
   }: {
     server: ReturnType<typeof createServer>;
     formRef: React.MutableRefObject<ProFormInstance | undefined>;
     rows?: Row[];
-    onCancel?: (key: RecordKey) => Promise<unknown>;
+    keys?: React.Key[];
+    onCancel?: (
+      key: RecordKey,
+      row: Row & { index?: number },
+      originRow: Row & { index?: number },
+    ) => Promise<unknown>;
+    onDelete?: (
+      key: RecordKey,
+      row: Row & { index?: number },
+    ) => Promise<unknown>;
+    actionRef?: React.Ref<ActionType | undefined>;
   }) => {
-    const [keys, setKeys] = useState<React.Key[]>(rows.map((row) => row.id));
+    const [keys, setKeys] = useState<React.Key[]>(
+      initialKeys ?? rows.map((row) => row.id),
+    );
     return (
       <ProForm
         formRef={formRef}
@@ -170,6 +202,7 @@ describe('EditableProTable with overlapping requests', () => {
         initialValues={{ table: rows }}
       >
         <EditableProTable<Row>
+          actionRef={actionRef}
           rowKey="id"
           name="table"
           columns={columns}
@@ -179,7 +212,8 @@ describe('EditableProTable with overlapping requests', () => {
             editableKeys: keys,
             onChange: setKeys,
             onSave: (_key, row) => server.request(`save ${row.id}`),
-            onDelete: (_key, row) => server.request(`delete ${row.id}`),
+            onDelete:
+              onDelete ?? ((_key, row) => server.request(`delete ${row.id}`)),
             onCancel,
           }}
         />
@@ -247,6 +281,24 @@ describe('EditableProTable with overlapping requests', () => {
     },
   );
 
+  /** 最后一行的业务键 '1' 与第二行的位置键同名 */
+  const fourRows: Row[] = [
+    { id: 'a', title: 'one' },
+    { id: 'b', title: 'two' },
+    { id: 'c', title: 'three' },
+    { id: '1', title: 'four' },
+  ];
+  /** startEditable 按传入的 key 记录编辑前的行，共享快照指向最后一次调用的行 */
+  const startEditable = (
+    actionRef: React.RefObject<ActionType | null>,
+    key: React.Key,
+    row: Row,
+  ) => {
+    act(() => {
+      actionRef.current?.startEditable(key, row);
+    });
+  };
+
   it('does not cancel another row when a delete moves a row onto its key', async () => {
     const server = createServer();
     const onCancel = vi.fn(async () => {});
@@ -255,12 +307,7 @@ describe('EditableProTable with overlapping requests', () => {
         server={server}
         formRef={{ current: undefined }}
         onCancel={onCancel}
-        rows={[
-          { id: 'a', title: 'one' },
-          { id: 'b', title: 'two' },
-          { id: 'c', title: 'three' },
-          { id: '1', title: 'four' },
-        ]}
+        rows={fourRows}
       />,
     );
     type(container, 3, 'FOUR');
@@ -281,6 +328,238 @@ describe('EditableProTable with overlapping requests', () => {
       '.ant-table-tbody input',
     );
     expect(Array.from(inputs, (input) => input.value)).toEqual(['two', 'FOUR']);
+  });
+
+  it('keeps the snapshot of the row a delete moves onto', async () => {
+    const server = createServer();
+    const actionRef = React.createRef<ActionType>();
+    const formRef = { current: undefined as ProFormInstance | undefined };
+    const { container, getAllByText, findByText } = render(
+      <FormTable
+        server={server}
+        formRef={formRef}
+        actionRef={actionRef}
+        rows={fourRows}
+      />,
+    );
+    startEditable(actionRef, '1', fourRows[3]);
+    type(container, 3, 'FOUR');
+    fireEvent.click(getAllByText('删除')[2]);
+    fireEvent.click(await findByText('确 定'));
+    await waitFor(() => expect(server.pending.size).toBe(1));
+    fireEvent.click(getAllByText('删除')[0]);
+    await waitFor(() => expect(getAllByText('确 定')).toHaveLength(2));
+    fireEvent.click(getAllByText('确 定')[1]);
+    await waitFor(() => expect(server.pending.size).toBe(2));
+    await server.respond('delete a');
+    await server.respond('delete c');
+    // b was the last row to enter editing, so the shared snapshot is b's.
+    startEditable(actionRef, 'b', fourRows[1]);
+
+    // Cancelling '1', now the second row, must restore its own pre-edit data
+    // rather than falling back to the shared snapshot.
+    await act(async () => {
+      fireEvent.click(getAllByText('取消')[1]);
+    });
+    await waitFor(() =>
+      expect(formRef.current?.getFieldValue('table')).toMatchObject([
+        { id: 'b', title: 'two' },
+        { id: '1', title: 'four' },
+      ]),
+    );
+  });
+
+  it('keeps the snapshot of the row a save moves onto', async () => {
+    const server = createServer();
+    const actionRef = React.createRef<ActionType>();
+    const formRef = { current: undefined as ProFormInstance | undefined };
+    const { container, getAllByText, findByText } = render(
+      <FormTable
+        server={server}
+        formRef={formRef}
+        actionRef={actionRef}
+        rows={fourRows}
+      />,
+    );
+    startEditable(actionRef, '1', fourRows[3]);
+    startEditable(actionRef, 'c', fourRows[2]);
+    // Adding a row files both snapshots under their positions as well, so '1'
+    // cannot be told apart from c's old position '2' by its key alone.
+    await act(async () => {
+      actionRef.current?.addEditRecord({ id: 'x', title: 'x' });
+    });
+    await waitFor(() => expect(inputValues(container)).toHaveLength(5));
+    type(container, 2, 'THREE');
+    type(container, 3, 'FOUR');
+    fireEvent.click(getAllByText('保存')[2]);
+    await waitFor(() => expect(server.pending.size).toBe(1));
+    fireEvent.click(getAllByText('删除')[0]);
+    fireEvent.click(await findByText('确 定'));
+    await waitFor(() => expect(server.pending.size).toBe(2));
+    await server.respond('delete a');
+    await server.respond('save c');
+
+    await waitFor(() =>
+      expect(formRef.current?.getFieldValue('table')).toMatchObject([
+        { id: 'b', title: 'two' },
+        { id: 'c', title: 'THREE' },
+        { id: '1', title: 'FOUR' },
+        { id: 'x', title: 'x' },
+      ]),
+    );
+    // Cancelling '1' must restore its own pre-edit data, not another row's.
+    fireEvent.click(actionOf(container, 'FOUR', '取消'));
+    await waitFor(() =>
+      expect(formRef.current?.getFieldValue('table')).toMatchObject([
+        { id: 'b', title: 'two' },
+        { id: 'c', title: 'THREE' },
+        { id: '1', title: 'four' },
+        { id: 'x', title: 'x' },
+      ]),
+    );
+  });
+
+  it('does not leave the saved row snapshot under its new position', async () => {
+    const server = createServer();
+    const actionRef = React.createRef<ActionType>();
+    const formRef = { current: undefined as ProFormInstance | undefined };
+    const rows: Row[] = [
+      { id: 'a', title: 'one' },
+      { id: 'b', title: 'two' },
+      { id: 'c', title: 'three' },
+      { id: 'd', title: 'four' },
+    ];
+    const { container, getAllByText, findByText } = render(
+      <FormTable
+        server={server}
+        formRef={formRef}
+        actionRef={actionRef}
+        rows={rows}
+      />,
+    );
+    startEditable(actionRef, 'c', rows[2]);
+    type(container, 2, 'THREE');
+    fireEvent.click(getAllByText('保存')[2]);
+    await waitFor(() => expect(server.pending.size).toBe(1));
+    fireEvent.click(getAllByText('删除')[0]);
+    fireEvent.click(await findByText('确 定'));
+    await waitFor(() => expect(server.pending.size).toBe(2));
+    // a finishes first, so c moves from position 2 to 1 and gets its snapshot
+    // filed under '1' before its save returns.
+    await server.respond('delete a');
+    await server.respond('save c');
+
+    await waitFor(() =>
+      expect(formRef.current?.getFieldValue('table')).toMatchObject([
+        { id: 'b', title: 'two' },
+        { id: 'c', title: 'THREE' },
+        { id: 'd', title: 'four' },
+      ]),
+    );
+    // Edit the saved row again and cancel: the saved value must stay.
+    startEditable(actionRef, 'c', { id: 'c', title: 'THREE' });
+    await waitFor(() => expect(inputValues(container)).toHaveLength(3));
+    await act(async () => {
+      fireEvent.click(actionOf(container, 'THREE', '取消'));
+    });
+    await waitFor(() => expect(inputValues(container)).toHaveLength(2));
+    expect(formRef.current?.getFieldValue('table')).toMatchObject([
+      { id: 'b', title: 'two' },
+      { id: 'c', title: 'THREE' },
+      { id: 'd', title: 'four' },
+    ]);
+  });
+
+  it('releases the new-row marker under its position once the row is saved', async () => {
+    const server = createServer();
+    const onDelete = vi.fn(async () => {});
+    const actionRef = React.createRef<ActionType>();
+    const formRef = { current: undefined as ProFormInstance | undefined };
+    const { container, getAllByText } = render(
+      <FormTable
+        server={server}
+        formRef={formRef}
+        actionRef={actionRef}
+        onDelete={onDelete}
+        rows={[
+          { id: 'a', title: 'one' },
+          { id: 'b', title: 'two' },
+        ]}
+      />,
+    );
+    // In name mode a new row goes straight into the data, with a null snapshot
+    // under its key and under its position.
+    await act(async () => {
+      actionRef.current?.addEditRecord({ id: 'new', title: 'new' });
+    });
+    await waitFor(() => expect(inputValues(container)).toHaveLength(3));
+    type(container, 2, 'NEW');
+    fireEvent.click(getAllByText('保存')[2]);
+    await waitFor(() => expect(server.pending.size).toBe(1));
+    await server.respond('save new');
+    await waitFor(() =>
+      expect(formRef.current?.getFieldValue('table')).toMatchObject([
+        { id: 'a', title: 'one' },
+        { id: 'b', title: 'two' },
+        { id: 'new', title: 'NEW' },
+      ]),
+    );
+    await waitFor(() => expect(inputValues(container)).toHaveLength(2));
+
+    // Editing the saved row again and cancelling must not treat it as new.
+    startEditable(actionRef, 'new', { id: 'new', title: 'NEW' });
+    await waitFor(() => expect(inputValues(container)).toHaveLength(3));
+    fireEvent.click(actionOf(container, 'NEW', '取消'));
+    await waitFor(() =>
+      expect(formRef.current?.getFieldValue('table')).toMatchObject([
+        { id: 'a', title: 'one' },
+        { id: 'b', title: 'two' },
+        { id: 'new', title: 'NEW' },
+      ]),
+    );
+    expect(onDelete).not.toHaveBeenCalled();
+  });
+
+  it('releases only the deleted row snapshot when rows have no key', async () => {
+    const server = createServer();
+    const onCancel = vi.fn(
+      async (_key: RecordKey, _row: Row, _origin: Row) => {},
+    );
+    const actionRef = React.createRef<ActionType>();
+    const formRef = { current: undefined as ProFormInstance | undefined };
+    const rows = [
+      { title: 'one' },
+      { title: 'two' },
+      { title: 'three' },
+    ] as Row[];
+    const { container, getAllByText, findByText } = render(
+      <FormTable
+        server={server}
+        formRef={formRef}
+        actionRef={actionRef}
+        rows={rows}
+        keys={['0', '1', '2']}
+        onCancel={onCancel}
+        onDelete={(key) => server.request(`delete ${key}`)}
+      />,
+    );
+    startEditable(actionRef, '0', rows[0]);
+    startEditable(actionRef, '1', rows[1]);
+    fireEvent.click(getAllByText('删除')[2]);
+    fireEvent.click(await findByText('确 定'));
+    await waitFor(() => expect(server.pending.size).toBe(1));
+    await server.respond('delete 2');
+    await waitFor(() => expect(inputValues(container)).toHaveLength(2));
+    // Row 1 was the last to enter editing, so the shared snapshot is its.
+    startEditable(actionRef, '1', rows[1]);
+
+    // Cancelling row 0 must hand onCancel its own pre-edit row. Deleting the
+    // editing row 2 called onCancel too, so only look at the cancel.
+    onCancel.mockClear();
+    fireEvent.click(actionOf(container, 'one', '取消'));
+    await waitFor(() => expect(onCancel).toHaveBeenCalled());
+    const originRows = onCancel.mock.calls.map((call) => call[2]);
+    expect(originRows.every((origin) => origin.title === 'one')).toBe(true);
   });
 
   it('keeps both fields of ProDescriptions', async () => {
