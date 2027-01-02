@@ -16,7 +16,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 type RecordKey = React.Key | React.Key[];
 
-type Row = { id: number; title: string };
+/** name 模式下表格以数组位置为 key，业务 key 用字符串 */
+type Row = { id: number | string; title: string };
 
 const columns: ProColumns<Row>[] = [
   { title: '标题', dataIndex: 'title' },
@@ -149,22 +150,24 @@ describe('EditableProTable with overlapping requests', () => {
   const FormTable = ({
     server,
     formRef,
+    rows = [
+      { id: 'a', title: 'one' },
+      { id: 'b', title: 'two' },
+      { id: 'c', title: 'three' },
+    ],
+    onCancel,
   }: {
     server: ReturnType<typeof createServer>;
     formRef: React.MutableRefObject<ProFormInstance | undefined>;
+    rows?: Row[];
+    onCancel?: (key: RecordKey) => Promise<unknown>;
   }) => {
-    const [keys, setKeys] = useState<React.Key[]>(['a', 'b', 'c']);
+    const [keys, setKeys] = useState<React.Key[]>(rows.map((row) => row.id));
     return (
       <ProForm
         formRef={formRef}
         submitter={false}
-        initialValues={{
-          table: [
-            { id: 'a', title: 'one' },
-            { id: 'b', title: 'two' },
-            { id: 'c', title: 'three' },
-          ],
-        }}
+        initialValues={{ table: rows }}
       >
         <EditableProTable<Row>
           rowKey="id"
@@ -177,6 +180,7 @@ describe('EditableProTable with overlapping requests', () => {
             onChange: setKeys,
             onSave: (_key, row) => server.request(`save ${row.id}`),
             onDelete: (_key, row) => server.request(`delete ${row.id}`),
+            onCancel,
           }}
         />
       </ProForm>
@@ -242,6 +246,42 @@ describe('EditableProTable with overlapping requests', () => {
       expect(Array.from(inputs, (input) => input.value)).toEqual(['three']);
     },
   );
+
+  it('does not cancel another row when a delete moves a row onto its key', async () => {
+    const server = createServer();
+    const onCancel = vi.fn(async () => {});
+    const { container, getAllByText, findByText } = render(
+      <FormTable
+        server={server}
+        formRef={{ current: undefined }}
+        onCancel={onCancel}
+        rows={[
+          { id: 'a', title: 'one' },
+          { id: 'b', title: 'two' },
+          { id: 'c', title: 'three' },
+          { id: '1', title: 'four' },
+        ]}
+      />,
+    );
+    type(container, 3, 'FOUR');
+    // Delete c at position 2, then a at position 0. a finishes first, so c
+    // moves to position 1, which is the business key of the last row.
+    fireEvent.click(getAllByText('删除')[2]);
+    fireEvent.click(await findByText('确 定'));
+    await waitFor(() => expect(server.pending.size).toBe(1));
+    fireEvent.click(getAllByText('删除')[0]);
+    await waitFor(() => expect(getAllByText('确 定')).toHaveLength(2));
+    fireEvent.click(getAllByText('确 定')[1]);
+    await waitFor(() => expect(server.pending.size).toBe(2));
+    await server.respond('delete a');
+    await server.respond('delete c');
+
+    expect(onCancel).not.toHaveBeenCalled();
+    const inputs = container.querySelectorAll<HTMLInputElement>(
+      '.ant-table-tbody input',
+    );
+    expect(Array.from(inputs, (input) => input.value)).toEqual(['two', 'FOUR']);
+  });
 
   it('keeps both fields of ProDescriptions', async () => {
     const server = createServer();
