@@ -242,12 +242,9 @@ export function useEditableMap<
       return true;
     }
 
-    // 用 editableKeysRef 读最新值，避免快速连续调用时基于陈旧 editableKeys 计算
-    const newKeys = (editableKeysRef.current || []).filter(
-      (key) => String(key) !== keyStr,
-    );
-
-    setEditableRowKeys(newKeys);
+    // 用函数式更新交给 React 基于队列里最新的状态过滤：editableKeysRef 只在 effect 里同步，
+    // 同一个 tick 内连续保存多个字段时它还是旧值
+    setEditableRowKeys((keys) => keys.filter((key) => String(key) !== keyStr));
     return true;
   });
 

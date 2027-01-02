@@ -671,6 +671,50 @@ describe('EditableProTable with overlapping requests', () => {
     expect(onRows).toHaveBeenLastCalledWith({ first: 'A', second: 'B' });
   });
 
+  it('leaves both ProDescriptions fields when the saves finish together', async () => {
+    const server = createServer();
+    const onRows = vi.fn();
+    const Demo = () => {
+      const [value, setValue] = useState<Record<string, string>>({
+        first: 'a',
+        second: 'b',
+      });
+      const [keys, setKeys] = useState<React.Key[]>(['first', 'second']);
+      return (
+        <ProDescriptions
+          dataSource={value}
+          onDataSourceChange={(next) => {
+            onRows(next);
+            setValue(next ?? {});
+          }}
+          columns={[
+            { title: 'first', dataIndex: 'first' },
+            { title: 'second', dataIndex: 'second' },
+          ]}
+          editable={{
+            type: 'multiple',
+            editableKeys: keys,
+            onChange: setKeys,
+            onSave: server.request,
+          }}
+        />
+      );
+    };
+    const { container } = render(<Demo />);
+    const inputs = container.querySelectorAll('input');
+    fireEvent.change(inputs[0], { target: { value: 'A' } });
+    fireEvent.change(inputs[1], { target: { value: 'B' } });
+    const saves = container.querySelectorAll('.anticon-check');
+    for (const [index, button] of Array.from(saves).entries()) {
+      fireEvent.click(button);
+      await waitFor(() => expect(server.pending.size).toBe(index + 1));
+    }
+    await server.respond('first', 'second');
+
+    expect(onRows.mock.lastCall?.[0]).toEqual({ first: 'A', second: 'B' });
+    expect(container.querySelectorAll('input')).toHaveLength(0);
+  });
+
   it('leaves editing when the row moves in the same commit', async () => {
     const server = createServer();
     const formRef = { current: undefined as ProFormInstance | undefined };
