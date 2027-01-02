@@ -155,8 +155,13 @@ export function trackRowKey<RecordType>(
  *
  * `preEditRowRefs` 以字符串 key 存快照，name 模式下位置 key 与业务 key 共用一个命名空间：
  * 等待期间其他行增删后，这一行现在的位置 key 可能恰好是别的行的业务 key，它原来的位置
- * key 也可能已经属于别的行。所以位置没变时才按请求前的 key 删（新增行的快照是 null，
- * 只能这样识别），其余条目只按值删：值确实是这一行的编辑前数据才删。
+ * key 也可能已经属于别的行。所以位置没变时才按请求前的 key 删；位置变了就只碰能确认属于
+ * 这一行的条目：
+ *  - 新增行的快照是 null 标记，无法按值识别，只在它自己的键下删——业务 key、请求前的位置、
+ *    现在的位置。别的未保存的新行不会挂在这些键下。
+ *  - 其余条目按值识别：值确实是这一行的编辑前数据才删。
+ * `getRowKey(row, -1)` 返回 -1 与返回 null 一样表示没有业务 key（同 defaultGetRealIndex），
+ * 这类行之间无法按值区分，只按位置清理。
  */
 export function releaseRowSnapshot<RecordType>(
   preEditRowRefs: Map<string, RecordType | null>,
@@ -181,8 +186,22 @@ export function releaseRowSnapshot<RecordType>(
   // 只有 name 模式的快照会以位置别名存在
   if (!tableName) return;
   const rowKey = getRowKey(row, -1);
+  const rowKeyStr =
+    rowKey == null || rowKey === -1 ? undefined : String(rowKey);
+  const currentKeyStr =
+    currentKey === undefined
+      ? undefined
+      : recordKeyToString(currentKey)?.toString();
+  const ownKeys = [rowKeyStr, currentKeyStr];
+  // 行还在时这次保存或删除会写入数据，别名表随之重建，被旧标记占住的位置会补回真正的新行标记
+  if (currentKey !== undefined) ownKeys.push(requestKeyStr);
+  for (const key of ownKeys) {
+    if (key != null && preEditRowRefs.get(key) === null) {
+      preEditRowRefs.delete(key);
+    }
+  }
   // 没有业务 key 的行无法按值区分
-  if (rowKey == null) return;
+  if (rowKeyStr == null) return;
   preEditRowRefs.forEach((snapshot, key) => {
     if (snapshot != null && isSameRecordKey(getRowKey(snapshot, -1), rowKey)) {
       preEditRowRefs.delete(key);
