@@ -124,9 +124,8 @@ function countRowsByKey<RecordType>(
   data: RecordType[],
   getRowKey: GetRowKey<RecordType>,
   childrenColumnName: string,
-  rowKey: React.Key | undefined,
+  rowKey: React.Key,
 ): number {
-  if (rowKey == null) return 0;
   const target = String(rowKey);
   let count = 0;
   const walk = (list: RecordType[]) => {
@@ -158,11 +157,20 @@ function isStableRowKey<RecordType>(
   rowKey: React.Key | undefined,
 ): boolean {
   if (rowKey == null || rowKey === -1 || rowKey === '-1') return false;
+  // 用一个任何字段都读得出独特值的假记录试探：依赖记录的 rowKey 会读出与真实记录不同的值
+  // （带常量兜底的 `row => row.id ?? 0` 也是如此，所以不能拿空记录去试）；
+  // 从下标派生的 rowKey 只看下标，对任何记录都返回同一个值
+  const probe = new Proxy(
+    {},
+    {
+      get: (_target, property) => `__probe__${String(property)}`,
+    },
+  ) as RecordType;
   let ignoresRecord = false;
   try {
-    ignoresRecord = String(getRowKey({} as RecordType, -1)) === String(rowKey);
+    ignoresRecord = String(getRowKey(probe, -1)) === String(rowKey);
   } catch {
-    // 读了记录上的字段：这个 key 依赖记录
+    // 读了记录上不存在的字段：这个 key 依赖记录
   }
   if (ignoresRecord) return false;
   return countRowsByKey(data, getRowKey, childrenColumnName, rowKey) <= 1;

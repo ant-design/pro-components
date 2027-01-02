@@ -1255,7 +1255,7 @@ describe('EditableProTable with overlapping requests', () => {
       );
       const actionRef = React.createRef<ActionType>();
       const formRef = { current: undefined as ProFormInstance | undefined };
-      const { container, getAllByText, findByText } = render(
+      const { getAllByText, findByText } = render(
         <FormTable
           server={server}
           formRef={formRef}
@@ -1336,6 +1336,74 @@ describe('EditableProTable with overlapping requests', () => {
       { id: 'y', title: 'c' },
     ]);
   });
+
+  it.each([
+    ['a plain business key', (row: Row) => row.id],
+    ['a business key with a fallback', (row: Row) => row.id ?? 0],
+  ])(
+    'still inserts a cached child row saved while the data changes with %s',
+    async (_, rowKey) => {
+      const server = createServer();
+      const onRows = vi.fn();
+      const actionRef = React.createRef<ActionType>();
+      const Demo = () => {
+        const [value, setValue] = useState<readonly Row[]>([
+          { id: 'p', title: 'p', children: [] },
+        ]);
+        return (
+          <>
+            <button
+              type="button"
+              onClick={() =>
+                setValue([...value, { id: 'x', title: 'x' }] as Row[])
+              }
+            >
+              append-root
+            </button>
+            <EditableProTable<Row>
+              actionRef={actionRef}
+              rowKey={rowKey}
+              columns={columns}
+              expandable={{ defaultExpandAllRows: true }}
+              value={value}
+              onChange={(rows) => {
+                onRows(rows);
+                setValue(rows);
+              }}
+              recordCreatorProps={false}
+              editable={{
+                type: 'multiple',
+                onSave: (key) => server.request(`save ${String(key)}`),
+              }}
+            />
+          </>
+        );
+      };
+      const { container, getAllByText, getByText } = render(<Demo />);
+      await act(async () => {
+        actionRef.current?.addEditRecord?.(
+          { id: 0, title: 'child' },
+          { parentKey: 'p', newRecordType: 'cache' },
+        );
+      });
+      await waitFor(() => expect(inputValues(container)).toEqual(['child']));
+      type(container, 0, 'CHILD');
+      fireEvent.click(getAllByText('保存')[0]);
+      await waitFor(() => expect(server.pending.size).toBe(1));
+      // The parent appends an unrelated root row while the save is in flight.
+      await act(async () => {
+        fireEvent.click(getByText('append-root'));
+      });
+      await server.respond(...[...server.pending.keys()]);
+
+      await waitFor(() =>
+        expect(onRows.mock.lastCall?.[0]).toMatchObject([
+          { id: 'p', children: [{ id: 0, title: 'CHILD' }] },
+          { id: 'x', title: 'x' },
+        ]),
+      );
+    },
+  );
 
   it('compares the whole row before placing a keyless request', async () => {
     const server = createServer();

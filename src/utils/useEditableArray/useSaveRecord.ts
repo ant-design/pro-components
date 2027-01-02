@@ -91,13 +91,29 @@ export function useSaveRecord<RecordType>(
       newLine?: NewLineConfig<RecordType>,
     ) => {
       const childrenColumnName = props.childrenColumnName || 'children';
-      const getCurrentKey = trackRowKey(
-        dataSourceRef,
-        props.getRowKey,
-        childrenColumnName,
-        originRow,
-        recordKey,
-      );
+      // 正在新增一行时也可以保存其他行，只有保存的就是新增行时才能使用它的 options，
+      // 否则被保存的行会挂到不存在的父节点下，从 dataSource 中丢失。
+      // name 模式下 recordKey 是数组下标，所以用业务 rowKey 比较；
+      // isSameRecordKey 可以容忍 number/string 混用
+      const newLineOptions = (newLine || newLineRecordRef.current)?.options;
+      const options = isSameRecordKey(
+        newLineOptions?.recordKey,
+        props.getRowKey(originRow, -1),
+      )
+        ? newLineOptions
+        : undefined;
+      // 新增行的身份是确定的：它还不在 dataSource 里，无法也不需要按内容重新定位，
+      // 直接以新增配置里的 key 写入。其他行才需要在请求后重新定位
+      const getCurrentKey =
+        options != null
+          ? () => options.recordKey ?? recordKey
+          : trackRowKey(
+              dataSourceRef,
+              props.getRowKey,
+              childrenColumnName,
+              originRow,
+              recordKey,
+            );
       // 编辑状态用的 key 在请求前确定：name 模式下等待期间下标和别名表都可能变化
       const isEditing = (key?: RecordKey) =>
         (editableKeys ?? []).some((item) => isSameRecordKey(item, key));
@@ -118,17 +134,6 @@ export function useSaveRecord<RecordType>(
       }
 
       const currentKey = getCurrentKey();
-      const newLineOptions = (newLine || newLineRecordRef.current)?.options;
-      // 正在新增一行时也可以保存其他行，只有保存的就是新增行时才能使用它的 options，
-      // 否则被保存的行会挂到不存在的父节点下，从 dataSource 中丢失。
-      // name 模式下 recordKey 是数组下标，所以用业务 rowKey 比较；
-      // isSameRecordKey 可以容忍 number/string 混用
-      const options = isSameRecordKey(
-        newLineOptions?.recordKey,
-        props.getRowKey(originRow, -1),
-      )
-        ? newLineOptions
-        : undefined;
       const isNewLine = options != null && options.parentKey == null;
 
       if (isNewLine) {
